@@ -27,6 +27,7 @@ import { type Lib, loadExcalidraw } from "./loadExcalidraw";
 import { mergeOutside, needsRemeasure, remeasure } from "./liveMerge";
 import { type CanvasHandle, registerCanvas } from "./activeCanvas";
 import { applyOps, type DrawOp, type El, overlay, stableIds, touchedIds } from "./canvasOps";
+import { CanvasAi } from "./CanvasAi";
 import "./canvas.css";
 
 type Api = import("./excalidraw").ExcalidrawImperativeAPI;
@@ -115,6 +116,9 @@ export function Canvas({ path }: { path: string }) {
   const [libError, setLibError] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [diagramOpen, setDiagramOpen] = useState(false);
+  // AI in the tool bar (T-297).
+  const [aiOpen, setAiOpen] = useState(false);
+  const [host, setHost] = useState<HTMLDivElement | null>(null);
   const [handwriting, setHandwriting] = useState<{
     image: Image;
     ids: string[];
@@ -611,6 +615,7 @@ export function Canvas({ path }: { path: string }) {
       )}
 
       <div
+        ref={setHost}
         className="canvas-host"
         onDragOverCapture={(e) => {
           if (e.dataTransfer.types.includes(PATH_MIME)) e.preventDefault();
@@ -670,6 +675,15 @@ export function Canvas({ path }: { path: string }) {
           </Ex>
         ) : (
           !libError && <div className="empty muted">Loading canvas…</div>
+        )}
+        {Ex && initialData && (
+          <CanvasAi
+            path={path}
+            host={host}
+            open={aiOpen}
+            onOpenChange={setAiOpen}
+            disabled={readOnly}
+          />
         )}
       </div>
 

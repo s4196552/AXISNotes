@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
 import { useAppStore } from "../../app/store";
 import { AUTOSAVE_DELAY_MS } from "../files/useFileDocument";
@@ -7,6 +7,7 @@ import { serializeCanvas } from "../../lib/canvas";
 import { setAiResponder } from "../../ipc/memoryAi";
 import { Canvas } from "./Canvas";
 import { getCanvas } from "./activeCanvas";
+import { useConfig } from "../../app/config";
 
 type El = {
   id: string;
@@ -131,7 +132,16 @@ vi.mock("./excalidraw", async () => {
     return React.createElement(
       "div",
       { "data-testid": "excalidraw" },
-      scene
+      React.createElement(
+        "div",
+        { key: "toolbar", className: "App-toolbar" },
+        React.createElement(
+          "div",
+          { className: "Stack Stack_horizontal" },
+          React.createElement("button", { type: "button", "aria-label": "Rectangle" }),
+        ),
+      ),
+      ...scene
         .filter((e) => e.type === "embeddable" && e.link && props.validateEmbeddable(e.link))
         .map((e) => React.createElement("div", { key: e.id }, props.renderEmbeddable(e))),
     );
@@ -408,5 +418,123 @@ describe("Canvas", () => {
     } finally {
       setAiResponder(null);
     }
+  });
+});
+
+describe("AI in the canvas tool bar", () => {
+  it("adds an AI button at the end of the tool bar that opens the prompt", async () => {
+    await open();
+    const ai = await screen.findByRole("button", { name: "AI" });
+    const row = ai.closest(".Stack_horizontal")!;
+    expect(row.lastElementChild).toContainElement(ai); // after Excalidraw's own tools
+    expect(ai).toHaveTextContent("-"); // the key hint
+    fireEvent.click(ai);
+    expect(screen.getByRole("dialog", { name: "AI on this canvas" })).toBeInTheDocument();
+    expect(ai).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(ai);
+    expect(screen.queryByRole("dialog", { name: "AI on this canvas" })).toBeNull();
+  });
+
+  it("opens with the - key (and _), before Excalidraw sees it; Ctrl+- still zooms", async () => {
+    await open();
+    const excalidraw = vi.fn();
+    document.addEventListener("keydown", excalidraw); // where Excalidraw listens
+    try {
+      fireEvent.keyDown(document.body, { key: "-", code: "Minus", ctrlKey: true });
+      expect(screen.queryByRole("dialog", { name: "AI on this canvas" })).toBeNull();
+      expect(excalidraw).toHaveBeenCalledTimes(1); // zoom out is still Excalidraw's
+
+      fireEvent.keyDown(document.body, { key: "_", code: "Minus", shiftKey: true });
+      expect(screen.getByRole("dialog", { name: "AI on this canvas" })).toBeInTheDocument();
+      expect(excalidraw).toHaveBeenCalledTimes(1);
+      expect(screen.getByLabelText("Describe what to draw or change")).toHaveFocus();
+
+      // Typing a "-" in the prompt is just typing.
+      fireEvent.keyDown(screen.getByLabelText("Describe what to draw or change"), {
+        key: "Escape",
+      });
+      expect(screen.queryByRole("dialog", { name: "AI on this canvas" })).toBeNull();
+      const field = document.createElement("input");
+      document.body.appendChild(field);
+      field.focus();
+      fireEvent.keyDown(field, { key: "-", code: "Minus" });
+      expect(screen.queryByRole("dialog", { name: "AI on this canvas" })).toBeNull();
+      field.remove();
+
+      // Not when another pane is focused.
+      useAppStore.setState({ activePath: "Ideas.md" });
+      fireEvent.keyDown(document.body, { key: "-", code: "Minus" });
+      expect(screen.queryByRole("dialog", { name: "AI on this canvas" })).toBeNull();
+    } finally {
+      document.removeEventListener("keydown", excalidraw);
+    }
+  });
+
+  it("draws what is asked as one undo step, with the Diagrams model", async () => {
+    vi.useRealTimers();
+    const { settings } = await h.b.aiSettings();
+    await h.b.aiSaveSettings({
+      ...settings,
+      providers: [{ id: "ollama", kind: "ollama", name: "Ollama", baseUrl: "", enabled: true }],
+    });
+    const asked: { task?: string; json?: boolean; sources?: string[]; text: string }[] = [];
+    setAiResponder((req) => {
+      asked.push({
+        task: req.task,
+        json: req.json,
+        sources: req.sources,
+        text: JSON.stringify(req.messages),
+      });
+      return JSON.stringify(
+        {
+          ops: [
+            { op: "add", id: "pro", text: "Prophase", x: 0, y: 0 },
+            { op: "add", id: "meta", text: "Metaphase", x: 260, y: 0 },
+            { op: "arrow", from: "pro", to: "meta" },
+          ],
+          reply: "Drew the first two phases.",
+        },
+        null,
+        1,
+      );
+    });
+    try {
+      await open();
+      fireEvent.click(await screen.findByRole("button", { name: "AI" }));
+      const box = screen.getByLabelText("Describe what to draw or change");
+      fireEvent.change(box, { target: { value: "flowchart of mitosis" } });
+      fireEvent.keyDown(box, { key: "Enter" });
+      expect(await screen.findByText(/Drew the first two phases\./)).toBeInTheDocument();
+      const ids = h.api!.getSceneElements().map((e) => e.id);
+      expect(ids).toEqual(expect.arrayContaining(["t", "c", "pro", "meta"]));
+      expect(asked[0]).toMatchObject({
+        task: "diagrams",
+        json: true,
+        sources: ["Board.axcanvas"],
+      });
+      expect(asked[0]!.text).toContain("flowchart of mitosis");
+      expect(asked[0]!.text).toContain('\\"Plan\\"'); // the canvas summary, not the raw file
+      expect(asked[0]!.text).not.toContain("versionNonce");
+      // One undo step takes the whole drawing back.
+      act(() => void (h.api as unknown as { undo(): boolean }).undo());
+      expect(h.api!.getSceneElements().map((e) => e.id)).toEqual(["t", "c"]);
+      expect(box).toHaveValue(""); // ready for the next request
+    } finally {
+      setAiResponder(null);
+    }
+  });
+
+  it("refuses canvases in an 'AI: never' folder before sending", async () => {
+    h.b = createMemoryBackend({ "Private/Board.axcanvas": BOARD });
+    const before = useConfig.getState().config;
+    useConfig.setState((st) => ({
+      config: { ...st.config, ai: { ...st.config.ai, folders: { Private: "never" } } },
+    }));
+    onTestFinished(() => useConfig.setState({ config: before }));
+    useAppStore.setState({ activePath: "Private/Board.axcanvas" });
+    render(<Canvas path="Private/Board.axcanvas" />);
+    fireEvent.click(await screen.findByRole("button", { name: "AI" }));
+    expect(await screen.findByText(/AI: never/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Describe what to draw or change")).toBeDisabled();
   });
 });
