@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { useAreaZoomProps } from "../../app/zoom";
 import { type RibbonItem } from "./registry";
 import { useRibbon, useRibbonDrag } from "./useRibbon";
 import "./builtin";
@@ -6,9 +7,11 @@ import "./ribbon.css";
 
 /**
  * The ribbon: a column of buttons beside the left panel. Drag a button to reorder it, or
- * focus it and press Alt+↑ / Alt+↓; ↑ / ↓ move between buttons.
+ * focus it and press Alt+↑ / Alt+↓; ↑ / ↓ move between buttons. Ctrl + mouse wheel over
+ * it zooms the ribbon on its own (not the left panel it sits in).
  */
 export function Ribbon() {
+  const zoomProps = useAreaZoomProps("ribbon");
   const { arranged, hidden, move } = useRibbon();
   const shown = arranged.filter((i) => !hidden.includes(i.id));
   const ids = shown.map((i) => i.id);
@@ -35,7 +38,7 @@ export function Ribbon() {
   };
 
   return (
-    <nav className="ribbon" aria-label="Ribbon">
+    <nav className="ribbon" aria-label="Ribbon" {...zoomProps}>
       <div ref={toolbar} role="toolbar" aria-orientation="vertical" aria-label="Ribbon buttons">
         {shown.map((item) => (
           <button

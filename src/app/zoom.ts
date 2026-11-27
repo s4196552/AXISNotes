@@ -56,6 +56,7 @@ export const zoomReset = () => {
 
 /** The parts Ctrl + mouse wheel zooms on their own (`data-zoom-area` on each). */
 export const ZOOM_AREAS = {
+  ribbon: "Ribbon",
   left: "Left panel",
   tabs: "Tab bar",
   main: "Main view",
