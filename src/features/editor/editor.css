@@ -1930,29 +1930,26 @@ body.cm-image-drag-copy * {
   color: var(--accent);
 }
 
-/* The line the cursor is on (T-300; Settings → Appearance → Cursor → Highlight current
-   line). A soft band laid over the line's own background (callouts and code keep theirs),
-   widened past plain text by shadows so no text moves; in a code block a stronger band
-   with an accent edge, and the block's header shows Ln/Col. */
-:root:not([data-current-line="off"]) .cm-editor .cm-line.cm-current-line {
-  --current-line-bg: color-mix(in srgb, var(--accent) 8%, transparent);
-  background-image: linear-gradient(var(--current-line-bg), var(--current-line-bg));
+/* Selected text (T-301). CodeMirror's own default selection colour is a light lavender
+   that wins over the theme's and makes selected text unreadable on dark themes; use the
+   theme's --selection everywhere. */
+.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground,
+.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
+  /* CodeMirror adds its rules at run time, after this file. */
+  background: var(--selection) !important;
 }
-:root:not([data-current-line="off"])
-  .cm-editor
-  .cm-line.cm-current-line:not(.cm-lp-codeblock, .cm-callout) {
-  box-shadow:
-    -8px 0 0 var(--current-line-bg),
-    8px 0 0 var(--current-line-bg);
+/* The selection is drawn behind the text, where a code block's (or inline code's) own
+   background hides it; there the browser's selection, drawn over the background, shows
+   it instead. */
+.cm-editor .cm-line.cm-lp-codeblock::selection,
+.cm-editor .cm-line.cm-lp-codeblock ::selection,
+.cm-editor .cm-line .cm-lp-code::selection,
+.cm-editor .cm-line .cm-lp-code ::selection {
+  background-color: var(--selection) !important;
 }
-:root:not([data-current-line="off"]) .cm-editor .cm-line.cm-current-code-line {
-  --current-line-bg: color-mix(in srgb, var(--accent) 14%, transparent);
-  box-shadow: inset 3px 0 0 color-mix(in srgb, var(--accent) 75%, transparent);
-}
-:root[data-current-line="off"] .cm-lp-code-place {
-  display: none;
-}
-.cm-lp-code-place {
-  font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+/* The text cursor in a code block: at least 2px, so it shows on the code background and
+   next to the indent guides (codeCaret.ts sets the class). A block or underline cursor
+   keeps its own shape. */
+:root:not([data-caret-shape]) .cm-editor.cm-caret-in-code .cm-cursor {
+  border-left-width: max(var(--caret-width, 1.2px), 2px);
 }

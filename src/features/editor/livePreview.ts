@@ -18,7 +18,6 @@ import { isMermaidInfo } from "../diagrams/mermaidInfo";
 import { isHeatmapInfo } from "../comprehension/heatmapBlock";
 import { useAppStore } from "../../app/store";
 import { lucideSvg } from "./lucideSvg";
-import { codePlace } from "./currentLine";
 
 type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
@@ -33,24 +32,15 @@ class CodeBlockHeader extends WidgetType {
   constructor(
     readonly label: string,
     readonly code: string,
-    /** Where the caret is in the code ("Ln 3, Col 5"), while it is in the block (T-300). */
-    readonly place = "",
   ) {
     super();
   }
   eq(other: CodeBlockHeader) {
-    return other.label === this.label && other.code === this.code && other.place === this.place;
+    return other.label === this.label && other.code === this.code;
   }
   toDOM() {
     const header = document.createElement("span");
     header.className = "cm-lp-code-header";
-    if (this.place) {
-      const place = document.createElement("span");
-      place.className = "cm-lp-code-place";
-      place.title = "Cursor position in this code (line, column)";
-      place.textContent = this.place;
-      header.append(place);
-    }
     if (this.label) {
       const label = document.createElement("span");
       label.textContent = this.label;
@@ -343,13 +333,7 @@ export function buildDecorations(
                 .getChildren("CodeText")
                 .map((part) => state.sliceDoc(part.from, part.to))
                 .join("");
-              const caret = state.selection.main;
-              const where = focused && inBlock && caret.empty ? codePlace(state, caret.head) : null;
-              const widget = new CodeBlockHeader(
-                label,
-                code,
-                where ? `Ln ${where.line}, Col ${where.col}` : "",
-              );
+              const widget = new CodeBlockHeader(label, code);
               out.push(
                 editing
                   ? Decoration.widget({ widget, side: -1 }).range(open.to)

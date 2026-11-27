@@ -12,7 +12,7 @@ import { languages } from "@codemirror/language-data";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
 import { Annotation, Compartment, EditorSelection, EditorState } from "@codemirror/state";
 import { drawSelection, EditorView, keymap } from "@codemirror/view";
-import { currentLine } from "./currentLine";
+import { codeCaret } from "./codeCaret";
 import { backend, isBackendError, type VaultChange } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
@@ -416,7 +416,7 @@ export function Editor({ path }: EditorProps) {
             ),
             history(),
             drawSelection(),
-            currentLine,
+            codeCaret,
             search({ top: true }),
             highlightSelectionMatches(),
             autocompletion({

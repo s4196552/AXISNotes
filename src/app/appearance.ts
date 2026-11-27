@@ -83,8 +83,6 @@ export function applyCursor(c: CursorStyle) {
   else root.dataset.caretShape = shape;
   if (c.blink === false) root.dataset.caretBlink = "off";
   else delete root.dataset.caretBlink;
-  if (c.highlightLine === false) root.dataset.currentLine = "off";
-  else delete root.dataset.currentLine;
 }
 
 /** Night light strength, in percent (Settings → Appearance → Easy on the eyes). */
