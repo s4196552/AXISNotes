@@ -25,13 +25,12 @@ import { type AiChoice, loadChoice, saveChoice } from "./aiBlockStore";
 import { withHistory, type Turn } from "./conversation";
 import { cleanReply } from "./fixPrompt";
 import { effectiveRule } from "./keepPrivacy";
-import { AiRun, askValidated, errorMessage, runAi, text } from "./runAi";
-import { InvalidAnswer } from "../../lib/aiJson";
+import { AiRun, errorMessage, runAi, text } from "./runAi";
 import { docKind } from "../../lib/fileKinds";
 import type { CanvasElement } from "../../lib/canvas";
 import { type CanvasHandle, getCanvas, onCanvasesChange } from "../canvas/activeCanvas";
-import { describeApplied, parseDrawAnswer, partialDraw } from "../canvas/canvasOps";
-import { canvasPrompt, canvasRule, drawRefusal, DRAW_SYSTEM, noteOptions } from "./canvasChat";
+import { describeApplied } from "../canvas/canvasOps";
+import { canvasPrompt, canvasRule, drawOnCanvas, drawRefusal, DRAW_SYSTEM } from "./canvasChat";
 import {
   editorChatContext,
   type ChatContext,
@@ -471,57 +470,28 @@ export function SidebarChat() {
     setError("");
     setStream("");
     setConfirm(null);
-    let drawing: ReturnType<CanvasHandle["begin"]> = null;
     try {
-      const p = await backend.aiPlan(req);
-      if (!current()) return;
-      if (p.needsConfirm && !approved) {
+      const outcome = await drawOnCanvas({
+        request: req,
+        canvas: target,
+        run,
+        approved,
+        current,
+        onProgress: (reply, n) =>
+          setStream(
+            `${reply || "Drawing on the canvas…"}\n\n*${n} change${n === 1 ? "" : "s"} so far*`,
+          ),
+        onRetry: () => setStream("Fixing the drawing…"),
+      });
+      if (!outcome || !current()) return;
+      if (outcome.kind === "confirm") {
         setConfirm(job);
         return;
       }
-      drawing = target.begin(noteOptions(p.rule));
-      if (!drawing) throw new Error("This canvas can't be changed right now (it is read-only).");
-      const d = drawing;
-      let streamed = "";
-      let drawn = -1;
-      const progress = (reply: string, n: number) =>
-        setStream(
-          `${reply || "Drawing on the canvas…"}\n\n*${n} change${n === 1 ? "" : "s"} so far*`,
-        );
-      const { value, result } = await askValidated(
-        req,
-        (answer) => {
-          const parsed = parseDrawAnswer(answer);
-          const problems = d.check(parsed.ops);
-          if (problems.length) throw new InvalidAnswer(problems);
-          return parsed;
-        },
-        {
-          run,
-          onDelta: (t) => {
-            streamed += t;
-            if (!current()) return;
-            const { ops, reply } = partialDraw(streamed);
-            if (ops.length !== drawn) {
-              drawn = ops.length;
-              d.preview(ops);
-            }
-            progress(reply, ops.length);
-          },
-          onRetry: () => {
-            streamed = "";
-            drawn = -1;
-            d.preview([]);
-            if (current()) setStream("Fixing the drawing…");
-          },
-        },
-      );
-      if (!current()) return;
-      const done = value.ops.length ? d.commit(value.ops) : null;
-      if (!value.ops.length) d.discard();
+      const { reply, applied: done, result } = outcome;
       const rule = stricter(req.atLeast ?? "any", result.rule);
       const answer =
-        (value.reply || "Done.") +
+        (reply || "Done.") +
         (done ? `\n\n*Canvas: ${describeApplied(done)}. Ctrl+Z on the canvas takes it back.*` : "");
       useSession.setState((s) => ({
         turns: [
@@ -542,7 +512,6 @@ export function SidebarChat() {
     } catch (e) {
       if (current()) setError(errorMessage(e));
     } finally {
-      drawing?.discard(); // a draft left by a stopped or failed run (nothing after commit)
       if (operation.current === run) {
         operation.current = null;
         setBusy(false);
