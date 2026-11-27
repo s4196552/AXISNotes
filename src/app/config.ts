@@ -224,8 +224,6 @@ export interface CursorStyle {
   width: number;
   color: string;
   blink: boolean;
-  /** Highlight the line the cursor is on, and show its place in code blocks (T-300). */
-  highlightLine: boolean;
 }
 
 export const DEFAULT_CONFIG: AxisConfig = {
@@ -243,7 +241,7 @@ export const DEFAULT_CONFIG: AxisConfig = {
     bionicReading: false,
     nightLight: false,
     nightLightStrength: 35,
-    cursor: { shape: "bar", width: 1, color: "", blink: true, highlightLine: true },
+    cursor: { shape: "bar", width: 1, color: "", blink: true },
     editorWidth: "medium",
     foldArrow: "triangle",
     headingColors: "theme",
