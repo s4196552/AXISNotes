@@ -37,12 +37,13 @@ const editorTheme = EditorView.theme({
   ".cm-panels input, .cm-panels button": { fontSize: "13px" },
   ".cm-searchMatch": { backgroundColor: "var(--bg-active)" },
   // Menus (Ctrl+/, @@, ((, ::, {{, [[, emoji): themed, so they're readable in dark mode.
+  // They use the theme's popover surface and shadow, so a user theme recolours them too.
   ".cm-tooltip": {
     color: "var(--fg)",
-    backgroundColor: "var(--bg)",
+    backgroundColor: "var(--bg-elevated, var(--bg))",
     border: "1px solid var(--border)",
     borderRadius: "8px",
-    boxShadow: "0 6px 24px rgba(0, 0, 0, 0.18)",
+    boxShadow: "var(--shadow-pop, 0 6px 24px rgba(0, 0, 0, 0.18))",
     overflow: "hidden",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul": {
@@ -63,8 +64,9 @@ const editorTheme = EditorView.theme({
     color: "var(--accent)",
   },
   ".cm-completionIcon": { opacity: "0.55", width: "1.1em", paddingRight: "0.5em" },
-  // Command menu, like Notion's: an icon tile instead of CodeMirror's glyph, the label with
-  // a description under it, and the Markdown hint on the right.
+  // Command menu, like Notion's: a compact row of icon, name and Markdown hint. The
+  // description stays in the row (hidden) and shows in a popup on mouse hover
+  // (commandHoverInfo.ts).
   ".cm-completionIcon-command": { display: "none" },
   ".cm-completionIcon-note-icon": { display: "none" },
   ".cm-note-icon-preview": {
@@ -89,17 +91,28 @@ const editorTheme = EditorView.theme({
     objectFit: "contain",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul:has(> li > .cm-commandIcon)": {
-    maxHeight: "min(26em, 45vh)",
-    minWidth: "320px",
+    maxHeight: "min(22em, 45vh)",
+    minWidth: "0",
+    padding: "4px 0",
+  },
+  // Compact, like Notion's: the section jump bar scrolls instead of widening the menu.
+  ".cm-tooltip.cm-tooltip-autocomplete:has(> ul > li > .cm-commandIcon)": {
+    width: "290px",
+    maxWidth: "calc(100vw - 16px)",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > li:has(> .cm-commandIcon)": {
+    position: "relative",
     display: "grid",
     gridTemplateColumns: "auto minmax(0, max-content) minmax(0, 1fr) auto",
-    gridTemplateAreas: '"icon label detail hint" "icon desc desc hint"',
-    columnGap: "10px",
+    gridTemplateAreas: '"icon label detail hint"',
+    columnGap: "8px",
     alignItems: "center",
-    padding: "4px 10px",
-    lineHeight: "1.35",
+    minHeight: "28px",
+    margin: "0 4px",
+    padding: "0 8px",
+    borderRadius: "var(--radius-sm, 6px)",
+    fontSize: "14px",
+    lineHeight: "1.3",
   },
   "li:has(> .cm-commandIcon) > .cm-completionLabel": {
     gridArea: "label",
@@ -112,21 +125,37 @@ const editorTheme = EditorView.theme({
     display: "inline-flex",
     alignItems: "center",
     justifyContent: "center",
-    width: "30px",
-    height: "30px",
-    border: "1px solid var(--border)",
-    borderRadius: "6px",
-    backgroundColor: "var(--bg)",
+    minWidth: "20px",
+    height: "20px",
     color: "var(--fg-muted)",
   },
   "li[aria-selected] > .cm-commandIcon": { color: "var(--fg)" },
+  ".cm-tooltip.cm-tooltip-autocomplete > ul > li:has(> .cm-commandIcon):not([aria-selected]):hover":
+    { backgroundColor: "var(--bg-hover)" },
+  // Not drawn in the row: the hover popup shows it, and screen readers still read it.
   ".cm-commandDescription": {
-    gridArea: "desc",
+    position: "absolute",
+    width: "1px",
+    height: "1px",
     overflow: "hidden",
-    textOverflow: "ellipsis",
+    clipPath: "inset(50%)",
     whiteSpace: "nowrap",
-    fontSize: "12px",
+  },
+  // The hover popup beside the menu: the theme's popover surface, small text.
+  ".cm-commandHoverInfo": {
+    position: "fixed",
+    zIndex: "1000",
+    maxWidth: "220px",
+    padding: "6px 9px",
+    border: "1px solid var(--border)",
+    borderRadius: "6px",
+    backgroundColor: "var(--bg-elevated, var(--bg))",
+    boxShadow: "var(--shadow-pop, 0 6px 24px rgba(0, 0, 0, 0.18))",
     color: "var(--fg-muted)",
+    fontFamily: "var(--font-ui)",
+    fontSize: "12px",
+    lineHeight: "1.4",
+    pointerEvents: "none",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": {
     padding: "8px 10px 3px",
@@ -183,7 +212,7 @@ const editorTheme = EditorView.theme({
     gridArea: "hint",
     paddingLeft: "1em",
     fontFamily: "var(--font-mono)",
-    fontSize: "13px",
+    fontSize: "11.5px",
     color: "var(--fg-muted)",
     background: "none",
     border: "none",
