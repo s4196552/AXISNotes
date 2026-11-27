@@ -5,6 +5,7 @@ import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend
 import { DEFAULT_CONFIG, useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { useLayout } from "../../app/layout";
+import { installZoom, useAreaZoom, useAreaZoomProps } from "../../app/zoom";
 import { useSidebarChat } from "../ai/sidebarChatState";
 import { LeftSidebar } from "../panels/Sidebars";
 import { Settings } from "../settings/Settings";
@@ -157,6 +158,37 @@ describe("the ribbon beside the left panel", () => {
     home.focus();
     fireEvent.keyDown(home, { key: "ArrowDown" });
     expect(screen.getByRole("button", { name: "New note" })).toHaveFocus();
+  });
+
+  it("zooms on its own with Ctrl + mouse wheel, not the left panel around it", () => {
+    act(() => useAreaZoom.getState().resetAll());
+    // In the app the left panel's slot carries the "left" zoom area.
+    function LeftSlot() {
+      return (
+        <div {...useAreaZoomProps("left", { content: true })}>
+          <LeftSidebar />
+        </div>
+      );
+    }
+    render(<LeftSlot />);
+    const stop = installZoom();
+    const wheel = (el: Element, deltaY: number) => {
+      const e = new WheelEvent("wheel", { deltaY, ctrlKey: true, bubbles: true, cancelable: true });
+      act(() => void el.dispatchEvent(e));
+      return e.defaultPrevented;
+    };
+    const ribbon = screen.getByRole("navigation", { name: "Ribbon" });
+    expect(wheel(screen.getByRole("button", { name: "Home" }), -100)).toBe(true);
+    expect(useAreaZoom.getState().areas).toEqual({ ribbon: 1.1 });
+    expect(ribbon.style.getPropertyValue("--area-zoom")).toBe("1.1");
+    expect(useAppStore.getState().notice).toBe("Ribbon 110% (Ctrl + 0 resets)");
+    // The gap below the buttons is still the ribbon.
+    wheel(ribbon, 100);
+    wheel(ribbon, 100);
+    expect(useAreaZoom.getState().areas).toEqual({ ribbon: 0.9 });
+    act(() => useAreaZoom.getState().resetAll());
+    expect(ribbon.style.getPropertyValue("--area-zoom")).toBe("");
+    stop();
   });
 });
 
