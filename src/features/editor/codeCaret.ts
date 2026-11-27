@@ -1,5 +1,5 @@
 import type { EditorState } from "@codemirror/state";
-import { syntaxTree } from "@codemirror/language";
+import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 
 // T-301: the text cursor in code. Inside a fenced code block the editor gets the
@@ -8,10 +8,12 @@ import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 
 /** Is `pos` inside a fenced code block (its fences included)? */
 export function inCodeBlock(state: EditorState, pos: number): boolean {
-  for (let node = syntaxTree(state).resolveInner(pos, -1); node.parent; node = node.parent)
+  // Parsed up to the cursor (briefly), so a busy moment doesn't miss the block.
+  const tree = ensureSyntaxTree(state, pos, 50) ?? syntaxTree(state);
+  for (let node = tree.resolveInner(pos, -1); node.parent; node = node.parent)
     if (node.name === "FencedCode") return true;
   // The end of a closed block is past its node; the line before it is still in it.
-  for (let node = syntaxTree(state).resolveInner(pos, 1); node.parent; node = node.parent)
+  for (let node = tree.resolveInner(pos, 1); node.parent; node = node.parent)
     if (node.name === "FencedCode") return true;
   return false;
 }

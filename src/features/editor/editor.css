@@ -1930,22 +1930,17 @@ body.cm-image-drag-copy * {
   color: var(--accent);
 }
 
-/* Selected text (T-301). CodeMirror's own default selection colour is a light lavender
-   that wins over the theme's and makes selected text unreadable on dark themes; use the
-   theme's --selection everywhere. */
-.cm-editor > .cm-scroller > .cm-selectionLayer .cm-selectionBackground,
-.cm-editor.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground {
-  /* CodeMirror adds its rules at run time, after this file. */
-  background: var(--selection) !important;
-}
-/* The selection is drawn behind the text, where a code block's (or inline code's) own
-   background hides it; there the browser's selection, drawn over the background, shows
-   it instead. */
-.cm-editor .cm-line.cm-lp-codeblock::selection,
-.cm-editor .cm-line.cm-lp-codeblock ::selection,
-.cm-editor .cm-line .cm-lp-code::selection,
-.cm-editor .cm-line .cm-lp-code ::selection {
+/* Selected text (T-301, T-302): drawn by the browser on the text itself, in the theme's
+   --selection, so it shows over code block and inline code backgrounds and never spills
+   past a line's text into the margins. CodeMirror's own selection layer (whole-line bands
+   behind the text, which a code block hides and the margins show) is turned off; the
+   editor uses one selection range, which the browser's selection always matches. */
+.cm-editor .cm-line::selection,
+.cm-editor .cm-line ::selection {
   background-color: var(--selection) !important;
+}
+.cm-editor > .cm-scroller > .cm-selectionLayer {
+  display: none;
 }
 /* The text cursor in a code block: at least 2px, so it shows on the code background and
    next to the indent guides (codeCaret.ts sets the class). A block or underline cursor
