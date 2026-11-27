@@ -336,7 +336,9 @@ export function buildDecorations(
               const widget = new CodeBlockHeader(label, code);
               out.push(
                 editing
-                  ? Decoration.widget({ widget, side: -1 }).range(open.to)
+                  ? // After the cursor's place at the line's end (T-302): the header is drawn
+                    // in the corner, so a widget before that place drew the cursor there too.
+                    Decoration.widget({ widget, side: 1 }).range(open.to)
                   : Decoration.replace({ widget }).range(open.from, open.to),
               );
             }
