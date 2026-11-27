@@ -9,8 +9,8 @@ import { canvasDrawRequest, canvasRule, drawOnCanvas, drawRefusal } from "../ai/
 import { getCanvas } from "./activeCanvas";
 import { describeApplied } from "./canvasOps";
 
-// AI in the canvas's own tool bar (T-297): a button at the end of Excalidraw's tool bar,
-// and the "-" key, open a prompt under the bar that draws on this canvas with the Diagrams
+// AI in the canvas's own tool bar (T-297): a button next to the eraser (key 0) in
+// Excalidraw's tool bar, and the "-" key, open a prompt under the bar that draws on this canvas with the Diagrams
 // model, through the same pipeline as the AI chat's Draw mode (T-295).
 
 /** The key that opens it: "-" (and "_", the same key with Shift); Ctrl+- still zooms out. */
@@ -35,9 +35,9 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * A spot at the end of Excalidraw's tool bar for our button. Excalidraw has no slot for
- * extra tools, so a node of ours is kept as the bar's last child (put back whenever
- * Excalidraw re-renders or remounts the bar).
+ * A spot in Excalidraw's tool bar for our button, next to the eraser. Excalidraw has no
+ * slot for extra tools, so a node of ours is kept there (put back whenever Excalidraw
+ * re-renders or remounts the bar).
  */
 function useToolbarSlot(host: HTMLElement | null): HTMLElement {
   const [slot] = useState(() => {
@@ -49,7 +49,16 @@ function useToolbarSlot(host: HTMLElement | null): HTMLElement {
     if (!host) return;
     const place = () => {
       const row = host.querySelector(".App-toolbar .Stack_horizontal");
-      if (row && row.lastElementChild !== slot) row.appendChild(slot);
+      if (!row) return;
+      // Right after the eraser (key 0), before Excalidraw's divider and "More tools".
+      const eraser = [...row.children].find((c) =>
+        c.querySelector('[data-testid="toolbar-eraser"]'),
+      );
+      if (eraser) {
+        if (eraser.nextElementSibling !== slot) eraser.after(slot);
+      } else if (row.lastElementChild !== slot) {
+        row.appendChild(slot); // no eraser (a smaller tool bar): at the end
+      }
     };
     place();
     const observer = new MutationObserver(place);
@@ -106,9 +115,11 @@ export function CanvasAi({ path, host, open, onOpenChange, disabled }: CanvasAiP
     return () => window.removeEventListener("keydown", onKey, true);
   }, [path, host, disabled, onOpenChange]);
 
+  // Focus the prompt when it opens, and again when a run ends (it is disabled while drawing),
+  // so the next request or Escape works straight away.
   useEffect(() => {
-    if (open) input.current?.focus();
-  }, [open]);
+    if (open && !running) input.current?.focus();
+  }, [open, running]);
 
   // Where the request would go, for the line under the prompt.
   useEffect(() => {
@@ -162,8 +173,9 @@ export function CanvasAi({ path, host, open, onOpenChange, disabled }: CanvasAiP
         setStatus({ kind: "confirm", plan: outcome.plan });
         return;
       }
-      const what = outcome.applied
-        ? `${describeApplied(outcome.applied)}. Ctrl+Z takes it back.`
+      const applied = outcome.applied ? describeApplied(outcome.applied) : "";
+      const what = applied
+        ? `${applied[0]!.toUpperCase()}${applied.slice(1)}. Ctrl+Z takes it back.`
         : "";
       setStatus({ kind: "done", text: [outcome.reply, what].filter(Boolean).join(" ") || "Done." });
       setPrompt("");
@@ -186,7 +198,6 @@ export function CanvasAi({ path, host, open, onOpenChange, disabled }: CanvasAiP
 
   const button = createPortal(
     <>
-      <div className="App-toolbar__divider" />
       <button
         type="button"
         className={

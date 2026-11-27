@@ -138,7 +138,19 @@ vi.mock("./excalidraw", async () => {
         React.createElement(
           "div",
           { className: "Stack Stack_horizontal" },
-          React.createElement("button", { type: "button", "aria-label": "Rectangle" }),
+          // As Excalidraw 0.18's shape row: tools, the eraser (0), a divider, More tools.
+          React.createElement(
+            "label",
+            { key: "rect", className: "ToolIcon Shape" },
+            React.createElement("input", { "data-testid": "toolbar-rectangle" }),
+          ),
+          React.createElement(
+            "label",
+            { key: "eraser", className: "ToolIcon Shape" },
+            React.createElement("input", { "data-testid": "toolbar-eraser" }),
+          ),
+          React.createElement("div", { key: "div", className: "App-toolbar__divider" }),
+          React.createElement("button", { key: "more", type: "button", title: "More tools" }),
         ),
       ),
       ...scene
@@ -425,8 +437,12 @@ describe("AI in the canvas tool bar", () => {
   it("adds an AI button at the end of the tool bar that opens the prompt", async () => {
     await open();
     const ai = await screen.findByRole("button", { name: "AI" });
-    const row = ai.closest(".Stack_horizontal")!;
-    expect(row.lastElementChild).toContainElement(ai); // after Excalidraw's own tools
+    // Right after the eraser (key 0), before the divider and More tools.
+    const slot = ai.parentElement!;
+    expect(
+      slot.previousElementSibling?.querySelector('[data-testid="toolbar-eraser"]'),
+    ).not.toBeNull();
+    expect(slot.nextElementSibling).toHaveClass("App-toolbar__divider");
     expect(ai).toHaveTextContent("-"); // the key hint
     fireEvent.click(ai);
     expect(screen.getByRole("dialog", { name: "AI on this canvas" })).toBeInTheDocument();
@@ -519,6 +535,12 @@ describe("AI in the canvas tool bar", () => {
       act(() => void (h.api as unknown as { undo(): boolean }).undo());
       expect(h.api!.getSceneElements().map((e) => e.id)).toEqual(["t", "c"]);
       expect(box).toHaveValue(""); // ready for the next request
+      await waitFor(() => expect(box).toHaveFocus());
+      expect(document.querySelector(".canvas-ai-status")).toHaveTextContent(
+        /^Drew the first two phases\. Added \d+\. Ctrl\+Z takes it back\.$/,
+      );
+      fireEvent.keyDown(box, { key: "Escape" });
+      expect(screen.queryByRole("dialog", { name: "AI on this canvas" })).toBeNull();
     } finally {
       setAiResponder(null);
     }
