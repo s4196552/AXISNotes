@@ -1,6 +1,6 @@
 [package]
 name = "axisnotes"
-version = "0.3.128"
+version = "0.3.129"
 description = "AXISNotes - local-first personal knowledge base, by AXIS"
 authors = ["AXIS"]
 license = ""
