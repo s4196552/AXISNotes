@@ -82,3 +82,90 @@
 .canvas-card-h.h2 {
   font-size: 1.1em;
 }
+
+/* AI in the canvas tool bar (T-297): the button at the end of Excalidraw's bar, and the
+   prompt that opens under the bar. */
+.canvas-ai-slot {
+  display: contents;
+}
+.canvas-ai-tool .ToolIcon__icon svg {
+  width: 1rem;
+  height: 1rem;
+}
+.canvas-ai-tool--open .ToolIcon__icon {
+  background: var(--color-surface-primary-container, var(--bg-active));
+}
+.canvas-ai-tool--open .ToolIcon__icon svg {
+  color: var(--color-on-primary-container, var(--accent));
+}
+.canvas-ai {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  z-index: 5;
+  width: min(560px, calc(100% - 32px));
+  transform: translateX(-50%);
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-pop);
+  color: var(--fg);
+  font-family: var(--font-ui);
+  font-size: 13px;
+}
+.canvas-ai-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.canvas-ai-mark {
+  flex: none;
+  color: var(--accent);
+}
+.canvas-ai-input {
+  flex: 1;
+  min-width: 0;
+  max-height: 120px;
+  padding: 4px 2px;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  resize: none;
+  field-sizing: content;
+}
+.canvas-ai-send {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex: none;
+  font-size: 12px;
+}
+.canvas-ai-close {
+  flex: none;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+}
+.canvas-ai-close:hover {
+  color: var(--fg);
+}
+.canvas-ai-status {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 16px;
+  margin: 4px 0 0 23px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.canvas-ai-status:empty {
+  display: none;
+}
+.canvas-ai-status button {
+  margin-left: 6px;
+  font-size: 12px;
+}
