@@ -47,12 +47,27 @@ import { skillPrompt } from "../skills/skillRun";
 import { type Skill, useSkills } from "../skills/skills";
 import { type ChatSkill, chatSkill, featuredSkills, skillAction } from "./sidebarChatSkills";
 import {
+  type ChatDestination,
+  type ChatFormat,
+  type ChatOutput,
+  createAnswerFile,
+  destinationLabel,
+  effectiveOutput,
+  FORMAT_LABELS,
+  freePath,
   HTML_ANSWER_INSTRUCTIONS,
-  loadSidebarFormat,
-  saveSidebarFormat,
+  loadOutput,
+  namesIn,
+  outputProblem,
+  type OutputTarget,
+  outputTitle,
+  saveOutput,
   saveSidebarPage,
   type SidebarFormat,
+  withAnswer,
 } from "./sidebarChatOutput";
+import { emptyCanvas, serializeCanvas } from "../../lib/canvas";
+import { extractHtml } from "../skills/skills";
 import "./ai.css";
 import "./sidebarChat.css";
 
@@ -63,6 +78,10 @@ interface ChatTurn extends Turn {
   page?: string;
   pageError?: string;
   rule?: AiRule;
+  /** The file the answer was put in (T-298): a new file, or the note or canvas it is about. */
+  saved?: { path: string; how: "new" | "same" };
+  /** Why the answer couldn't be put in its file (it is still in the chat). */
+  saveError?: string;
 }
 interface Proposal {
   context: ChatContext;
@@ -133,6 +152,18 @@ function HtmlAnswer({ path }: { path: string }) {
   );
 }
 
+/** The canvas at `path` once it has opened and loaded (null when no longer wanted). */
+async function loadedCanvas(path: string, current: () => boolean, waitMs = 20000) {
+  const until = performance.now() + waitMs;
+  while (current() && performance.now() < until) {
+    const handle = getCanvas(path);
+    if (handle?.elements()) return handle;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!current()) return null;
+  throw new Error(`${noteName(path)} was made, but it didn't open for drawing. Try again on it.`);
+}
+
 /** A skill's icon (a wand for the user's own skills). */
 function SkillGlyph({ id, size }: { id: string; size: number }) {
   return createElement(skillIcon(id), { size, "aria-hidden": true });
@@ -148,6 +179,10 @@ interface Pending {
   skill: ChatSkill | null;
   /** The canvas the chat reads (and, in Draw mode, draws on). */
   canvas?: CanvasHandle | null;
+  /** Where the answer goes (T-298). */
+  destination: ChatDestination;
+  /** A new file's name, when not the question's first words (a skill's run). */
+  title?: string;
 }
 
 /** Ask, Suggest edit (notes) or Draw (canvases, T-295). */
@@ -177,6 +212,8 @@ function buildRequest(o: {
   skill: ChatSkill | null;
   session: Session;
   canvas?: CanvasInput | null;
+  /** Draw on a new, empty canvas (T-298), not on the canvas the chat reads. */
+  newCanvas?: boolean;
 }): AiRunRequest {
   const { context, session, canvas } = o;
   const noteRule = context
@@ -185,6 +222,9 @@ function buildRequest(o: {
   const rule = stricter(session.rule, stricter(noteRule, canvas ? canvasRule(canvas.path) : "any"));
   const prefix =
     (canvas ? canvasPrompt(canvas.path, canvas.elements, rule) : "") +
+    (o.mode === "draw" && o.newCanvas
+      ? `Draw on a new, empty canvas${canvas ? " (the canvas above is only for reference; its elements are not on the new one)" : ""}.\nOn the new canvas now: []\n\n`
+      : "") +
     (context
       ? `Note: ${context.path}\n${context.selection ? "Selected text" : "Note text"}:\n"""\n${context.text}\n"""\n\n`
       : "");
@@ -226,7 +266,10 @@ export function SidebarChat() {
   const [prompt, setPrompt] = useState(useSidebarChat.getState().prompt);
   const [chosenMode, setMode] = useState<"ask" | "edit">("ask");
   const [display, setDisplay] = useState<"markdown" | "source">("markdown");
-  const [format, setFormat] = useState<SidebarFormat>(() => loadSidebarFormat(root));
+  // What the answer is (Markdown, HTML, a drawing) and where it goes (T-298), kept apart for
+  // chats about notes and about canvases.
+  const [noteOutput, setNoteOutput] = useState<ChatOutput>(() => loadOutput(root, "note"));
+  const [canvasOutput, setCanvasOutput] = useState<ChatOutput>(() => loadOutput(root, "canvas"));
   const [choice, setChoice] = useState<AiChoice>(() => loadChoice(root) ?? { effort: "balanced" });
   const [plan, setPlan] = useState<AiPlan | null>(null);
   const [error, setError] = useState("");
@@ -256,8 +299,24 @@ export function SidebarChat() {
   const openCanvas =
     root && activePath && docKind(activePath) === "canvas" ? getCanvas(activePath) : undefined;
   const canvas = openCanvas && `canvas:${openCanvas.path}` !== removed ? openCanvas : null;
-  const [canvasMode, setCanvasMode] = useState<"draw" | "ask">("draw");
-  const mode: Mode = canvas ? canvasMode : (context?.sources?.length ?? 0) > 1 ? "ask" : chosenMode;
+  const several = (context?.sources?.length ?? 0) > 1;
+  const target: OutputTarget = canvas ? "canvas" : context ? (several ? "notes" : "note") : "none";
+  const chosenOutput = canvas ? canvasOutput : noteOutput;
+  const output = effectiveOutput(chosenOutput, target);
+  /** The format a written (not drawn) answer uses. */
+  const format: SidebarFormat = output.format === "canvas" ? "markdown" : output.format;
+  const mode: Mode =
+    !canvas && !several && chosenMode === "edit"
+      ? "edit"
+      : output.format === "canvas" && !session.skill
+        ? "draw"
+        : "ask";
+  function chooseOutput(next: ChatOutput) {
+    const kind = canvas ? "canvas" : "note";
+    (kind === "canvas" ? setCanvasOutput : setNoteOutput)(next);
+    saveOutput(root, kind, next);
+    setConfirm(null);
+  }
 
   useEffect(() => {
     if (log.current) log.current.scrollTop = log.current.scrollHeight;
@@ -288,6 +347,12 @@ export function SidebarChat() {
   // An active skill answers in its own format; Suggest edit always answers in Markdown.
   const answerFormat: SidebarFormat =
     mode !== "ask" ? "markdown" : (session.skill?.format ?? format);
+  /** Where this answer goes: a skill's answer in its own format may need another place. */
+  const destinationFor = (f: ChatFormat): ChatDestination =>
+    effectiveOutput({ format: f, destination: chosenOutput.destination }, target).destination;
+  const destination: ChatDestination =
+    mode === "edit" ? "chat" : destinationFor(mode === "draw" ? "canvas" : answerFormat);
+  const drawNew = mode === "draw" && destination === "new";
   const canvasInput = (c: CanvasHandle | null): CanvasInput | null => {
     const elements = c?.elements();
     return c && elements ? { path: c.path, elements } : null;
@@ -303,9 +368,10 @@ export function SidebarChat() {
         skill: mode === "draw" ? null : session.skill,
         session,
         canvas: canvasInput(canvas),
+        newCanvas: drawNew,
       }),
     // The canvas's contents are read again when the message is sent.
-    [choice, context, format, mode, prompt, session, canvas],
+    [choice, context, format, mode, prompt, session, canvas, drawNew],
   );
 
   useEffect(() => {
@@ -335,7 +401,7 @@ export function SidebarChat() {
   async function send(pending?: Pending, approved = false) {
     if (operation.current) return;
     if (!pending && (!prompt.trim() || (mode === "edit" && !context))) return;
-    if (!pending && canvas && mode === "draw") {
+    if (!pending && canvas && mode === "draw" && !drawNew) {
       const refused = drawRefusal(canvas.path, request.atLeast ?? "any");
       if (refused) {
         setError(refused);
@@ -354,6 +420,7 @@ export function SidebarChat() {
             skill: mode === "draw" ? null : session.skill,
             session,
             canvas: canvasInput(canvas),
+            newCanvas: drawNew,
           })
         : request,
       context,
@@ -362,6 +429,7 @@ export function SidebarChat() {
       format: answerFormat,
       skill: mode === "draw" ? null : session.skill,
       canvas,
+      destination,
     };
     if (job.mode === "draw") return draw(job, approved);
     const run = new AiRun();
@@ -403,7 +471,17 @@ export function SidebarChat() {
       const answer =
         action === "edit" && source ? cleanReply(result.text, source.text) : result.text;
       let page: string | undefined, pageError: string | undefined;
-      if (outFormat === "html" && vaultRoot) {
+      let saved: ChatTurn["saved"], saveError: string | undefined;
+      if (action === "ask" && job.destination !== "chat" && vaultRoot) {
+        try {
+          saved = await putAnswer(job, answer, outFormat, rule, vaultRoot);
+          if (saved && outFormat === "html") page = saved.path;
+        } catch (e) {
+          saveError = errorMessage(e);
+        }
+        if (!current()) return;
+      }
+      if (outFormat === "html" && vaultRoot && !page) {
         try {
           page = await saveSidebarPage(answer, rule, vaultRoot);
         } catch (e) {
@@ -429,6 +507,8 @@ export function SidebarChat() {
             page,
             pageError,
             rule,
+            saved,
+            saveError,
           },
         ],
         sources: req.sources ?? [],
@@ -452,13 +532,83 @@ export function SidebarChat() {
     }
   }
 
+  /** The folder a new file goes in: next to what the chat is about, else the vault's top. */
+  function folderFor(job: Pending): string {
+    const about = job.canvas?.path ?? job.context?.path;
+    return about ? folderOf(about) : "";
+  }
+
+  /** The new file's name: the question's first words, or the skill and note's names. */
+  function titleFor(job: Pending): string {
+    return outputTitle(job.title ?? job.question);
+  }
+
+  /**
+   * Put a written answer in a new file (opened in a new tab) or in the note it is about
+   * (after the selection, or at the end). Resolves to where it went.
+   */
+  async function putAnswer(
+    job: Pending,
+    answer: string,
+    outFormat: SidebarFormat,
+    rule: AiRule,
+    vaultRoot: string,
+  ): Promise<ChatTurn["saved"]> {
+    if (job.destination === "new") {
+      const html = outFormat === "html";
+      const path = await createAnswerFile(
+        folderFor(job),
+        titleFor(job),
+        html ? ".html" : ".md",
+        (p) => markText(p, html ? extractHtml(answer) : answer.trim() + "\n", rule),
+        vaultRoot,
+      );
+      if (useAppStore.getState().vault?.root === vaultRoot)
+        useAppStore.getState().openFile(path, undefined, { newTab: true });
+      return { path, how: "new" };
+    }
+    const c = job.context;
+    if (!c || outFormat !== "markdown") return undefined;
+    const changed = await editNote(
+      c.path,
+      (doc) => markText(c.path, withAnswer(doc, doc === c.doc ? c.to : doc.length, answer), rule),
+      c.root,
+    );
+    if (!changed) throw new Error(`Couldn't add the answer to ${noteName(c.path)}.`);
+    return { path: c.path, how: "same" };
+  }
+
+  /** A new, empty canvas for a drawing, opened in a new tab; resolves once it has loaded. */
+  async function newCanvas(job: Pending, rule: AiRule, vaultRoot: string, current: () => boolean) {
+    const folder = folderFor(job);
+    const base = titleFor(job);
+    // A canvas's rule is its folder's, so the folder decides whether this may be drawn there.
+    const planned = freePath(
+      folder,
+      base,
+      ".axcanvas",
+      namesIn(useAppStore.getState().tree, folder),
+    );
+    const refused = drawRefusal(planned, rule);
+    if (refused) throw new Error(refused);
+    const path = await createAnswerFile(
+      folder,
+      base,
+      ".axcanvas",
+      () => serializeCanvas(emptyCanvas()),
+      vaultRoot,
+    );
+    if (!current()) return null;
+    useAppStore.getState().openFile(path, undefined, { newTab: true });
+    return loadedCanvas(path, current);
+  }
+
   /**
    * Draw mode (T-295): the model answers with canvas operations, which are drawn on the
    * canvas as they arrive and kept as one undo step when the checked answer is complete.
    */
   async function draw(job: Pending, approved: boolean) {
-    const target = job.canvas;
-    if (!target) return;
+    if (!job.canvas && job.destination !== "new") return;
     const run = new AiRun();
     operation.current = run;
     const vaultRoot = root;
@@ -471,6 +621,22 @@ export function SidebarChat() {
     setStream("");
     setConfirm(null);
     try {
+      let target = job.canvas;
+      let made = false;
+      if (job.destination === "new" && vaultRoot) {
+        // Ask about the size first, so a declined request leaves no empty canvas behind.
+        const p = await backend.aiPlan(req);
+        if (!current()) return;
+        if (p.needsConfirm && !approved) {
+          setConfirm(job);
+          return;
+        }
+        approved = true;
+        setStream("Making a new canvas…");
+        target = await newCanvas(job, req.atLeast ?? "any", vaultRoot, current);
+        made = true;
+      }
+      if (!target) return;
       const outcome = await drawOnCanvas({
         request: req,
         canvas: target,
@@ -498,11 +664,18 @@ export function SidebarChat() {
           ...s.turns,
           {
             role: "user",
-            text: `Draw on the canvas ${target.path}: ${job.question}`,
+            text: `Draw on the canvas ${target!.path}: ${job.question}`,
             display: job.question,
-            path: target.path,
+            path: target!.path,
           },
-          { role: "assistant", text: answer, path: target.path, format: "markdown", rule },
+          {
+            role: "assistant",
+            text: answer,
+            path: target!.path,
+            format: "markdown",
+            rule,
+            ...(made ? { saved: { path: target!.path, how: "new" as const } } : {}),
+          },
         ],
         sources: req.sources ?? [],
         rule,
@@ -591,6 +764,8 @@ export function SidebarChat() {
       mode: "ask",
       format: run.format,
       skill: run,
+      destination: destinationFor(run.format),
+      title: `${skill.title} - ${noteName(context.path)}`,
     });
   }
 
@@ -720,23 +895,6 @@ export function SidebarChat() {
           {optionsOpen && (
             <div className="sidebar-chat-options" role="group" aria-label="Answer options">
               <label className="sidebar-chat-display">
-                Format
-                <select
-                  aria-label="Answer format"
-                  value={answerFormat}
-                  disabled={busy || mode === "edit" || !!session.skill}
-                  onChange={(e) => {
-                    const next = e.target.value as SidebarFormat;
-                    setFormat(next);
-                    saveSidebarFormat(root, next);
-                    setConfirm(null);
-                  }}
-                >
-                  <option value="markdown">Markdown</option>
-                  <option value="html">HTML</option>
-                </select>
-              </label>
-              <label className="sidebar-chat-display">
                 View
                 <select
                   aria-label="Answer display"
@@ -765,7 +923,7 @@ export function SidebarChat() {
             <h2>What should we work on?</h2>
             <p className="muted">
               {canvas
-                ? "Describe what to draw on this canvas, or what to move, recolor or remove. Choose Ask to ask about it instead."
+                ? "Describe what to draw on this canvas, or what to move, recolor or remove. Answer as Markdown to ask about it instead."
                 : context
                   ? "Ask about your notes, choose Suggest edit to review changes before applying them, or start with a skill."
                   : "Ask anything, or open a note to use a skill on it."}
@@ -808,7 +966,7 @@ export function SidebarChat() {
                     Copy text
                   </button>
                 )}
-                {t.page && (
+                {t.page && !t.saved && (
                   <button
                     type="button"
                     onClick={() =>
@@ -818,7 +976,27 @@ export function SidebarChat() {
                     Open HTML page
                   </button>
                 )}
+                {t.saved && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      useAppStore.getState().openFile(t.saved!.path, undefined, { newTab: true })
+                    }
+                  >
+                    Open {noteName(t.saved.path)}
+                  </button>
+                )}
               </div>
+            )}
+            {t.saved && (
+              <p className="muted sidebar-chat-saved" role="status">
+                {t.saved.how === "new" ? "Saved as" : "Added to"} {t.saved.path}
+              </p>
+            )}
+            {t.saveError && (
+              <p className="ai-error" role="alert">
+                {t.saveError} The answer is still here in the chat.
+              </p>
             )}
             {t.role === "assistant" && display === "source" ? (
               <pre className="sidebar-chat-source">{t.text}</pre>
@@ -1006,28 +1184,75 @@ export function SidebarChat() {
               }
             }}
           />
+          <div className="sidebar-chat-output" role="group" aria-label="Answer output">
+            <label>
+              <span>Answer as</span>
+              <select
+                aria-label="Answer format"
+                value={mode === "draw" ? "canvas" : answerFormat}
+                disabled={busy || mode === "edit" || !!session.skill}
+                title={
+                  mode === "edit"
+                    ? "Suggest edit answers with changes to review."
+                    : session.skill
+                      ? `${session.skill.title} answers as ${FORMAT_LABELS[session.skill.format]}.`
+                      : undefined
+                }
+                onChange={(e) =>
+                  chooseOutput({ ...chosenOutput, format: e.target.value as ChatFormat })
+                }
+              >
+                <option value="markdown">Markdown</option>
+                <option value="html">HTML</option>
+                <option value="canvas">Canvas</option>
+              </select>
+            </label>
+            <label>
+              <span>in</span>
+              <select
+                aria-label="Answer destination"
+                value={destination}
+                disabled={busy || mode === "edit"}
+                onChange={(e) =>
+                  chooseOutput({
+                    format: chosenOutput.format,
+                    destination: e.target.value as ChatDestination,
+                  })
+                }
+              >
+                {(["chat", "new", "same"] as const).map((d) => {
+                  const problem = outputProblem(
+                    mode === "draw" ? "canvas" : answerFormat,
+                    d,
+                    target,
+                  );
+                  return (
+                    <option key={d} value={d} disabled={!!problem} title={problem ?? undefined}>
+                      {destinationLabel(d, target)}
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
+          </div>
           <div className="sidebar-chat-controls">
-            <select
-              aria-label="Chat action"
-              className="sidebar-chat-action"
-              value={mode}
-              disabled={busy}
-              onChange={(e) => {
-                const next = e.target.value as Mode;
-                if (canvas) setCanvasMode(next === "draw" ? "draw" : "ask");
-                else setMode(next === "edit" ? "edit" : "ask");
-                setConfirm(null);
-              }}
-            >
-              <option value="ask">Ask</option>
-              {canvas ? (
-                <option value="draw">Draw</option>
-              ) : (
-                <option value="edit" disabled={(context?.sources?.length ?? 0) > 1}>
+            {!canvas && (
+              <select
+                aria-label="Chat action"
+                className="sidebar-chat-action"
+                value={mode === "edit" ? "edit" : "ask"}
+                disabled={busy}
+                onChange={(e) => {
+                  setMode(e.target.value === "edit" ? "edit" : "ask");
+                  setConfirm(null);
+                }}
+              >
+                <option value="ask">Ask</option>
+                <option value="edit" disabled={several}>
                   Suggest edit
                 </option>
-              )}
-            </select>
+              </select>
+            )}
             <ModelPicker
               choice={choice}
               onChange={updateChoice}
@@ -1064,8 +1289,14 @@ export function SidebarChat() {
                   mode === "edit"
                     ? "Suggest changes (Enter)"
                     : mode === "draw"
-                      ? "Draw on the canvas (Enter)"
-                      : "Send (Enter)"
+                      ? drawNew
+                        ? "Draw on a new canvas (Enter)"
+                        : "Draw on the canvas (Enter)"
+                      : destination === "new"
+                        ? "Send; the answer is saved as a new file (Enter)"
+                        : destination === "same"
+                          ? "Send; the answer is added to this note (Enter)"
+                          : "Send (Enter)"
                 }
                 disabled={!prompt.trim() || (mode === "edit" && !context) || !!confirm}
                 onClick={() => void send()}

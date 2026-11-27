@@ -430,3 +430,28 @@
   border-radius: var(--radius-sm);
   padding: 8px;
 }
+
+/* What the answer is and where it goes (T-298). */
+.sidebar-chat-output {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.sidebar-chat-output label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.sidebar-chat-output select {
+  padding: 2px 6px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+.sidebar-chat-saved {
+  margin: 4px 0 0;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
