@@ -69,6 +69,7 @@ import { mermaidBlocks } from "../diagrams/mermaidBlocks";
 import { heatmapBlocks } from "../comprehension/heatmapBlock";
 import { studyBlocks } from "../studyBlocks/studyBlocks";
 import "../diagrams/diagrams.css";
+import { commandHoverInfo } from "./commandHoverInfo";
 import {
   commandMenuAnchor,
   commandMenuRender,
@@ -435,6 +436,7 @@ export function Editor({ path }: EditorProps) {
             }),
             commandMenuAnchor,
             commandMenuTabs,
+            commandHoverInfo,
             embeds(path),
             aiBlocks(path),
             mediaInput,
