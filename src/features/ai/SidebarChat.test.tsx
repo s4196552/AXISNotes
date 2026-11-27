@@ -24,9 +24,9 @@ vi.mock("../../ipc", async (orig) => ({
   ...(await orig<typeof import("../../ipc")>()),
   backend: new Proxy({}, { get: (_t, key) => h.b[key as keyof MemoryBackend] }),
 }));
-/** Format and View live under the header's "Chat options" button. */
+/** View lives under the header's "Chat options" button; the format is under the message box. */
 const openOptions = () => {
-  if (!screen.queryByLabelText("Answer format"))
+  if (!screen.queryByLabelText("Answer display"))
     fireEvent.click(screen.getByRole("button", { name: "Chat options" }));
 };
 const doc = "# Biology\n\n==Cells make ATP.==\n\nOther material.\n";
@@ -514,7 +514,9 @@ it("draws on the open canvas while the answer streams, then keeps it as one chan
   });
   try {
     render(<SidebarChat />);
-    expect(screen.getByLabelText("Chat action")).toHaveValue("draw");
+    expect(screen.getByLabelText("Answer format")).toHaveValue("canvas");
+    expect(screen.getByLabelText("Answer destination")).toHaveValue("same");
+    expect(screen.queryByLabelText("Chat action")).toBeNull();
     expect(screen.getByRole("button", { name: "Remove Mitosis" })).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Chat message"), {
       target: { value: "Move the Anaphase box under Metaphase and color it green" },
@@ -612,7 +614,9 @@ it("asks about the canvas in Ask mode without drawing", async () => {
   const { calls, unregister } = fakeCanvas();
   try {
     render(<SidebarChat />);
-    fireEvent.change(screen.getByLabelText("Chat action"), { target: { value: "ask" } });
+    fireEvent.change(screen.getByLabelText("Answer format"), { target: { value: "markdown" } });
+    // A Markdown answer can't go on the canvas, so it stays in the chat.
+    expect(screen.getByLabelText("Answer destination")).toHaveValue("chat");
     fireEvent.change(screen.getByLabelText("Chat message"), { target: { value: "What's here?" } });
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     expect(await screen.findByText("Updated cells.")).toBeInTheDocument();
@@ -622,4 +626,168 @@ it("asks about the canvas in Ask mode without drawing", async () => {
   } finally {
     unregister();
   }
+});
+
+// ---- Answer format and where the answer goes (T-298) ----
+
+const chooseOutput = (format: string, destination?: string) => {
+  fireEvent.change(screen.getByLabelText("Answer format"), { target: { value: format } });
+  if (destination)
+    fireEvent.change(screen.getByLabelText("Answer destination"), {
+      target: { value: destination },
+    });
+};
+const ask = (text: string, button = "Send") => {
+  fireEvent.change(screen.getByLabelText("Chat message"), { target: { value: text } });
+  fireEvent.click(screen.getByRole("button", { name: button }));
+};
+
+it("saves a Markdown answer as a new note next to the note and opens it", async () => {
+  render(<SidebarChat />);
+  chooseOutput("markdown", "new");
+  ask("Explain: cells?");
+  expect(await screen.findByText("Saved as Explain cells.md")).toBeInTheDocument();
+  expect(h.b.files()["Explain cells.md"]).toBe("Updated cells.\n");
+  expect(useAppStore.getState().activePath).toBe("Explain cells.md");
+  expect(h.b.files()["Bio.md"]).toBe(doc);
+  // The answer is still in the chat, with a way back to the file.
+  expect(screen.getByText("Updated cells.")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "Open Explain cells" })).toBeInTheDocument();
+});
+
+it("takes the next free name when the file already exists", async () => {
+  await h.b.createFile("Explain cells.md", "mine");
+  render(<SidebarChat />);
+  chooseOutput("markdown", "new");
+  ask("Explain cells");
+  expect(await screen.findByText("Saved as Explain cells 1.md")).toBeInTheDocument();
+  expect(h.b.files()["Explain cells.md"]).toBe("mine");
+});
+
+it("saves an HTML answer as a new page and previews that page", async () => {
+  h.b.pageUrl = (path) => `http://axispage.localhost/${path}`;
+  setAiResponder((req) => {
+    requests.push(req);
+    return html;
+  });
+  openSidebarChat({ ...editorChatContext()!, rule: "local" });
+  render(<SidebarChat />);
+  chooseOutput("html", "new");
+  ask("Make a page");
+  const frame = await screen.findByTitle("AI HTML answer");
+  expect(frame).toHaveAttribute("src", "http://axispage.localhost/Make a page.html");
+  const page = h.b.files()["Make a page.html"]!;
+  expect(page).toContain("<h1>Energy</h1>");
+  expect(noteMark("Make a page.html", page)).toBe("local");
+  expect(page).not.toContain("axisSidebarZoom");
+  // No hidden draft besides the page itself.
+  expect(Object.keys(h.b.files()).filter((p) => p.endsWith(".html"))).toEqual(["Make a page.html"]);
+});
+
+it("adds a Markdown answer to this note after the selection, as one editor change", async () => {
+  render(<SidebarChat />);
+  chooseOutput("markdown", "same");
+  ask("Expand this");
+  expect(await screen.findByText("Added to Bio.md")).toBeInTheDocument();
+  expect(view.state.doc.toString()).toBe(
+    "# Biology\n\n==Cells make ATP.==\n\nUpdated cells.\n\nOther material.\n",
+  );
+});
+
+it("offers only the places each format can go, saying why", () => {
+  render(<SidebarChat />);
+  const option = (label: string) => screen.getByRole("option", { name: label });
+  chooseOutput("html");
+  expect(option("This note")).toBeDisabled();
+  expect(option("This note")).toHaveAttribute("title", expect.stringMatching(/Markdown note/));
+  chooseOutput("canvas");
+  expect(option("Temporary chat")).toBeDisabled();
+  expect(screen.getByLabelText("Answer destination")).toHaveValue("new");
+  expect(screen.getByRole("button", { name: "Draw" })).toHaveAttribute(
+    "title",
+    "Draw on a new canvas (Enter)",
+  );
+  chooseOutput("markdown");
+  expect(screen.getByLabelText("Answer destination")).toHaveValue("chat");
+  expect(option("This note")).toBeEnabled();
+});
+
+/** Registers a fake canvas when the chat opens a new one, as the real canvas view does. */
+function onNewCanvas() {
+  const commits: DrawOp[][] = [];
+  let unregister = () => {};
+  const unsubscribe = useAppStore.subscribe((s, prev) => {
+    const path = s.activePath;
+    if (path === prev.activePath || !path?.endsWith(".axcanvas")) return;
+    const ops = { noteOk: (p: string) => ({ path: p }) };
+    unregister = registerCanvas({
+      path,
+      elements: () => [],
+      begin: () => ({
+        check: (o) => applyOps([], o, ops).problems,
+        preview: () => {},
+        commit: (o) => {
+          commits.push([...o]);
+          return applyOps([], o, ops);
+        },
+        discard: () => {},
+      }),
+    });
+  });
+  return {
+    commits,
+    stop: () => {
+      unsubscribe();
+      unregister();
+    },
+  };
+}
+
+it("draws a note's answer on a new canvas next to it", async () => {
+  const added: DrawOp[] = [
+    { op: "add", id: "pro", text: "Prophase", x: 0, y: 0 },
+    { op: "add", id: "met", text: "Metaphase", x: 0, y: 150 },
+    { op: "arrow", id: "p-m", from: "pro", to: "met" },
+  ];
+  setAiResponder((req) => {
+    requests.push(req);
+    return drawAnswer(added, "Drew the phases.");
+  });
+  const canvases = onNewCanvas();
+  try {
+    render(<SidebarChat />);
+    chooseOutput("canvas");
+    ask("Mitosis phases", "Draw");
+    expect(await screen.findByText("Drew the phases.")).toBeInTheDocument();
+    expect(screen.getByText("Saved as Mitosis phases.axcanvas")).toBeInTheDocument();
+    expect(JSON.parse(h.b.files()["Mitosis phases.axcanvas"]!).elements).toEqual([]);
+    expect(canvases.commits).toEqual([added]);
+    const req = requests[0]!;
+    expect(req.json).toBe(true);
+    expect(req.sources).toEqual(["Bio.md"]); // the new canvas isn't read
+    expect(JSON.stringify(req.messages)).toContain("new, empty canvas");
+  } finally {
+    canvases.stop();
+  }
+});
+
+it("makes no canvas when the new canvas's folder is looser than the note", async () => {
+  useSidebarChat.setState({
+    context: {
+      root: useAppStore.getState().vault!.root,
+      path: "Notes/day.md",
+      doc: "private",
+      from: 0,
+      to: 7,
+      text: "private",
+      selection: false,
+      rule: "local",
+    },
+  });
+  render(<SidebarChat />);
+  chooseOutput("canvas");
+  ask("Draw it", "Draw");
+  expect(await screen.findByText(/AI can't draw them on it/)).toBeInTheDocument();
+  expect(Object.keys(h.b.files()).filter((p) => p.endsWith(".axcanvas"))).toEqual([]);
+  expect(requests).toHaveLength(0);
 });
