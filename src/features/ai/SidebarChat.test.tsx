@@ -791,3 +791,11 @@ it("makes no canvas when the new canvas's folder is looser than the note", async
   expect(Object.keys(h.b.files()).filter((p) => p.endsWith(".axcanvas"))).toEqual([]);
   expect(requests).toHaveLength(0);
 });
+
+it("names a skill's new file after the skill and the note", async () => {
+  render(<SidebarChat />);
+  chooseOutput("markdown", "new");
+  fireEvent.click(screen.getByRole("button", { name: "Summarize this note" }));
+  expect(await screen.findByText("Saved as Summary - Bio.md")).toBeInTheDocument();
+  expect(h.b.files()["Summary - Bio.md"]).toBe("Updated cells.\n");
+});

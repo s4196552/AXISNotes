@@ -181,6 +181,8 @@ interface Pending {
   canvas?: CanvasHandle | null;
   /** Where the answer goes (T-298). */
   destination: ChatDestination;
+  /** A new file's name, when not the question's first words (a skill's run). */
+  title?: string;
 }
 
 /** Ask, Suggest edit (notes) or Draw (canvases, T-295). */
@@ -538,9 +540,7 @@ export function SidebarChat() {
 
   /** The new file's name: the question's first words, or the skill and note's names. */
   function titleFor(job: Pending): string {
-    if (job.skill && job.context && job.question === job.skill.title)
-      return outputTitle(`${job.skill.title} - ${noteName(job.context.path)}`);
-    return outputTitle(job.question);
+    return outputTitle(job.title ?? job.question);
   }
 
   /**
@@ -765,6 +765,7 @@ export function SidebarChat() {
       format: run.format,
       skill: run,
       destination: destinationFor(run.format),
+      title: `${skill.title} - ${noteName(context.path)}`,
     });
   }
 
