@@ -130,8 +130,6 @@ const editorTheme = EditorView.theme({
     color: "var(--fg-muted)",
   },
   "li[aria-selected] > .cm-commandIcon": { color: "var(--fg)" },
-  ".cm-tooltip.cm-tooltip-autocomplete > ul > li:has(> .cm-commandIcon):not([aria-selected]):hover":
-    { backgroundColor: "var(--bg-hover)" },
   // Not drawn in the row: the hover popup shows it, and screen readers still read it.
   ".cm-commandDescription": {
     position: "absolute",
@@ -141,21 +139,71 @@ const editorTheme = EditorView.theme({
     clipPath: "inset(50%)",
     whiteSpace: "nowrap",
   },
-  // The hover popup beside the menu: the theme's popover surface, small text.
+  // The hover preview beside the menu, like Notion's: a small sample of the block on the
+  // note's background, and the description under it. Theme colours throughout.
   ".cm-commandHoverInfo": {
     position: "fixed",
     zIndex: "1000",
-    maxWidth: "220px",
-    padding: "6px 9px",
+    width: "164px",
+    padding: "7px",
     border: "1px solid var(--border)",
-    borderRadius: "6px",
+    borderRadius: "8px",
     backgroundColor: "var(--bg-elevated, var(--bg))",
     boxShadow: "var(--shadow-pop, 0 6px 24px rgba(0, 0, 0, 0.18))",
-    color: "var(--fg-muted)",
     fontFamily: "var(--font-ui)",
-    fontSize: "12px",
-    lineHeight: "1.4",
     pointerEvents: "none",
+  },
+  ".cm-commandPreview": {
+    display: "flex",
+    flexDirection: "column",
+    justifyContent: "center",
+    gap: "3px",
+    height: "92px",
+    padding: "10px 12px",
+    overflow: "hidden",
+    border: "1px solid var(--border)",
+    borderRadius: "5px",
+    backgroundColor: "var(--bg)",
+    color: "var(--fg)",
+    fontFamily: "var(--font-note, var(--font-ui))",
+    fontSize: "12px",
+    lineHeight: "1.35",
+    whiteSpace: "nowrap",
+  },
+  ".cm-commandPreview.cm-previewIcon": {
+    alignItems: "center",
+    color: "var(--fg-muted)",
+  },
+  ".cm-commandPreview.cm-previewIcon svg": { width: "34px", height: "34px" },
+  ".cm-commandPreview .cm-previewHeading": {
+    fontWeight: "700",
+    color: "var(--heading, var(--fg))",
+    lineHeight: "1.15",
+  },
+  ".cm-commandPreview .cm-previewMuted": { color: "var(--fg-muted)" },
+  ".cm-commandPreview .cm-previewQuote": {
+    paddingLeft: "8px",
+    borderLeft: "3px solid var(--border)",
+  },
+  ".cm-commandPreview .cm-previewBox": {
+    padding: "6px 8px",
+    borderRadius: "4px",
+    backgroundColor: "var(--bg-hover)",
+  },
+  ".cm-commandPreview .cm-previewCode": {
+    fontFamily: "var(--font-mono)",
+    fontSize: "11px",
+  },
+  ".cm-commandPreview .cm-previewRule": {
+    height: "1px",
+    margin: "4px 0",
+    backgroundColor: "var(--border)",
+  },
+  ".cm-commandPreviewCaption": {
+    padding: "6px 2px 1px",
+    color: "var(--fg-muted)",
+    fontSize: "11.5px",
+    lineHeight: "1.35",
   },
   ".cm-tooltip.cm-tooltip-autocomplete > ul > completion-section": {
     padding: "8px 10px 3px",
@@ -176,20 +224,21 @@ const editorTheme = EditorView.theme({
     opacity: "0.85",
   },
   // The jump bar above the command menu's list (commandMenuTabs.ts).
+  // Icons only, sharing the width so every section fits without scrolling.
   ".cm-tooltip.cm-tooltip-autocomplete > .cm-commandTabs": {
     display: "flex",
     gap: "2px",
     padding: "4px",
-    overflowX: "auto",
-    scrollbarWidth: "none",
     borderBottom: "1px solid var(--border)",
   },
   ".cm-commandTab": {
     display: "inline-flex",
     alignItems: "center",
-    gap: "5px",
-    flex: "none",
-    padding: "3px 8px",
+    justifyContent: "center",
+    flex: "1 1 0",
+    minWidth: "0",
+    height: "26px",
+    padding: "0",
     border: "none",
     borderRadius: "var(--radius-sm)",
     background: "transparent",

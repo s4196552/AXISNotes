@@ -97,12 +97,12 @@ function sync(view: EditorView) {
       b.type = "button";
       b.className = "cm-commandTab";
       b.dataset.section = s.name;
+      // Icon only, so every section fits the menu's width; the name is its tooltip.
       b.title = s.name;
+      b.setAttribute("aria-label", s.name);
       const icon = SECTION_ICONS[s.name];
-      if (icon) b.append(lucideSvg(icon, 13));
-      const label = document.createElement("span");
-      label.textContent = s.name;
-      b.append(label);
+      if (icon) b.append(lucideSvg(icon, 15));
+      else b.textContent = s.name.charAt(0);
       // Keep the editor focused, so typing and the arrow keys still drive the menu.
       b.addEventListener("mousedown", (e) => e.preventDefault());
       b.addEventListener("click", () => jumpTo(view, s.index));
@@ -115,8 +115,6 @@ function sync(view: EditorView) {
     const on = i === active;
     if (on) b.setAttribute("aria-current", "true");
     else b.removeAttribute("aria-current");
-    if (on && el.scrollWidth > el.clientWidth)
-      b.scrollIntoView({ block: "nearest", inline: "nearest" });
   });
 }
 
