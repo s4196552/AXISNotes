@@ -48,4 +48,27 @@ describe("the cursor in a code block", () => {
     expect(view.dom.classList.contains("cm-caret-in-code")).toBe(false);
     view.destroy();
   });
+
+  it("keeps the mark when the editor gains or loses focus (T-305)", () => {
+    const parent = document.body.appendChild(document.createElement("div"));
+    const other = document.body.appendChild(document.createElement("input"));
+    const view = new EditorView({
+      parent,
+      state: EditorState.create({ doc: DOC, extensions: [lang, codeCaret] }),
+    });
+    view.dispatch({ selection: EditorSelection.cursor(view.state.doc.line(5).from + 2) });
+    view.focus();
+    // CodeMirror redraws the editor's class attribute on a focus change.
+    view.update([]);
+    expect(view.hasFocus).toBe(true);
+    expect(view.dom.classList.contains("cm-focused")).toBe(true);
+    expect(view.dom.classList.contains("cm-caret-in-code")).toBe(true);
+    other.focus();
+    view.update([]);
+    expect(view.dom.classList.contains("cm-focused")).toBe(false);
+    expect(view.dom.classList.contains("cm-caret-in-code")).toBe(true);
+    view.destroy();
+    parent.remove();
+    other.remove();
+  });
 });

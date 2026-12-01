@@ -3,6 +3,8 @@ import { uniqueName } from "../filetree/treeModel";
 import { markText } from "../../lib/aiAccess";
 import { useAppStore } from "../../app/store";
 import { extractHtml } from "../skills/skills";
+import { getCanvas } from "../canvas/activeCanvas";
+import { closingWritesSettled } from "../files/unsavedWork";
 
 export type SidebarFormat = "markdown" | "html";
 const key = (root: string) => `axisnotes:sidebar-answer-format:${root}`;
@@ -202,4 +204,30 @@ export function withAnswer(doc: string, at: number, answer: string): string {
   const after = doc.slice(at).replace(/^\s+/, "");
   const body = answer.trim();
   return (before ? `${before}\n\n` : "") + body + (after ? `\n\n${after}` : "\n");
+}
+
+/**
+ * Take back a canvas made for a drawing that didn't happen (stopped, failed, or answered
+ * without drawing; T-305): its tabs close, its last save finishes, and it goes to the OS
+ * trash. Kept when something is on it (the user drew there meanwhile). True when trashed.
+ */
+export async function discardNewCanvas(path: string, root: string, waitMs = 5000) {
+  const els = getCanvas(path)?.elements();
+  if (els?.some((e) => !(e as { isDeleted?: boolean }).isDeleted)) return false;
+  if (useAppStore.getState().vault?.root !== root) return false;
+  useAppStore.getState().onEntryRemoved(path);
+  // The canvas closes on the next render; its final write (if any) must land first, or it
+  // would bring the file back or end up as a recovery copy.
+  const until = performance.now() + waitMs;
+  while (getCanvas(path) && performance.now() < until) await new Promise((r) => setTimeout(r, 50));
+  await closingWritesSettled();
+  if (useAppStore.getState().vault?.root !== root) return false;
+  try {
+    await backend.trashEntry(path);
+  } catch (e) {
+    if (isBackendError(e) && e.code === "NotFound") return false;
+    throw e;
+  }
+  await useAppStore.getState().refreshTree();
+  return true;
 }

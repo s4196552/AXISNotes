@@ -1934,13 +1934,20 @@ body.cm-image-drag-copy * {
    --selection, so it shows over code block and inline code backgrounds and never spills
    past a line's text into the margins. CodeMirror's own selection layer (whole-line bands
    behind the text, which a code block hides and the margins show) is turned off; the
-   editor uses one selection range, which the browser's selection always matches. */
+   editor uses one selection range, which the browser's selection matches while the editor
+   has focus. */
 .cm-editor .cm-line::selection,
 .cm-editor .cm-line ::selection {
   background-color: var(--selection) !important;
 }
 .cm-editor > .cm-scroller > .cm-selectionLayer {
   display: none;
+}
+/* While the editor isn't focused, the browser's selection is elsewhere (the AI chat, the
+   search box), so the selected text is marked instead (T-305, blurredSelection.ts), a
+   little lighter, as an inactive selection. */
+.cm-editor:not(.cm-focused) .cm-blurredSelection {
+  background-color: color-mix(in srgb, var(--selection) 75%, transparent);
 }
 /* The text cursor in a code block: at least 2px, so it shows on the code background and
    next to the indent guides (codeCaret.ts sets the class). A block or underline cursor

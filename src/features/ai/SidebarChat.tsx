@@ -52,6 +52,7 @@ import {
   type ChatOutput,
   createAnswerFile,
   destinationLabel,
+  discardNewCanvas,
   effectiveOutput,
   FORMAT_LABELS,
   freePath,
@@ -563,8 +564,13 @@ export function SidebarChat() {
         (p) => markText(p, html ? extractHtml(answer) : answer.trim() + "\n", rule),
         vaultRoot,
       );
-      if (useAppStore.getState().vault?.root === vaultRoot)
+      if (useAppStore.getState().vault?.root === vaultRoot) {
+        // The chat stays on the note it was asked about (T-305): opening the answer would
+        // otherwise make the chat, which follows the editor, about the answer file.
+        if (job.context && !useSidebarChat.getState().context)
+          useSidebarChat.setState({ context: job.context });
         useAppStore.getState().openFile(path, undefined, { newTab: true });
+      }
       return { path, how: "new" };
     }
     const c = job.context;
@@ -578,8 +584,8 @@ export function SidebarChat() {
     return { path: c.path, how: "same" };
   }
 
-  /** A new, empty canvas for a drawing, opened in a new tab; resolves once it has loaded. */
-  async function newCanvas(job: Pending, rule: AiRule, vaultRoot: string, current: () => boolean) {
+  /** A new, empty canvas file for a drawing; resolves to its path (not opened yet). */
+  async function makeCanvas(job: Pending, rule: AiRule, vaultRoot: string) {
     const folder = folderFor(job);
     const base = titleFor(job);
     // A canvas's rule is its folder's, so the folder decides whether this may be drawn there.
@@ -591,16 +597,13 @@ export function SidebarChat() {
     );
     const refused = drawRefusal(planned, rule);
     if (refused) throw new Error(refused);
-    const path = await createAnswerFile(
+    return createAnswerFile(
       folder,
       base,
       ".axcanvas",
       () => serializeCanvas(emptyCanvas()),
       vaultRoot,
     );
-    if (!current()) return null;
-    useAppStore.getState().openFile(path, undefined, { newTab: true });
-    return loadedCanvas(path, current);
   }
 
   /**
@@ -620,9 +623,12 @@ export function SidebarChat() {
     setError("");
     setStream("");
     setConfirm(null);
+    // A canvas made for this drawing, and whether it is kept: one the drawing never reached
+    // (stopped, failed, nothing drawn) goes back to the trash (T-305).
+    let made: string | null = null;
+    let kept = false;
     try {
       let target = job.canvas;
-      let made = false;
       if (job.destination === "new" && vaultRoot) {
         // Ask about the size first, so a declined request leaves no empty canvas behind.
         const p = await backend.aiPlan(req);
@@ -633,8 +639,10 @@ export function SidebarChat() {
         }
         approved = true;
         setStream("Making a new canvas…");
-        target = await newCanvas(job, req.atLeast ?? "any", vaultRoot, current);
-        made = true;
+        made = await makeCanvas(job, req.atLeast ?? "any", vaultRoot);
+        if (!current()) return;
+        useAppStore.getState().openFile(made, undefined, { newTab: true });
+        target = await loadedCanvas(made, current);
       }
       if (!target) return;
       const outcome = await drawOnCanvas({
@@ -655,6 +663,7 @@ export function SidebarChat() {
         return;
       }
       const { reply, applied: done, result } = outcome;
+      kept = !made || !!done;
       const rule = stricter(req.atLeast ?? "any", result.rule);
       const answer =
         (reply || "Done.") +
@@ -674,7 +683,7 @@ export function SidebarChat() {
             path: target!.path,
             format: "markdown",
             rule,
-            ...(made ? { saved: { path: target!.path, how: "new" as const } } : {}),
+            ...(made && kept ? { saved: { path: made, how: "new" as const } } : {}),
           },
         ],
         sources: req.sources ?? [],
@@ -685,6 +694,10 @@ export function SidebarChat() {
     } catch (e) {
       if (current()) setError(errorMessage(e));
     } finally {
+      if (made && !kept && vaultRoot)
+        void discardNewCanvas(made, vaultRoot).catch((e: unknown) =>
+          useAppStore.getState().notify(`Couldn't remove the empty canvas: ${errorMessage(e)}`),
+        );
       if (operation.current === run) {
         operation.current = null;
         setBusy(false);
