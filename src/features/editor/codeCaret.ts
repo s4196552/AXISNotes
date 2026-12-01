@@ -1,6 +1,6 @@
 import type { EditorState } from "@codemirror/state";
 import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
-import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
 
 // T-301: the text cursor in code. Inside a fenced code block the editor gets the
 // `cm-caret-in-code` class, so editor.css can draw the cursor thicker there: a thin cursor
@@ -18,19 +18,25 @@ export function inCodeBlock(state: EditorState, pos: number): boolean {
   return false;
 }
 
+const IN_CODE = { class: "cm-caret-in-code" };
+
+/**
+ * The class goes through `EditorView.editorAttributes` (T-305): CodeMirror rewrites the
+ * editor's whole class attribute when focus changes, which dropped a class set by hand.
+ */
 export const codeCaret = ViewPlugin.fromClass(
   class {
+    inCode: boolean;
     constructor(view: EditorView) {
-      this.set(view);
+      this.inCode = inCodeBlock(view.state, view.state.selection.main.head);
     }
     update(u: ViewUpdate) {
-      if (u.selectionSet || u.docChanged || u.viewportChanged) this.set(u.view);
+      if (u.selectionSet || u.docChanged || u.viewportChanged)
+        this.inCode = inCodeBlock(u.state, u.state.selection.main.head);
     }
-    set(view: EditorView) {
-      view.dom.classList.toggle(
-        "cm-caret-in-code",
-        inCodeBlock(view.state, view.state.selection.main.head),
-      );
-    }
+  },
+  {
+    provide: (plugin) =>
+      EditorView.editorAttributes.of((view) => (view.plugin(plugin)?.inCode ? IN_CODE : null)),
   },
 );

@@ -147,6 +147,11 @@ export function trackClosingWrite(
   void op.finally(() => closing.delete(op));
 }
 
+/** Resolves once the final writes of documents that have closed are done (or failed). */
+export async function closingWritesSettled(): Promise<void> {
+  await Promise.all(closing);
+}
+
 /** How many times a document is saved again when it keeps changing while it saves. */
 export const SAVE_ATTEMPTS = 3;
 

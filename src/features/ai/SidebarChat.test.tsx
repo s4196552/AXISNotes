@@ -653,6 +653,8 @@ it("saves a Markdown answer as a new note next to the note and opens it", async 
   // The answer is still in the chat, with a way back to the file.
   expect(screen.getByText("Updated cells.")).toBeInTheDocument();
   expect(screen.getByRole("button", { name: "Open Explain cells" })).toBeInTheDocument();
+  // The chat is still about Bio.md, not the answer that just opened (T-305).
+  expect(useSidebarChat.getState().context?.path).toBe("Bio.md");
 });
 
 it("takes the next free name when the file already exists", async () => {
@@ -718,7 +720,10 @@ function onNewCanvas() {
   let unregister = () => {};
   const unsubscribe = useAppStore.subscribe((s, prev) => {
     const path = s.activePath;
-    if (path === prev.activePath || !path?.endsWith(".axcanvas")) return;
+    if (path === prev.activePath) return;
+    // Its tab closed: the canvas view unmounts.
+    if (prev.activePath?.endsWith(".axcanvas")) unregister();
+    if (!path?.endsWith(".axcanvas")) return;
     const ops = { noteOk: (p: string) => ({ path: p }) };
     unregister = registerCanvas({
       path,
@@ -766,6 +771,36 @@ it("draws a note's answer on a new canvas next to it", async () => {
     expect(req.json).toBe(true);
     expect(req.sources).toEqual(["Bio.md"]); // the new canvas isn't read
     expect(JSON.stringify(req.messages)).toContain("new, empty canvas");
+  } finally {
+    canvases.stop();
+  }
+});
+
+it("takes back the new canvas when nothing was drawn or the drawing failed (T-305)", async () => {
+  const canvases = onNewCanvas();
+  const made = () => Object.keys(h.b.files()).filter((p) => p.endsWith(".axcanvas"));
+  try {
+    render(<SidebarChat />);
+    chooseOutput("canvas");
+    // An answer with no drawing.
+    setAiResponder((req) => {
+      requests.push(req);
+      return drawAnswer([], "I can't draw that.");
+    });
+    ask("Smell of rain", "Draw");
+    expect(await screen.findByText("I can't draw that.")).toBeInTheDocument();
+    await waitFor(() => expect(made()).toEqual([]));
+    expect(screen.queryByText(/Saved as/)).not.toBeInTheDocument();
+    expect(useAppStore.getState().activePath).not.toMatch(/\.axcanvas$/);
+    // A failed request.
+    setAiResponder(() => {
+      throw new Error("The provider is down.");
+    });
+    chooseOutput("canvas");
+    ask("Mitosis phases", "Draw");
+    expect(await screen.findByText(/The provider is down/)).toBeInTheDocument();
+    await waitFor(() => expect(made()).toEqual([]));
+    expect(canvases.commits).toEqual([]);
   } finally {
     canvases.stop();
   }
