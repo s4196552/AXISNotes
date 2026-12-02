@@ -12,32 +12,8 @@ export interface Template {
   path?: string;
 }
 
-export const PAGE_STYLES = ["plain", "lined", "dotted", "math-grid", "cornell"] as const;
-export type PageStyle = (typeof PAGE_STYLES)[number];
-export const PAGE_STYLE_PROP = "axis-style";
-
 export const BUILTIN_TEMPLATES: Template[] = [
   { id: "builtin:plain", name: "Plain", body: "# {{title}}\n\n{{cursor}}" },
-  {
-    id: "builtin:cornell",
-    name: "Cornell notes",
-    body: `---\n${PAGE_STYLE_PROP}: cornell\n---\n# {{title}}\n\n## Cues\n\n- \n\n## Notes\n\n{{cursor}}\n\n## Summary\n\n`,
-  },
-  {
-    id: "builtin:math-grid",
-    name: "Graph paper",
-    body: `---\n${PAGE_STYLE_PROP}: math-grid\n---\n# {{title}}\n\n{{cursor}}`,
-  },
-  {
-    id: "builtin:lined",
-    name: "Lined paper",
-    body: `---\n${PAGE_STYLE_PROP}: lined\n---\n# {{title}}\n\n{{cursor}}`,
-  },
-  {
-    id: "builtin:dotted",
-    name: "Dotted paper",
-    body: `---\n${PAGE_STYLE_PROP}: dotted\n---\n# {{title}}\n\n{{cursor}}`,
-  },
   {
     id: "builtin:daily",
     name: "Daily note",

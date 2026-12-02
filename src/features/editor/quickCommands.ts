@@ -9,7 +9,6 @@ import {
 import { type EditorState, Facet, StateEffect, StateField } from "@codemirror/state";
 import type { EditorView } from "@codemirror/view";
 import {
-  AlignJustify,
   BookOpenCheck,
   ClipboardCheck,
   Layers,
@@ -22,12 +21,9 @@ import {
   ChevronsUp,
   ChevronUp,
   Clock,
-  File,
   FileInput,
   Globe,
   GraduationCap,
-  Grid3x3,
-  Grip,
   Heading1,
   Heading2,
   Heading3,
@@ -47,9 +43,7 @@ import {
   ListTodo,
   type LucideIcon,
   Network,
-  Notebook,
   NotebookPen,
-  PanelLeft,
   PenLine,
   PenTool,
   Presentation,
@@ -68,11 +62,8 @@ import {
 import { AiIcon } from "../ai/AiIcon";
 import type { CustomQuickCommand } from "../../app/config";
 import { formatDate } from "../../lib/dates";
-import { splitFrontmatter, withFrontmatter } from "../../lib/markdown";
-import { PAGE_STYLE_PROP, type PageStyle } from "../templates/templates";
 import { lucideSvg } from "./lucideSvg";
 import { codeFence } from "./code";
-import { minimalChange } from "./targets";
 import { toggleMark } from "./inlineMarks";
 import { pickAndEmbed } from "./media";
 import { openAiBlock } from "../ai/aiBlock";
@@ -229,17 +220,6 @@ function newBlock(view: EditorView, from: number, to: number, block: SlashComman
   if (!text) return putBlock(view, line.from, line.to, block(""));
   const [head, tail] = block("");
   putBlock(view, line.from, line.to, [`${kept}\n${head}`, tail]);
-}
-
-function setPageStyle(style: PageStyle) {
-  return (view: EditorView, from: number, to: number) => {
-    view.dispatch({ changes: { from, to, insert: "" } });
-    const doc = view.state.doc.toString();
-    const props = { ...splitFrontmatter(doc).props };
-    if (style === "plain") delete props[PAGE_STYLE_PROP];
-    else props[PAGE_STYLE_PROP] = style;
-    view.dispatch({ changes: minimalChange(doc, withFrontmatter(doc, props)) });
-  };
 }
 
 const prefixed =
@@ -614,41 +594,6 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     description: "Insert the time now",
     run: (v, f, t) => insert(v, f, t, formatDate(new Date(), "HH:mm")),
   },
-  {
-    id: "style-lined",
-    label: "Page style: Lined",
-    icon: AlignJustify,
-    description: "Ruled lines behind the note",
-    run: setPageStyle("lined"),
-  },
-  {
-    id: "style-dotted",
-    label: "Page style: Dotted",
-    icon: Grip,
-    description: "A dot grid behind the note",
-    run: setPageStyle("dotted"),
-  },
-  {
-    id: "style-grid",
-    label: "Page style: Graph paper",
-    icon: Grid3x3,
-    description: "Graph paper (math grid) behind the note",
-    run: setPageStyle("math-grid"),
-  },
-  {
-    id: "style-cornell",
-    label: "Page style: Cornell",
-    icon: PanelLeft,
-    description: "Cue column, notes and summary",
-    run: setPageStyle("cornell"),
-  },
-  {
-    id: "style-plain",
-    label: "Page style: Plain",
-    icon: File,
-    description: "No background",
-    run: setPageStyle("plain"),
-  },
 ];
 
 /**
@@ -694,10 +639,6 @@ export const COMMAND_GROUPS: { name: string; ids: string[] }[] = [
   },
   { name: "Diagrams and pen", ids: ["diagram", "mermaid", "handwriting"] },
   { name: "Study", ids: ["flashcards", "quiz", "mindmap"] },
-  {
-    name: "Page style",
-    ids: ["style-plain", "style-lined", "style-dotted", "style-grid", "style-cornell"],
-  },
 ];
 const CUSTOM_GROUP = "Custom";
 const SKILLS_GROUP = "Skills";
@@ -711,7 +652,6 @@ export const SECTION_ICONS: Record<string, LucideIcon> = {
   Insert: SquarePlus,
   "Diagrams and pen": PenTool,
   Study: BookOpenCheck,
-  "Page style": Notebook,
   [CUSTOM_GROUP]: Zap,
   [SKILLS_GROUP]: AiIcon,
   [skillSection("Notes & summaries")]: NotebookPen,
