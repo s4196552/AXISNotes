@@ -1155,3 +1155,11 @@ The human chose the symbols after comparing what Notion, Obsidian, Roam, Logseq,
 - **No new dependencies.** Verification uses `ring` 0.17 (`ring::signature::ED25519`), already
   a dependency for TLS and SHA-256 (license `Apache-2.0 AND ISC`); signing uses Node's built-in
   `crypto`. `ed25519-dalek` was not needed.
+
+## 2026-12-02 — Page layouts removed (T-306)
+
+The human asked to remove all page layouts. The paper page styles (Lined, Dotted, Graph paper,
+Cornell) and their `/` commands, CSS, row-alignment plugin (`paperLayout.ts`) and built-in
+templates are gone; this supersedes the "Page styles" item in `AXIS_BUILD_PROMPT.md` section A.
+Notes are never rewritten: a note's existing `axis-style` frontmatter stays as an ordinary
+property and the note shows as a plain page. Plain, Daily note and Meeting templates remain.

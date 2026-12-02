@@ -175,8 +175,7 @@ class Indicator {
     // No layout (hidden, or a test without one): keep it in the default place.
     if (outer.width === 0) return 10;
     const scroller = view.scrollDOM.getBoundingClientRect();
-    // The text column: the content box, not the first line, which a Cornell page narrows
-    // to its cue column or shifts past the margin (paperLayout.ts).
+    // The text column: the content box, not the first line.
     const content = view.contentDOM.getBoundingClientRect();
     const css = getComputedStyle(view.contentDOM);
     const pad = parseFloat(css.paddingInlineStart) || 0;

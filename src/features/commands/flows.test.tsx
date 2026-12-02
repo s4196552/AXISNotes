@@ -8,7 +8,6 @@ import { DEFAULT_CONFIG, useConfig } from "../../app/config";
 import { formatDate } from "../../lib/dates";
 import { Calendar } from "../daily/Calendar";
 import { setActiveEditor } from "../editor/activeEditor";
-import { BUILTIN_TEMPLATES } from "../templates/templates";
 import { insertTemplate } from "./actions";
 import { Modals } from "./Modals";
 import { useUi } from "./ui";
@@ -129,11 +128,13 @@ describe("templates", () => {
       }),
     });
     setActiveEditor(view, "Lecture.md");
-    await insertTemplate(BUILTIN_TEMPLATES.find((t) => t.id === "builtin:cornell")!);
+    await insertTemplate({
+      id: "test:lecture",
+      name: "Lecture",
+      body: "---\ntype: lecture\n---\n# {{title}}\n\n## Cues\n\n- \n\n## Notes\n\n{{cursor}}\n\n## Summary\n\n",
+    });
     const doc = view.state.doc.toString();
-    expect(doc.startsWith("---\nstatus: draft\naxis-style: cornell\n---\nIntro\n# Lecture")).toBe(
-      true,
-    );
+    expect(doc.startsWith("---\nstatus: draft\ntype: lecture\n---\nIntro\n# Lecture")).toBe(true);
     expect(doc).toContain("## Cues");
     const head = view.state.selection.main.head;
     expect(doc.slice(head - "## Notes\n\n".length, head)).toBe("## Notes\n\n");

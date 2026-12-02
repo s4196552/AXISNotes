@@ -772,7 +772,6 @@ describe("command menu sections", () => {
       "Insert",
       "Diagrams and pen",
       "Study",
-      "Page style",
       "Custom",
       "Skills · Notes & summaries",
       "Skills · Learn & understand",

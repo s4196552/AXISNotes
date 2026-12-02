@@ -19,7 +19,6 @@ import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
 import { type Props, splitFrontmatter, withFrontmatter } from "../../lib/markdown";
 import { useUi } from "../commands/ui";
-import { PAGE_STYLE_PROP, PAGE_STYLES } from "../templates/templates";
 import {
   currentVault,
   registerDocument,
@@ -40,7 +39,6 @@ import { anchorCompletions, embeds, isEmbedLine } from "./embeds";
 import { mediaInput } from "./media";
 import { findTarget, isKnownTarget, minimalChange } from "./targets";
 import { livePreview } from "./livePreview";
-import { paperLayout } from "./paperLayout";
 import { tables } from "./tables";
 import { obsidianSyntax } from "./obsidianSyntax";
 import { PropertiesPanel } from "./PropertiesPanel";
@@ -159,14 +157,6 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
 };
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
-
-function pageStyle(props: Props): string {
-  const s = props[PAGE_STYLE_PROP];
-  return typeof s === "string" && (PAGE_STYLES as readonly string[]).includes(s) ? s : "plain";
-}
-
-/** The page style class, plus `page-paper` for the ruled, dotted, graph and Cornell pages. */
-const paperClass = (style: string) => `page-${style}${style === "plain" ? "" : " page-paper"}`;
 
 interface NoteMenu {
   x: number;
@@ -462,7 +452,6 @@ export function Editor({ path }: EditorProps) {
             heatmapBlocks,
             studyBlocks,
             math,
-            paperLayout,
             spellCompartment.current.of(configuredSpellcheck()),
             bionicCompartment.current.of(
               useConfig.getState().config.appearance.bionicReading ? bionicReading : [],
@@ -807,7 +796,7 @@ export function Editor({ path }: EditorProps) {
       )}
 
       {isDraft(path) && <DraftBanner path={path} flush={() => save(true)} />}
-      <div ref={host} className={`editor-host ${paperClass(pageStyle(props))}`} />
+      <div ref={host} className="editor-host" />
     </div>
   );
 }
