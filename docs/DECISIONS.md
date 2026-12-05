@@ -1163,3 +1163,12 @@ Cornell) and their `/` commands, CSS, row-alignment plugin (`paperLayout.ts`) an
 templates are gone; this supersedes the "Page styles" item in `AXIS_BUILD_PROMPT.md` section A.
 Notes are never rewritten: a note's existing `axis-style` frontmatter stays as an ordinary
 property and the note shows as a plain page. Plain, Daily note and Meeting templates remain.
+
+## 2026-12-06 — Layouts: Graphing paper, Cornell notes, Wiki (T-308)
+
+The human asked for three layouts after T-306 removed the old page styles. Graphing paper
+(`axis-style: math-grid`) and Cornell notes (`cornell`) are restored as they were, so notes
+that kept those values show them again; Lined and Dotted stay removed. Wiki (`wiki`) is new:
+an encyclopedia-style page with a serif title and top section headings over a rule, and a
+numbered Contents box (`wikiLayout.ts`) above the first section, numbered by nesting, with a
+leading `# Title` heading treated as the page title. The `/` menu groups them under "Layout".

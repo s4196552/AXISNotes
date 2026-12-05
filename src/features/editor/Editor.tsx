@@ -40,6 +40,9 @@ import { anchorCompletions, embeds, isEmbedLine } from "./embeds";
 import { mediaInput } from "./media";
 import { findTarget, isKnownTarget, minimalChange } from "./targets";
 import { livePreview } from "./livePreview";
+import { paperLayout } from "./paperLayout";
+import { wikiLayout } from "./wikiLayout";
+import { PAGE_STYLE_PROP, PAGE_STYLES } from "../templates/templates";
 import { tables } from "./tables";
 import { obsidianSyntax } from "./obsidianSyntax";
 import { PropertiesPanel } from "./PropertiesPanel";
@@ -158,6 +161,15 @@ const STATUS_TEXT: Record<SaveStatus, string> = {
 };
 
 const plural = (n: number, word: string) => `${n.toLocaleString()} ${word}${n === 1 ? "" : "s"}`;
+
+function pageStyle(props: Props): string {
+  const s = props[PAGE_STYLE_PROP];
+  return typeof s === "string" && (PAGE_STYLES as readonly string[]).includes(s) ? s : "plain";
+}
+
+/** The layout class, plus `page-paper` for the ruled layouts (graphing paper, Cornell). */
+const layoutClass = (style: string) =>
+  `page-${style}${style === "math-grid" || style === "cornell" ? " page-paper" : ""}`;
 
 interface NoteMenu {
   x: number;
@@ -454,6 +466,8 @@ export function Editor({ path }: EditorProps) {
             heatmapBlocks,
             studyBlocks,
             math,
+            paperLayout,
+            wikiLayout,
             spellCompartment.current.of(configuredSpellcheck()),
             bionicCompartment.current.of(
               useConfig.getState().config.appearance.bionicReading ? bionicReading : [],
@@ -798,7 +812,7 @@ export function Editor({ path }: EditorProps) {
       )}
 
       {isDraft(path) && <DraftBanner path={path} flush={() => save(true)} />}
-      <div ref={host} className="editor-host" />
+      <div ref={host} className={`editor-host ${layoutClass(pageStyle(props))}`} />
     </div>
   );
 }

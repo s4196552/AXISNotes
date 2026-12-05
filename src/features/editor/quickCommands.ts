@@ -10,6 +10,11 @@ import { type EditorState, Facet, StateEffect, StateField } from "@codemirror/st
 import type { EditorView } from "@codemirror/view";
 import {
   BookOpenCheck,
+  BookOpenText,
+  File,
+  Grid3x3,
+  LayoutDashboard,
+  PanelLeft,
   ClipboardCheck,
   Layers,
   Blocks,
@@ -62,6 +67,9 @@ import {
 import { AiIcon } from "../ai/AiIcon";
 import type { CustomQuickCommand } from "../../app/config";
 import { formatDate } from "../../lib/dates";
+import { splitFrontmatter, withFrontmatter } from "../../lib/markdown";
+import { PAGE_STYLE_PROP, type PageStyle } from "../templates/templates";
+import { minimalChange } from "./targets";
 import { lucideSvg } from "./lucideSvg";
 import { codeFence } from "./code";
 import { toggleMark } from "./inlineMarks";
@@ -220,6 +228,18 @@ function newBlock(view: EditorView, from: number, to: number, block: SlashComman
   if (!text) return putBlock(view, line.from, line.to, block(""));
   const [head, tail] = block("");
   putBlock(view, line.from, line.to, [`${kept}\n${head}`, tail]);
+}
+
+/** Set the note's layout (frontmatter `axis-style`); Plain removes it. */
+function setPageStyle(style: PageStyle) {
+  return (view: EditorView, from: number, to: number) => {
+    view.dispatch({ changes: { from, to, insert: "" } });
+    const doc = view.state.doc.toString();
+    const props = { ...splitFrontmatter(doc).props };
+    if (style === "plain") delete props[PAGE_STYLE_PROP];
+    else props[PAGE_STYLE_PROP] = style;
+    view.dispatch({ changes: minimalChange(doc, withFrontmatter(doc, props)) });
+  };
 }
 
 const prefixed =
@@ -594,6 +614,34 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     description: "Insert the time now",
     run: (v, f, t) => insert(v, f, t, formatDate(new Date(), "HH:mm")),
   },
+  {
+    id: "style-grid",
+    label: "Layout: Graphing paper",
+    icon: Grid3x3,
+    description: "Graph paper behind the note",
+    run: setPageStyle("math-grid"),
+  },
+  {
+    id: "style-cornell",
+    label: "Layout: Cornell notes",
+    icon: PanelLeft,
+    description: "Cue column, notes and a summary",
+    run: setPageStyle("cornell"),
+  },
+  {
+    id: "style-wiki",
+    label: "Layout: Wiki",
+    icon: BookOpenText,
+    description: "Encyclopedia headings and a contents box",
+    run: setPageStyle("wiki"),
+  },
+  {
+    id: "style-plain",
+    label: "Layout: Plain",
+    icon: File,
+    description: "No layout",
+    run: setPageStyle("plain"),
+  },
 ];
 
 /**
@@ -639,6 +687,7 @@ export const COMMAND_GROUPS: { name: string; ids: string[] }[] = [
   },
   { name: "Diagrams and pen", ids: ["diagram", "mermaid", "handwriting"] },
   { name: "Study", ids: ["flashcards", "quiz", "mindmap"] },
+  { name: "Layout", ids: ["style-plain", "style-grid", "style-cornell", "style-wiki"] },
 ];
 const CUSTOM_GROUP = "Custom";
 const SKILLS_GROUP = "Skills";
@@ -652,6 +701,7 @@ export const SECTION_ICONS: Record<string, LucideIcon> = {
   Insert: SquarePlus,
   "Diagrams and pen": PenTool,
   Study: BookOpenCheck,
+  Layout: LayoutDashboard,
   [CUSTOM_GROUP]: Zap,
   [SKILLS_GROUP]: AiIcon,
   [skillSection("Notes & summaries")]: NotebookPen,

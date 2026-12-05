@@ -12,8 +12,28 @@ export interface Template {
   path?: string;
 }
 
+/** Page layouts (frontmatter `axis-style`; paperLayout.ts, wikiLayout.ts, editor.css). */
+export const PAGE_STYLES = ["plain", "math-grid", "cornell", "wiki"] as const;
+export type PageStyle = (typeof PAGE_STYLES)[number];
+export const PAGE_STYLE_PROP = "axis-style";
+
 export const BUILTIN_TEMPLATES: Template[] = [
   { id: "builtin:plain", name: "Plain", body: "# {{title}}\n\n{{cursor}}" },
+  {
+    id: "builtin:math-grid",
+    name: "Graphing paper",
+    body: `---\n${PAGE_STYLE_PROP}: math-grid\n---\n# {{title}}\n\n{{cursor}}`,
+  },
+  {
+    id: "builtin:cornell",
+    name: "Cornell notes",
+    body: `---\n${PAGE_STYLE_PROP}: cornell\n---\n# {{title}}\n\n## Cues\n\n- \n\n## Notes\n\n{{cursor}}\n\n## Summary\n\n`,
+  },
+  {
+    id: "builtin:wiki",
+    name: "Wiki page",
+    body: `---\n${PAGE_STYLE_PROP}: wiki\n---\n# {{title}}\n\n{{cursor}}\n\n## Overview\n\n## Details\n\n## See also\n\n## References\n\n`,
+  },
   {
     id: "builtin:daily",
     name: "Daily note",
