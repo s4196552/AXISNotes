@@ -68,6 +68,17 @@ export function CursorSettings({ config, set }: SectionProps) {
           onChange={(e) => setC({ blink: e.target.checked })}
         />
       </Field>
+      <Field
+        label="Highlight current line"
+        hint="Shade the line the cursor is on. In code blocks, also show its line and column."
+      >
+        <input
+          type="checkbox"
+          aria-label="Highlight current line"
+          checked={c.highlightLine}
+          onChange={(e) => setC({ highlightLine: e.target.checked })}
+        />
+      </Field>
       <Field label="Try it">
         <input
           aria-label="Cursor preview"
