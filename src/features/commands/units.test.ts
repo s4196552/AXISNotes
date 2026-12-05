@@ -140,6 +140,13 @@ describe("slash commands", () => {
     // The cursor waits after the opening fence, where the language goes.
     expect(code.text).toBe("```\n```");
     expect(code.head).toBe(3);
+    // Layouts go in the frontmatter; Plain takes the layout out again (T-308).
+    const wiki = run("x\n/wik", "Layout: Wiki").text;
+    expect(wiki).toBe("---\naxis-style: wiki\n---\n\nx\n");
+    expect(run("x\n/graph", "Layout: Graphing paper").text).toBe(
+      "---\naxis-style: math-grid\n---\n\nx\n",
+    );
+    expect(run(`${wiki}/pla`, "Layout: Plain").text).not.toContain("axis-style");
     const custom = run(";s", "Sig", {
       slashTrigger: ";",
       custom: [{ label: "Sig", insert: "— {{cursor}}me" }],

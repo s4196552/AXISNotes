@@ -640,6 +640,165 @@ input.editor-title::placeholder {
   background: var(--bg-hover);
 }
 
+/* Page styles (frontmatter `axis-style`; paperLayout.ts). The writing sits on the paper:
+   every text line is a whole number of rows, with no gaps above headings or inside
+   callouts and code, and paperLayout.ts pads images, tables, math and embeds to the next
+   row. The paper is drawn from the content box, so the first row starts at the text. */
+.page-paper {
+  --paper-row: 26px;
+  --paper-rule: var(--border);
+  --paper-major: color-mix(in srgb, var(--border) 70%, var(--fg-muted));
+}
+.page-paper .cm-scroller {
+  line-height: var(--paper-row);
+  /* No gap between list items, which would push text off the paper's lines. */
+  --list-spacing: 0px;
+}
+.page-paper .cm-content > .cm-line.cm-line {
+  line-height: var(--paper-row);
+  padding-top: 0;
+  padding-bottom: 0;
+  min-height: 0;
+}
+/* CodeMirror's cursor helpers next to widgets hang from the text top, which a heading's
+   large font puts above the row, so they would make the line taller than its rows. */
+.page-paper .cm-line img.cm-widgetBuffer {
+  vertical-align: top;
+}
+/* A hidden closing fence takes no row; the code box ends with its last line. */
+.page-paper .cm-content > .cm-line.cm-lp-fence-hidden.cm-lp-code-last {
+  height: 0;
+  overflow: hidden;
+}
+/* Images, tables, math and embeds: CodeMirror leaves margins out of its height map, so
+   paperLayout.ts pads them to the next row with padding-bottom instead. */
+.page-paper .cm-content > :not(.cm-line, .cm-gap) {
+  margin-top: 0;
+  margin-bottom: 0;
+}
+.page-paper .cm-content > .cm-lp-props-chip {
+  /* A block, so no line box around it moves it off the row. */
+  display: block;
+  width: fit-content;
+  box-sizing: border-box;
+  height: var(--paper-row);
+  padding-block: 0;
+  line-height: calc(var(--paper-row) - 2px);
+}
+.page-paper .cm-content {
+  background-origin: content-box;
+}
+/* Graph paper: a square per row, with a stronger line every five squares. Text starts on
+   a vertical line and sits between two horizontal ones. */
+.page-math-grid .cm-content {
+  background-image:
+    linear-gradient(to right, var(--paper-major) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-major) 1px, transparent 1px),
+    linear-gradient(to right, var(--paper-rule) 1px, transparent 1px),
+    linear-gradient(to bottom, var(--paper-rule) 1px, transparent 1px);
+  background-size:
+    calc(var(--paper-row) * 5) calc(var(--paper-row) * 5),
+    calc(var(--paper-row) * 5) calc(var(--paper-row) * 5),
+    var(--paper-row) var(--paper-row),
+    var(--paper-row) var(--paper-row);
+}
+/* Cornell: lined, with a cue column left of a red margin and the Summary below a rule
+   across the page (--cornell-end, set by paperLayout.ts at the Summary heading). */
+.page-cornell .cm-content {
+  --cornell-cue: calc(var(--note-font-size) * 10);
+  --cornell-gap: 14px;
+  background-image:
+    linear-gradient(var(--danger), var(--danger)), linear-gradient(var(--danger), var(--danger)),
+    linear-gradient(to bottom, transparent calc(var(--paper-row) - 1px), var(--paper-rule) 0);
+  background-size:
+    1px var(--cornell-end, 100%),
+    100% 1px,
+    100% var(--paper-row);
+  background-position:
+    var(--cornell-cue) 0,
+    0 calc(var(--cornell-end, -100px) - 1px),
+    0 0;
+  background-repeat: no-repeat, no-repeat, repeat;
+}
+/* The properties chip sits across the margin, so keep the red line out of its text. */
+.page-cornell .cm-content > .cm-lp-props-chip {
+  background: var(--bg);
+}
+.page-cornell .cm-content > .cm-cornell-cue {
+  margin-right: calc(100% - var(--cornell-cue) + var(--cornell-gap));
+}
+.page-cornell .cm-content > .cm-cornell-notes,
+.page-cornell .cm-content > .cm-cornell-notes + :not(.cm-line, .cm-gap) {
+  margin-left: calc(var(--cornell-cue) + var(--cornell-gap));
+}
+.page-cornell .cm-content > .cm-cornell-notes + .cm-markdown-table {
+  margin-left: calc(var(--cornell-cue) + var(--cornell-gap) - 14px);
+}
+
+/* Wiki layout (frontmatter `axis-style: wiki`; wikiLayout.ts): section headings in a
+   serif face with a rule under the top two levels, like an encyclopedia page, and a
+   numbered Contents box above the first section. */
+.page-wiki {
+  --wiki-serif: "Linux Libertine", "Georgia", "Times New Roman", serif;
+}
+.page-wiki .editor-title,
+.page-wiki .cm-line.cm-lp-h1,
+.page-wiki .cm-line.cm-lp-h1 *,
+.page-wiki .cm-line.cm-lp-h2,
+.page-wiki .cm-line.cm-lp-h2 * {
+  font-family: var(--wiki-serif);
+  font-weight: 400;
+}
+.page-wiki .cm-line.cm-lp-h1,
+.page-wiki .cm-line.cm-lp-h2 {
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 4px;
+}
+/* Padding, not margin, around the box: CodeMirror leaves margins out of its height map. */
+.cm-wiki-contents-wrap {
+  padding: 12px 0 8px;
+}
+.cm-wiki-contents {
+  display: table;
+  padding: 8px 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg-elevated, var(--bg-hover));
+  font-size: 0.92em;
+  line-height: 1.6;
+}
+.cm-wiki-contents-title {
+  font-weight: 600;
+  text-align: center;
+  margin-bottom: 4px;
+}
+.cm-wiki-contents ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.cm-wiki-contents li {
+  padding-left: calc(var(--depth, 0) * 1.4em);
+}
+.cm-wiki-contents-entry {
+  all: unset;
+  cursor: pointer;
+  color: var(--link, var(--accent));
+}
+.cm-wiki-contents-entry:hover {
+  text-decoration: underline;
+}
+.cm-wiki-contents-entry:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.cm-wiki-contents-number {
+  color: var(--fg-muted);
+  margin-right: 0.5em;
+  font-variant-numeric: tabular-nums;
+}
+
 /* Line controls sit in the margin, so showing them never shifts the text. */
 .cm-has-line-tools {
   position: relative;
