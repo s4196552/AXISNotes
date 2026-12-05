@@ -395,17 +395,31 @@ describe("settings sections", () => {
 describe("text cursor (T-250)", () => {
   it("applies shape, thickness, color and blinking to the document", () => {
     const root = document.documentElement;
-    applyCursor({ shape: "underline", width: 4, color: "#ff8800", blink: false });
+    applyCursor({
+      shape: "underline",
+      width: 4,
+      color: "#ff8800",
+      blink: false,
+      highlightLine: false,
+    });
     expect(root.style.getPropertyValue("--caret-width")).toBe("4px");
     expect(root.style.getPropertyValue("--caret-color")).toBe("#ff8800");
     expect(root.dataset.caretShape).toBe("underline");
     expect(root.dataset.caretBlink).toBe("off");
+    expect(root.dataset.currentLine).toBe("off");
     // Out-of-range or hand-edited values fall back safely.
-    applyCursor({ shape: "zigzag" as never, width: 99, color: "red; x: y", blink: true });
+    applyCursor({
+      shape: "zigzag" as never,
+      width: 99,
+      color: "red; x: y",
+      blink: true,
+      highlightLine: true,
+    });
     expect(root.style.getPropertyValue("--caret-width")).toBe("8px");
     expect(root.style.getPropertyValue("--caret-color")).toBe("");
     expect(root.dataset.caretShape).toBeUndefined();
     expect(root.dataset.caretBlink).toBeUndefined();
+    expect(root.dataset.currentLine).toBeUndefined();
     applyCursor(DEFAULT_CONFIG.appearance.cursor);
     expect(root.style.getPropertyValue("--caret-width")).toBe("");
   });
@@ -422,10 +436,17 @@ describe("text cursor (T-250)", () => {
     expect(screen.getByText("3 px")).toBeInTheDocument();
     fireEvent.input(screen.getByLabelText("Cursor color"), { target: { value: "#00aa55" } });
     fireEvent.click(screen.getByRole("checkbox", { name: "Cursor blinks" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Highlight current line" }));
     await waitFor(async () =>
       expect(
         JSON.parse((await h.b.readFile(".axisnotes/config.json")).content).appearance.cursor,
-      ).toEqual({ shape: "bar", width: 3, color: "#00aa55", blink: false }),
+      ).toEqual({
+        shape: "bar",
+        width: 3,
+        color: "#00aa55",
+        blink: false,
+        highlightLine: false,
+      }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Use theme accent" }));
     expect(useConfig.getState().config.appearance.cursor.color).toBe("");
@@ -450,7 +471,7 @@ describe("reset to defaults (T-253)", () => {
           lineHeight: 2,
           bionicReading: true,
           editorWidth: "wide",
-          cursor: { shape: "block", width: 1, color: "", blink: false },
+          cursor: { shape: "block", width: 1, color: "", blink: false, highlightLine: true },
         },
       },
     });
