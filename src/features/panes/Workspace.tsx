@@ -33,6 +33,7 @@ const TasksView = lazyNamed(() => import("../tasks/TasksView"), "TasksView");
 const TimeReport = lazyNamed(() => import("../time/TimeReport"), "TimeReport");
 const Dashboard = lazyNamed(() => import("../dashboard/Dashboard"), "Dashboard");
 const HeatmapView = lazyNamed(() => import("../comprehension/HeatmapView"), "HeatmapView");
+const CalendarView = lazyNamed(() => import("../calendar/CalendarView"), "CalendarView");
 
 const pct = (x: number) => `${x * 100}%`;
 
@@ -127,6 +128,7 @@ function View({
   if (view === "time") return <TimeReport />;
   if (view === "dashboard") return <Dashboard key={tabPath ?? ""} folder={tabPath ?? ""} />;
   if (view === "heatmap") return <HeatmapView topic={tabPath} />;
+  if (view === "calendar") return <CalendarView />;
   if (!path) return <NewTab />;
   const kind = docKind(path);
   if (kind === "grid") return <Grid key={path} path={path} />;

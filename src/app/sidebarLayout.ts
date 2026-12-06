@@ -12,6 +12,8 @@ export const PANEL_IDS = [
   "search",
   "tags",
   "hub",
+  "pomodoro",
+  "sounds",
   "calendar",
   "outline",
   "graph",
@@ -26,6 +28,8 @@ export const PANEL_LABELS: Record<PanelId, string> = {
   search: "Search",
   tags: "Tags",
   hub: "AXIS Hub",
+  pomodoro: "Pomodoro",
+  sounds: "Focus sounds",
   calendar: "Calendar",
   outline: "Outline",
   graph: "Local graph",
@@ -38,6 +42,23 @@ export const PANEL_LABELS: Record<PanelId, string> = {
  */
 const FULL_HEIGHT: ReadonlySet<PanelId> = new Set(["files", "search", "tags", "hub"]);
 export const isFullHeight = (id: PanelId) => FULL_HEIGHT.has(id);
+
+/**
+ * Whether a plugin's panel is turned on: AXIS Hub, Pomodoro (and its "Show in sidebar")
+ * and AXISSounds. Notes' own panels always are. A panel that's off isn't shown or offered.
+ */
+export function panelEnabled(id: PanelId, config: AxisConfig): boolean {
+  switch (id) {
+    case "hub":
+      return config.hubEnabled;
+    case "pomodoro":
+      return config.plugins.pomodoro.enabled && config.plugins.pomodoro.showInSidebar;
+    case "sounds":
+      return config.plugins.sounds.enabled;
+    default:
+      return true;
+  }
+}
 
 export const isPanelId = (v: unknown): v is PanelId =>
   typeof v === "string" && (PANEL_IDS as readonly string[]).includes(v);

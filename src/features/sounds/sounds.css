@@ -1,0 +1,85 @@
+/* AXISSounds panel (T-309). */
+
+.sounds-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 4px 8px 10px;
+}
+
+.sounds-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sound {
+  border-radius: var(--radius-sm, 4px);
+}
+.sound.playing {
+  background: var(--bg-active, var(--bg-hover));
+}
+.sound input[type="range"] {
+  display: block;
+  margin: 0 8px 6px 30px;
+  width: calc(100% - 38px);
+  accent-color: var(--accent);
+}
+
+.sound-toggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.sound-toggle:hover {
+  background: var(--bg-hover);
+}
+.sound-toggle > svg:first-child {
+  color: var(--fg-muted);
+}
+.sound.playing .sound-toggle > svg {
+  color: var(--accent);
+}
+.sound-name {
+  flex: 1;
+}
+
+.sounds-master {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 0;
+  border-top: 1px solid var(--border);
+  color: var(--fg-muted);
+}
+.sounds-master input[type="range"] {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+.sounds-master button {
+  display: inline-flex;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.sounds-master button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}

@@ -36,6 +36,7 @@ import { ZenToggle } from "./features/panels/ZenToggle";
 import { useZenEdges } from "./app/zen";
 import { usePresence } from "./features/panels/presence";
 import { Workspace } from "./features/panes/Workspace";
+import { PluginHosts } from "./features/plugins/PluginHosts";
 import { WindowControls } from "./features/window/WindowControls";
 import { applyWindowLogo } from "./app/windowLogo";
 import { applyVaultFonts } from "./app/vaultFonts";
@@ -309,6 +310,7 @@ export default function App() {
       <UpdateBanner />
       <ConfigProblemBanner />
       {noteWindow === null && <AgentBridge />}
+      {noteWindow === null && <PluginHosts />}
       <footer className="statusbar">
         <span>{activePath ?? ""}</span>
         {indexing && (

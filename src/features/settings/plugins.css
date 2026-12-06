@@ -1,0 +1,131 @@
+/* Settings → Plugins (T-309). */
+
+.plugins-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.plugins-settings > p {
+  margin: 0 0 4px;
+}
+
+.plugin-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+}
+.plugin-card[data-enabled] {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.plugin-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+}
+.plugin-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  background: var(--bg-hover);
+  color: var(--fg-muted);
+}
+.plugin-card[data-enabled] .plugin-icon {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.plugin-card-text {
+  flex: 1;
+  min-width: 0;
+}
+.plugin-name {
+  font-weight: 600;
+}
+.plugin-description {
+  font-size: 12px;
+}
+/* The switch's words are for screen readers and settings search; the box shows the state. */
+.plugin-switch {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.plugin-options {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 12px 12px 58px;
+  border-top: 1px solid var(--border);
+}
+.plugin-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  width: 100%;
+}
+.plugin-field-label {
+  min-width: 110px;
+  font-size: 13px;
+}
+.plugin-control {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 6px;
+  min-width: 220px;
+}
+.plugin-control input[type="range"] {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--accent);
+}
+.plugin-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.plugin-step:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.plugin-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.plugin-value {
+  min-width: 52px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+.plugin-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 13px;
+}
+.plugin-check input {
+  margin-top: 2px;
+}
+.plugin-hint {
+  display: block;
+  font-size: 12px;
+}
+.plugin-open {
+  margin-top: 2px;
+}

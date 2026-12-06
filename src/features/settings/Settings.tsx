@@ -372,7 +372,11 @@ const LIVE_KEYWORDS: Partial<Record<Section, string>> = {
   updates:
     "check for updates when axisnotes starts install updates automatically updates folder version",
   packs: "icon packs image packs emoji add pack icons images",
-  plugins: "AXIS Hub plugins launcher shortcut packs apps files folders dashboard sidebar",
+  plugins:
+    "AXIS Hub plugins launcher shortcut packs apps files folders dashboard sidebar " +
+    "pomodoro timer focus break length notification axissounds focus sounds white noise " +
+    "brown noise lo-fi lofi classical ambient nature rain axiscalendar calendar month week " +
+    "day time block schedule",
   claude: "claude desktop claude code mcp connector plan subscription copy command config",
 };
 

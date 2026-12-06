@@ -88,6 +88,46 @@ export interface Style {
   >;
 }
 
+/** The AXISSounds focus sounds (see features/sounds). */
+export const SOUND_IDS = ["white", "brown", "lofi", "classical", "ambient", "nature"] as const;
+export type SoundId = (typeof SOUND_IDS)[number];
+
+/**
+ * Optional plugins (Settings → Plugins, T-309). Each is off until the user turns it on;
+ * while off it shows nothing and runs no timers or audio. Its settings are kept.
+ */
+export interface PluginSettings {
+  pomodoro: {
+    enabled: boolean;
+    /** Minutes. */
+    focusMinutes: number;
+    breakMinutes: number;
+    /** Start the next session when one ends. */
+    autoStart: boolean;
+    /** A chime, a message and a taskbar flash when a session ends. */
+    notify: boolean;
+    /** The small floating timer over the app. */
+    showWindow: boolean;
+    /** The Pomodoro panel in the right sidebar. */
+    showInSidebar: boolean;
+  };
+  sounds: {
+    enabled: boolean;
+    /** Master volume, 0–100. */
+    volume: number;
+    /** Each sound's own level, 0–100. */
+    levels: Record<SoundId, number>;
+  };
+  calendar: {
+    enabled: boolean;
+    /** The hours the time grid shows (0–24). */
+    dayStart: number;
+    dayEnd: number;
+    /** Blocks snap to this many minutes when drawn, moved or resized. */
+    snapMinutes: number;
+  };
+}
+
 /** What Windows draws behind the see-through window (Translucent theme). */
 export type WindowEffect = "clear" | "blur" | "frosted" | "liquid" | "mica" | "micaAlt";
 
@@ -156,6 +196,8 @@ export interface AxisConfig {
   dashboards: Dashboards;
   /** AXIS Hub plugin availability for this vault. */
   hubEnabled: boolean;
+  /** The optional plugins and their settings (T-309). */
+  plugins: PluginSettings;
   /**
    * Where the sidebar panels sit (T-275): panel ids in order in each sidebar, and the ones
    * the user removed (see app/sidebarLayout). Unknown ids are ignored.
@@ -266,9 +308,26 @@ export const DEFAULT_CONFIG: AxisConfig = {
   fileOrder: {},
   dashboards: {},
   hubEnabled: true,
+  plugins: {
+    pomodoro: {
+      enabled: false,
+      focusMinutes: 25,
+      breakMinutes: 5,
+      autoStart: false,
+      notify: true,
+      showWindow: false,
+      showInSidebar: true,
+    },
+    sounds: {
+      enabled: false,
+      volume: 70,
+      levels: { white: 50, brown: 50, lofi: 60, classical: 60, ambient: 60, nature: 60 },
+    },
+    calendar: { enabled: false, dayStart: 7, dayEnd: 22, snapMinutes: 15 },
+  },
   sidebars: {
     left: ["favorites", "files", "search", "tags", "hub"],
-    right: ["calendar", "outline", "graph", "backlinks"],
+    right: ["pomodoro", "sounds", "calendar", "outline", "graph", "backlinks"],
     hidden: [],
   },
   favorites: [],

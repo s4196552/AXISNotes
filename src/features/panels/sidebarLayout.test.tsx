@@ -86,7 +86,8 @@ describe("panel placement", () => {
       hidden: ["search", 7],
     });
     expect(p.left).toEqual(["favorites", "files", "tags", "hub"]);
-    expect(p.right).toEqual(["outline", "graph", "backlinks", "calendar"]);
+    // The plugin panels (T-309) go first on the right, as by default.
+    expect(p.right).toEqual(["pomodoro", "sounds", "outline", "graph", "backlinks", "calendar"]);
     expect(p.hidden).toEqual(["search"]);
   });
 
@@ -94,7 +95,15 @@ describe("panel placement", () => {
     const p = normalize(DEFAULT_CONFIG.sidebars);
     const moved = placeBeside(p, "tags", "outline", true);
     expect(moved.left).not.toContain("tags");
-    expect(moved.right).toEqual(["calendar", "outline", "tags", "graph", "backlinks"]);
+    expect(moved.right).toEqual([
+      "pomodoro",
+      "sounds",
+      "calendar",
+      "outline",
+      "tags",
+      "graph",
+      "backlinks",
+    ]);
     expect(moveToSide(moved, "outline", "left").left.at(-1)).toBe("outline");
     const removed = removePanel(p, "search");
     expect(removed.left).not.toContain("search");
@@ -136,7 +145,15 @@ describe("customizing the sidebars", () => {
       expect(rightSections()).toEqual(["outline", "calendar", "graph", "backlinks"]),
     );
     await waitFor(() => expect(document.activeElement?.textContent).toBe("Outline"));
-    expect((await saved()).sidebars.right).toEqual(["outline", "calendar", "graph", "backlinks"]);
+    // The plugin panels (off, so not shown) keep their place.
+    expect((await saved()).sidebars.right).toEqual([
+      "pomodoro",
+      "sounds",
+      "outline",
+      "calendar",
+      "graph",
+      "backlinks",
+    ]);
 
     // Shift+F10 opens the panel's menu with its first item focused; Escape returns focus.
     const heading = document.activeElement as HTMLElement;
@@ -175,7 +192,7 @@ describe("customizing the sidebars", () => {
     );
     const s = (await saved()).sidebars;
     expect(s.left).toEqual(["favorites", "files", "search", "hub", "calendar"]);
-    expect(s.right).toEqual(["outline", "graph", "backlinks", "tags"]);
+    expect(s.right).toEqual(["pomodoro", "sounds", "outline", "graph", "backlinks", "tags"]);
   });
 
   it("removes a panel and brings it back from Add panel, which also resets the layout", async () => {
