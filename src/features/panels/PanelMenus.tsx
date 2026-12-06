@@ -11,9 +11,11 @@ import {
   X,
 } from "lucide-react";
 import { useFitToViewport } from "../../app/menuPosition";
+import { useConfig } from "../../app/config";
 import {
   moveToSide,
   PANEL_LABELS,
+  panelEnabled,
   removePanel,
   resetPlacement,
   type SidebarSide,
@@ -123,6 +125,7 @@ function PopMenu({
 export function SidebarMenu({ side }: { side: SidebarSide }) {
   const menu = usePanelMenu((s) => s.menu);
   const placement = usePlacement();
+  const config = useConfig((s) => s.config);
   if (!menu || menu.side !== side) return null;
 
   if (menu.kind === "panel") {
@@ -160,14 +163,14 @@ export function SidebarMenu({ side }: { side: SidebarSide }) {
     );
   }
 
-  const elsewhere = placement[OTHER[side]];
+  // A plugin's panel is offered only while its plugin is on (T-309).
+  const hidden = placement.hidden.filter((id) => panelEnabled(id, config));
+  const elsewhere = placement[OTHER[side]].filter((id) => panelEnabled(id, config));
   return (
     <PopMenu x={menu.x} y={menu.y} label="Add panel">
       <div className="filetree-menu-label">Add panel</div>
-      {placement.hidden.length === 0 && (
-        <p className="panel-menu-note muted">Every panel is in a sidebar.</p>
-      )}
-      {placement.hidden.map((id) => (
+      {hidden.length === 0 && <p className="panel-menu-note muted">Every panel is in a sidebar.</p>}
+      {hidden.map((id) => (
         <Item
           key={id}
           label={PANEL_LABELS[id]}

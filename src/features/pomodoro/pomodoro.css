@@ -1,0 +1,173 @@
+/* Pomodoro plugin (T-309): the timer face, its sidebar panel and the floating window. */
+
+.pomodoro-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px 10px;
+}
+
+.pomodoro-face {
+  --pomodoro-color: var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+.pomodoro-face.pomodoro-break {
+  --pomodoro-color: #2fa36b;
+}
+
+.pomodoro-ring {
+  position: relative;
+}
+.pomodoro-ring svg {
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+}
+.pomodoro-track,
+.pomodoro-fill {
+  fill: none;
+  stroke-width: 6;
+}
+.pomodoro-track {
+  stroke: var(--border);
+}
+.pomodoro-fill {
+  stroke: var(--pomodoro-color);
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.25s linear;
+}
+
+.pomodoro-readout {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+}
+.pomodoro-phase {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--pomodoro-color);
+}
+.pomodoro-clock {
+  font-size: 28px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+.pomodoro-face.compact .pomodoro-clock {
+  font-size: 20px;
+}
+.pomodoro-face.compact .pomodoro-phase {
+  font-size: 10px;
+}
+
+.pomodoro-buttons {
+  display: flex;
+  gap: 6px;
+}
+.pomodoro-buttons button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.pomodoro-buttons button:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.pomodoro-buttons button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pomodoro-buttons .pomodoro-main {
+  width: 38px;
+  border-color: transparent;
+  background: var(--pomodoro-color);
+  color: #fff;
+}
+.pomodoro-buttons .pomodoro-main:hover:not(:disabled) {
+  background: var(--pomodoro-color);
+  filter: brightness(1.08);
+}
+
+.pomodoro-rounds {
+  margin: 0;
+  font-size: 12px;
+}
+
+.pomodoro-settings-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font-size: 12px;
+  cursor: pointer;
+}
+.pomodoro-settings-link:hover {
+  color: var(--fg);
+}
+
+/* The floating window: near the bottom right, clear of the Agent that sits in the corner,
+   until the user drags it somewhere. */
+.pomodoro-window {
+  position: fixed;
+  right: 180px;
+  bottom: 36px;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: 168px;
+  padding-bottom: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius, 8px);
+  background: var(--bg-elevated, var(--bg));
+  box-shadow: var(--shadow-pop);
+}
+.pomodoro-window-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  padding: 4px 4px 4px 8px;
+  border-bottom: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: 12px;
+  cursor: grab;
+  user-select: none;
+  touch-action: none;
+}
+.pomodoro-window-bar:active {
+  cursor: grabbing;
+}
+.pomodoro-window-bar span {
+  flex: 1;
+}
+.pomodoro-window-bar button {
+  display: inline-flex;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  padding: 3px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.pomodoro-window-bar button:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}

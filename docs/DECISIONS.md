@@ -1172,3 +1172,34 @@ that kept those values show them again; Lined and Dotted stay removed. Wiki (`wi
 an encyclopedia-style page with a serif title and top section headings over a rule, and a
 numbered Contents box (`wikiLayout.ts`) above the first section, numbered by nesting, with a
 leading `# Title` heading treated as the page title. The `/` menu groups them under "Layout".
+
+## 2026-12-06 — Optional plugins: Pomodoro Timer, AXISSounds, AXISCalendar (T-309)
+
+The human asked for three optional AXISNotes plugins. They follow AXIS Hub's pattern and the
+modularity rules in `AGENTS.md`:
+
+- **Settings → Plugins** lists AXIS Hub, Pomodoro Timer, AXISSounds and AXISCalendar, each with
+  an enable switch and its options. The new three are **off by default** and keep their
+  settings in the vault config under `plugins` when turned off. While off they show no panel,
+  ribbon button or command, and run no timer or audio: their background parts
+  (`PomodoroHost`, `SoundsHost`) are lazy and mount only while on; their panels and the
+  Calendar view load on first use.
+- **Pomodoro Timer:** focus 1–120 min and break 1–60 min (−, + and a slider), auto-start,
+  session-end notification (a Web Audio chime, the status-bar message, and a taskbar flash
+  through `requestUserAttention` when the window isn't focused; capability
+  `core:window:allow-request-user-attention` added), a floating in-app timer window (position
+  per device) and a right-sidebar panel. One timeout per running session; turning the plugin
+  off pauses it. An OS toast would need `tauri-plugin-notification`, a new dependency, so it
+  was not added.
+- **AXISSounds:** White Noise, Brown Noise, Lo-fi, Classical, Ambient and Nature are all
+  synthesised with Web Audio (noise buffers, filters, a generated reverb and rule-based
+  music written as it plays), so nothing is bundled, downloaded or licensed. Sounds mix,
+  each with a level, under one volume. One AudioContext, made on first play, suspended when
+  silent and closed when the plugin turns off. Sounds never start by themselves.
+- **AXISCalendar:** month, week and day views over daily notes, with a time-block schedule.
+  It keeps no data of its own: a block is a timed line in that day's daily note
+  (`- 09:00-10:30 Deep work`), read with the dashboard's `selectSchedule` (T-100), plus timed
+  tasks due that day. Drawing adds a line; moving or resizing rewrites only the leading time,
+  and only if the line still starts with the time it had. This is a Notes view, not the
+  suite's standalone AXIS Calendar app (`docs/SUITE.md`), which will own time allocations.
+- **No new dependencies.**

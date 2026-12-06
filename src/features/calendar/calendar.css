@@ -1,0 +1,487 @@
+/* AXISCalendar (T-309): month grid and the week/day time-block schedule. */
+
+.axcal-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  padding: 12px 16px 0;
+  color: var(--fg);
+}
+
+.axcal-off {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 100%;
+  color: var(--fg-muted);
+}
+
+.axcal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 10px;
+}
+.axcal-nav {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.axcal-nav button,
+.axcal-modes button {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.axcal-nav button[aria-label] {
+  padding: 0 5px;
+}
+.axcal-nav button:hover,
+.axcal-modes button:hover {
+  background: var(--bg-hover);
+}
+.axcal-title {
+  margin: 0 0 0 8px;
+  font-size: 18px;
+  font-weight: 600;
+}
+.axcal-modes {
+  display: inline-flex;
+}
+.axcal-modes button {
+  border-radius: 0;
+}
+.axcal-modes button + button {
+  margin-left: -1px;
+}
+.axcal-modes button:first-child {
+  border-radius: var(--radius-sm, 4px) 0 0 var(--radius-sm, 4px);
+}
+.axcal-modes button:last-child {
+  border-radius: 0 var(--radius-sm, 4px) var(--radius-sm, 4px) 0;
+}
+.axcal-modes button[aria-selected="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.axcal-loading {
+  padding: 16px;
+}
+
+/* ---- Month ---- */
+
+.axcal-month {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  padding-bottom: 12px;
+}
+.axcal-weekdays,
+.axcal-month-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.axcal-weekdays div {
+  padding: 4px 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 600;
+}
+.axcal-month-grid {
+  flex: 1;
+  grid-auto-rows: minmax(84px, 1fr);
+  border-top: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  overflow: auto;
+}
+.axcal-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 3px 4px;
+  border-right: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.axcal-cell.outside {
+  background: color-mix(in srgb, var(--bg-hover) 50%, transparent);
+}
+.axcal-cell.outside .axcal-cell-day {
+  color: var(--fg-muted);
+}
+.axcal-cell-day {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  min-width: 24px;
+  height: 22px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.axcal-cell-day:hover {
+  background: var(--bg-hover);
+}
+.axcal-cell-day svg {
+  color: var(--fg-muted);
+}
+.axcal-cell.today .axcal-cell-day {
+  background: var(--accent);
+  color: #fff;
+}
+.axcal-cell.today .axcal-cell-day svg {
+  color: inherit;
+}
+.axcal-cell ul {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.axcal-chip {
+  display: block;
+  width: 100%;
+  overflow: hidden;
+  padding: 1px 5px;
+  border: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.axcal-chip:hover {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+.axcal-chip time {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+.axcal-chip.task {
+  background: transparent;
+}
+.axcal-chip.task:hover {
+  background: var(--bg-hover);
+}
+.axcal-chip.done {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+.axcal-more {
+  align-self: flex-start;
+  padding: 0 5px;
+  border: 0;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+.axcal-more:hover {
+  color: var(--fg);
+}
+
+/* ---- Week and day ---- */
+
+.axcal-grid {
+  --gutter: 52px;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+.axcal-grid-head,
+.axcal-allday,
+.axcal-body {
+  display: grid;
+  grid-template-columns: var(--gutter) repeat(var(--days, 7), minmax(0, 1fr));
+}
+.axcal-grid.days-1 {
+  --days: 1;
+}
+.axcal-grid.days-7 {
+  --days: 7;
+}
+.axcal-grid-head {
+  border-bottom: 1px solid var(--border);
+}
+.axcal-day-head {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 4px 0 6px;
+}
+.axcal-day-head > button:first-child {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 8px;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  cursor: pointer;
+}
+.axcal-day-head > button:first-child:hover:not(:disabled) {
+  background: var(--bg-hover);
+}
+.axcal-day-head > button:first-child:disabled {
+  cursor: default;
+}
+.axcal-weekday {
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.axcal-date {
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.axcal-day-head.today .axcal-date,
+.axcal-day-head.today .axcal-weekday {
+  color: var(--accent);
+}
+.axcal-open-note {
+  display: inline-flex;
+  padding: 3px;
+  border: 0;
+  border-radius: var(--radius-sm, 4px);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+  opacity: 0;
+}
+.axcal-day-head:hover .axcal-open-note,
+.axcal-open-note:focus-visible,
+.axcal-grid.days-1 .axcal-open-note {
+  opacity: 1;
+}
+.axcal-open-note:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
+.axcal-allday {
+  border-bottom: 1px solid var(--border);
+}
+.axcal-allday > .axcal-gutter {
+  padding: 4px 6px 0 0;
+  font-size: 11px;
+  text-align: right;
+}
+.axcal-allday ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  margin: 0;
+  padding: 3px 3px 4px;
+  border-left: 1px solid var(--border);
+  list-style: none;
+}
+.axcal-allday li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  font-size: 12px;
+}
+.axcal-allday li button {
+  overflow: hidden;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.axcal-allday li.done button {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+
+.axcal-scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+.axcal-body {
+  position: relative;
+}
+.axcal-body > .axcal-gutter {
+  position: relative;
+}
+.axcal-body > .axcal-gutter span {
+  position: absolute;
+  right: 6px;
+  transform: translateY(-50%);
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.axcal-body > .axcal-gutter span:first-child {
+  transform: none;
+}
+
+.axcal-column {
+  position: relative;
+  border-left: 1px solid var(--border);
+  /* An hour line at the top of each hour, and a fainter one at the half hour. */
+  background-image:
+    linear-gradient(to bottom, var(--border) 1px, transparent 1px),
+    linear-gradient(
+      to bottom,
+      transparent calc(50% - 0.5px),
+      color-mix(in srgb, var(--border) 45%, transparent) calc(50% - 0.5px),
+      color-mix(in srgb, var(--border) 45%, transparent) calc(50% + 0.5px),
+      transparent calc(50% + 0.5px)
+    );
+  cursor: crosshair;
+  touch-action: none;
+}
+.axcal-column.today {
+  background-color: color-mix(in srgb, var(--accent) 4%, transparent);
+}
+
+.axcal-block {
+  position: absolute;
+  left: 2px;
+  right: 2px;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  padding: 2px 6px;
+  border-left: 3px solid var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  color: var(--fg);
+  font-size: 12px;
+  line-height: 1.3;
+  cursor: grab;
+  user-select: none;
+}
+.axcal-block:hover {
+  background: color-mix(in srgb, var(--accent) 26%, var(--bg));
+}
+.axcal-block.dragging {
+  z-index: 3;
+  box-shadow: var(--shadow-pop);
+  cursor: grabbing;
+  opacity: 0.92;
+}
+.axcal-block.task {
+  border-left-color: #2fa36b;
+  background: color-mix(in srgb, #2fa36b 16%, var(--bg));
+}
+.axcal-block.past {
+  opacity: 0.6;
+}
+.axcal-block.done .axcal-block-title {
+  text-decoration: line-through;
+}
+.axcal-block.draft {
+  z-index: 2;
+  border: 1px dashed var(--accent);
+  border-left-width: 3px;
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  cursor: default;
+}
+.axcal-block.draft.editing input {
+  width: 100%;
+  min-width: 0;
+  margin-top: 2px;
+  padding: 2px 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
+.axcal-block-time {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--fg-muted);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.axcal-block-time input {
+  margin: 0;
+}
+.axcal-block-title {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+}
+.axcal-block-resize {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: 7px;
+  cursor: ns-resize;
+}
+
+.axcal-now {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 4;
+  height: 2px;
+  background: var(--danger, #e5484d);
+  pointer-events: none;
+}
+.axcal-now::before {
+  content: "";
+  position: absolute;
+  top: -4px;
+  left: -5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: inherit;
+}
+
+.axcal-hint {
+  margin: 0;
+  padding: 8px 0 12px;
+  font-size: 12px;
+  text-align: center;
+}

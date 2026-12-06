@@ -20,6 +20,9 @@ import { lazyNamed } from "../../app/lazy";
 
 // The local graph (and its graph library) loads right after the first paint.
 const LocalGraph = lazyNamed(() => import("../graph/GraphView"), "LocalGraph");
+// Plugin panels (T-309) load only once their plugin is on and the panel is shown.
+const PomodoroPanel = lazyNamed(() => import("../pomodoro/PomodoroPanel"), "PomodoroPanel");
+const SoundsPanel = lazyNamed(() => import("../sounds/SoundsPanel"), "SoundsPanel");
 import { backend } from "../../ipc";
 import { useConfig } from "../../app/config";
 import { useLayout } from "../../app/layout";
@@ -30,6 +33,7 @@ import { type LeftPanel, useAppStore } from "../../app/store";
 import {
   isFullHeight,
   PANEL_LABELS,
+  panelEnabled,
   type PanelId,
   setSectionOpen,
   type SidebarSide,
@@ -120,7 +124,7 @@ function usePanelContext() {
   const view = useAppStore((s) => s.mainView);
   const activePath = useAppStore((s) => s.activePath);
   const tabPath = useAppStore((s) => activeTab(s.tabs).path);
-  const hubEnabled = useConfig((s) => s.config.hubEnabled);
+  const config = useConfig((s) => s.config);
   const file = view === "note" ? activePath : null;
   const kind = file ? docKind(file) : null;
   const isNote = kind === "markdown";
@@ -129,7 +133,7 @@ function usePanelContext() {
     isNote,
     linkable: isNote || kind === "grid" || kind === "canvas",
     onHome: view === "dashboard" && (tabPath ?? "") === "",
-    hubEnabled,
+    config,
   };
 }
 type PanelContext = ReturnType<typeof usePanelContext>;
@@ -139,9 +143,8 @@ type PanelContext = ReturnType<typeof usePanelContext>;
  * its own), a note's outline and graph need a note, its links a note, grid or canvas.
  */
 function available(id: PanelId, ctx: PanelContext): boolean {
+  if (!panelEnabled(id, ctx.config)) return false;
   switch (id) {
-    case "hub":
-      return ctx.hubEnabled;
     case "calendar":
       return !ctx.onHome;
     case "outline":
@@ -226,6 +229,18 @@ function sectionBody(id: PanelId, ctx: PanelContext): ReactNode {
       return <TagsPanel />;
     case "hub":
       return <SidebarHub />;
+    case "pomodoro":
+      return (
+        <Suspense fallback={null}>
+          <PomodoroPanel />
+        </Suspense>
+      );
+    case "sounds":
+      return (
+        <Suspense fallback={null}>
+          <SoundsPanel />
+        </Suspense>
+      );
     case "calendar":
       return <Calendar />;
     case "outline":
