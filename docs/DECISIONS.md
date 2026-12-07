@@ -1251,3 +1251,14 @@ mounts nothing, registers no active shortcut or ribbon button and never opens th
   has its own message.
 - **No new dependencies.** The `windows` crate (already used, MIT/Apache-2.0) gains the
   `Win32_Media_Speech` and `Win32_Media_Audio` features.
+
+## 2026-12-08 — AXISLibrary: books, movies and shows as notes (T-313)
+
+The human asked for an optional AXISLibrary plugin for movies, shows and books, with uploaded cover images and details such as the book number, shown as a gallery to pick from, where clicking an item opens its note. They gave a reference image: portrait cover cards with the title, a rating ("Masterpiece", "Great", "Not Rated Yet"), a tag and a reading status.
+
+- **Each item is an ordinary note, and its frontmatter is the record.** `library: book | movie | show`, `cover: "[[Library/Covers/x.jpg]]"`, `creator`, `number`, `year`, `status`, `rating` and `tags`. Files stay the source of truth and nothing is kept in `.axis/`. The notes stay readable and editable in the property editor or any Markdown app. The gallery reads the notes in the library folder (default `Library`) whenever they change, and properties the form doesn't own are kept.
+- **Covers are vault images** saved with the existing attachment path (`saveAttachment`) into a covers folder (default `Library/Covers`), and shown through `fileUrl`. A cover that can't be found shows a placeholder with the type's icon.
+- **Type-specific labels:** books have "Author" and "Book number", shows "Creator" and "Season", movies "Director" and "Part". Status presets differ by type (Plan to read / Reading / Finished / Dropped, and so on). Any other value a note uses is kept and offered in the filters.
+- **Renaming:** a new title in the Edit dialog renames the note through `renameEntry`, so links to it follow.
+- **Off by default** like the other T-309 plugins. While off, the view shows a "turned off" message and reads nothing, and the ribbon button and commands are unavailable. Turning it off keeps the notes and settings.
+- **No new dependencies.**

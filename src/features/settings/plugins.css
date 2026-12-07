@@ -83,6 +83,10 @@
   gap: 6px;
   min-width: 220px;
 }
+.plugin-control input[type="text"] {
+  flex: 1;
+  min-width: 120px;
+}
 .plugin-control input[type="range"] {
   flex: 1;
   min-width: 80px;

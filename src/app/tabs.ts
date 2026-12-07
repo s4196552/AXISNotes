@@ -4,7 +4,8 @@
 // functions over `TabsState`; the app store (store.ts) holds the state and mirrors the active
 // tab into `activePath`/`mainView`.
 
-export type View = "note" | "graph" | "tasks" | "time" | "dashboard" | "heatmap" | "calendar";
+export type View =
+  "note" | "graph" | "tasks" | "time" | "dashboard" | "heatmap" | "calendar" | "library";
 
 /** What a tab shows. */
 export interface Loc {
@@ -514,6 +515,7 @@ const VIEWS: readonly View[] = [
   "dashboard",
   "heatmap",
   "calendar",
+  "library",
 ];
 
 export function serialize(s: TabsState): string {
