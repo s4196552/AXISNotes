@@ -129,3 +129,24 @@
 .plugin-open {
   margin-top: 2px;
 }
+
+/* AXISVoice (T-312): its two groups of options. */
+.plugin-subhead {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.plugin-subhead:first-child {
+  margin-top: 0;
+}
+.plugin-note {
+  margin: 0;
+  font-size: 12px;
+}
+.plugin-choices {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}

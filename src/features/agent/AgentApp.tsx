@@ -49,6 +49,12 @@ export function AgentApp() {
     stop: () => void side.post({ kind: "chat-stop" }),
     useNote: (on) => void side.post({ kind: "chat-use-note", on }),
     draft: () => void side.post({ kind: "chat-draft" }),
+    voice: {
+      start: () => void side.post({ kind: "voice-start" }),
+      stop: () => void side.post({ kind: "voice-stop" }),
+      readAnswer: () => void side.post({ kind: "voice-read-answer" }),
+      stopReading: () => void side.post({ kind: "voice-stop-reading" }),
+    },
   };
   const cell = Math.round(view.size * 1.25);
   return (

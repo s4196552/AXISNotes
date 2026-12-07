@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { type AgentMessage, type AgentView, backend } from "../../ipc";
+import { type AgentChatView, type AgentMessage, type AgentView, backend } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import {
   agentStateAt,
@@ -25,6 +25,15 @@ import {
   useAgentChat,
   agentWindowSize,
 } from "./agentChat";
+import {
+  readAgentAnswer,
+  startTalking,
+  stopReading,
+  stopTalking,
+  useVoice,
+  voiceView,
+} from "../voice/voice";
+import { useConfig } from "../../app/config";
 
 // Runs in the main window while the Agent is on. It works out the Agent's state from AI
 // activity and the clock, and shows it: in its own always-on-top window on the desktop
@@ -36,6 +45,11 @@ interface Shown {
   visible: boolean;
 }
 
+/** Quick Chat with AXISVoice's state added (null while the plugin is off). */
+function withVoice(chat: AgentChatView | null): AgentChatView | null {
+  return chat && { ...chat, voice: voiceView() };
+}
+
 function compute(): Shown {
   const s = useAgentSettings.getState();
   const at = agentStateAt(useAgentActivity.getState(), Date.now(), s.sleepMinutes * 60_000);
@@ -45,7 +59,7 @@ function compute(): Shown {
       detail: at.detail,
       size: s.size,
       imagesVersion: useAgentImagesVersion.getState().version,
-      chat: chatView(),
+      chat: withVoice(chatView()),
     },
     visible: s.mode === "always" || BUSY_STATES.includes(at.state) || useAgentChat.getState().open,
   };
@@ -79,6 +93,9 @@ function useAgentView(): Shown {
       useAgentSettings.subscribe(refresh),
       useAgentImagesVersion.subscribe(refresh),
       useAgentChat.subscribe(refresh),
+      // AXISVoice: the mic and reading state, and the plugin turning on or off.
+      useVoice.subscribe(refresh),
+      useConfig.subscribe((a, b) => a.config.plugins.voice !== b.config.plugins.voice && refresh()),
       // The open note's name shows in Quick Chat.
       useAppStore.subscribe((a, b) => a.activePath !== b.activePath && refresh()),
     ];
@@ -129,6 +146,10 @@ function handle(m: AgentMessage, send: () => void) {
   else if (m.kind === "chat-stop") stopChat();
   else if (m.kind === "chat-use-note") setChatUsesNote(m.on);
   else if (m.kind === "chat-draft") void chatToDraft().catch(report);
+  else if (m.kind === "voice-start") void startTalking();
+  else if (m.kind === "voice-stop") stopTalking();
+  else if (m.kind === "voice-read-answer") readAgentAnswer();
+  else if (m.kind === "voice-stop-reading") stopReading();
 }
 
 export function AgentBridge() {
@@ -222,6 +243,12 @@ function InlineAgent() {
     stop: stopChat,
     useNote: setChatUsesNote,
     draft: () => void chatToDraft().catch(report),
+    voice: {
+      start: () => void startTalking(),
+      stop: stopTalking,
+      readAnswer: readAgentAnswer,
+      stopReading,
+    },
   };
 
   if (!visible) return null;

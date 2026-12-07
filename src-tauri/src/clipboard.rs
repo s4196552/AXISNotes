@@ -9,7 +9,7 @@
 use crate::error::{AppError, AppResult};
 
 /// Whether `url` is one of the app's own pages (any of its windows), not web content.
-fn app_page(url: &tauri::Url) -> bool {
+pub(crate) fn app_page(url: &tauri::Url) -> bool {
     (url.scheme() == "tauri" && url.host_str() == Some("localhost"))
         || (matches!(url.scheme(), "http" | "https") && url.host_str() == Some("tauri.localhost"))
         || (cfg!(debug_assertions) && url.origin().ascii_serialization() == "http://localhost:1420")

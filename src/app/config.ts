@@ -126,6 +126,20 @@ export interface PluginSettings {
     /** Blocks snap to this many minutes when drawn, moved or resized. */
     snapMinutes: number;
   };
+  /** AXISVoice (T-312): talk to the Agent and have text read aloud. */
+  voice: {
+    enabled: boolean;
+    /** "hold": listen while the mic button or shortcut is held; "toggle": press to start and stop. */
+    mode: "hold" | "toggle";
+    /** Send what was heard to the Agent at once; off puts it in the box to check first. */
+    autoSend: boolean;
+    /** Read the Agent's replies aloud as they arrive. */
+    readReplies: boolean;
+    /** The reading voice's name; "" = the system's default voice. */
+    voice: string;
+    /** Reading speed, 0.5–2 (1 = normal). */
+    rate: number;
+  };
 }
 
 /** What Windows draws behind the see-through window (Translucent theme). */
@@ -324,6 +338,14 @@ export const DEFAULT_CONFIG: AxisConfig = {
       levels: { white: 50, brown: 50, lofi: 60, classical: 60, ambient: 60, nature: 60 },
     },
     calendar: { enabled: false, dayStart: 7, dayEnd: 22, snapMinutes: 15 },
+    voice: {
+      enabled: false,
+      mode: "toggle",
+      autoSend: true,
+      readReplies: false,
+      voice: "",
+      rate: 1,
+    },
   },
   sidebars: {
     left: ["favorites", "files", "search", "tags", "hub"],
