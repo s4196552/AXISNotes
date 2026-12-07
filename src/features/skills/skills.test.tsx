@@ -33,6 +33,8 @@ import {
 } from "./skillRun";
 import { clearTreeUndo, undoTree, redoTree, useTreeUndo } from "../filetree/undo";
 import { makeCopyable } from "./copyable";
+import { groupSkills } from "./skillGroups";
+import { BUILTIN_SKILL_FILES } from "./builtinSkills";
 import { withStudySources } from "../comprehension/studyResults";
 import { commonFolder, pickedNotes, runSkillOnPicked, skillsForPicked } from "./skillOnFiles";
 import { aiBlockField, discardParkedBlocks } from "../ai/aiBlock";
@@ -118,6 +120,7 @@ describe("skill files", () => {
       ["slide-deck", "html", "note"],
       ["infographic", "html", "note"],
       ["tutor", "chat", "note"],
+      ["socratic-tutor", "chat", "note"],
       ["teach-the-ai", "chat", "note"],
       ["grill-me", "chat", "note"],
       ["handoff", "markdown", "note"],
@@ -144,6 +147,26 @@ describe("skill files", () => {
     expect(withFormat(tutor, "html")).toMatchObject({ output: "chat" });
     expect(withFormat(tutor, "html").instructions).toMatch(/every reply in Markdown/);
     expect(withFormat(tutor, "html").instructions).not.toMatch(/<!doctype html>/);
+  });
+
+  it("ships Jane Street's Socratic tutor as a chat skill, adapted to the notes", () => {
+    const socratic = byId("socratic-tutor");
+    expect(socratic).toMatchObject({ title: "Socratic tutor", output: "chat", reads: "note" });
+    // The licence travels with the skill when the built-ins are copied into a vault.
+    expect(BUILTIN_SKILL_FILES["socratic-tutor"]).toMatch(/^license: "MIT\. .*Jane Street/m);
+    expect(socratic.instructions).not.toMatch(/license:/);
+    expect(socratic.instructions).toMatch(/Ask ONE question at a time/);
+    expect(socratic.instructions).toMatch(/levels 0-5/);
+    expect(socratic.instructions).toMatch(/Levels are earned, not given/);
+    expect(socratic.instructions).toMatch(/"save state"/);
+    expect(socratic.instructions).toMatch(/never which note, file, folder/);
+    expect(withFormat(socratic, "html")).toMatchObject({ output: "chat" });
+    expect(withFormat(socratic, "html").instructions).toMatch(/every reply in Markdown/);
+    expect(
+      groupSkills(BUILTIN_SKILLS)
+        .find((g) => g.name === "Learn & understand")!
+        .skills.map((s) => s.id),
+    ).toEqual(["tutor", "socratic-tutor", "teach", "teach-the-ai", "example"]);
   });
 
   it("reads a vault SKILL.md, which replaces a built-in of the same name", () => {
@@ -412,7 +435,7 @@ describe("running skills from an AI block", () => {
     expect(h.b.files()["Bio/Lesson.md"]).toBe("lesson\n");
   });
 
-  it.each(["grill-me", "teach-the-ai", "tutor"])(
+  it.each(["grill-me", "teach-the-ai", "tutor", "socratic-tutor"])(
     "%s carries transcript privacy into follow-ups and keeps each format in its own file",
     async (id) => {
       await h.b.writeFile("Bio/Cells.md", "---\nai-access: local\n---\nCells");
@@ -570,6 +593,7 @@ describe("Markdown or HTML for every skill", () => {
       ["slide-deck", ["markdown", "html"], "html"],
       ["infographic", ["markdown", "html"], "html"],
       ["tutor", ["markdown", "html"], "markdown"],
+      ["socratic-tutor", ["markdown", "html"], "markdown"],
       ["teach-the-ai", ["markdown", "html"], "markdown"],
       ["grill-me", ["markdown", "html"], "markdown"],
       ["handoff", ["markdown", "html"], "markdown"],

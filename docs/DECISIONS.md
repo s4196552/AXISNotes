@@ -1203,3 +1203,21 @@ modularity rules in `AGENTS.md`:
   and only if the line still starts with the time it had. This is a Notes view, not the
   suite's standalone AXIS Calendar app (`docs/SUITE.md`), which will own time allocations.
 - **No new dependencies.**
+
+## 2026-12-07 — Socratic tutor built-in skill from Jane Street (T-311)
+
+The human asked for Jane Street's `socratic-tutor` skill in AXISNotes.
+
+- **Bundled content, not a dependency:** https://github.com/janestreet/agent_skills/tree/master/socratic-tutor
+  (**MIT**, Copyright (c) 2026 Jane Street Group, LLC; repository commit
+  `45a7e47ad18b692e0df94df5619bc38b482f3d51`). The full licence notice is kept in a comment
+  above the skill in `src/features/skills/builtinSkills.ts`, and the skill's `license:`
+  frontmatter field names it, so a copy saved into a vault keeps the attribution.
+- It is a **built-in** chat skill (`socratic-tutor`, "Socratic tutor", in "Learn & understand"
+  after Tutor), not a collection, because it is a single study skill that belongs beside the
+  existing tutors. It does not replace the gentler `tutor` skill.
+- Adapted to run on the open notes: the topic defaults to the notes' subject, the study rules
+  (ask about the subject, never which note/week/file) apply, the skill map is drawn in a
+  `text` code block, "wrap up" (the AI block's button) ends with the map and a save-state
+  block, and replies stay Markdown whichever format keeps the conversation. The teaching
+  method, levels, evaluation rules and commands are Jane Street's.

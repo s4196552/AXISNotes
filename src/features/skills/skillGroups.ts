@@ -5,7 +5,7 @@ const CATEGORIES = [
   { name: "Notes & summaries", ids: ["ai-notes", "summary"] },
   {
     name: "Learn & understand",
-    ids: ["tutor", "teach", "teach-the-ai", "example"],
+    ids: ["tutor", "socratic-tutor", "teach", "teach-the-ai", "example"],
   },
   { name: "Practice & remember", ids: ["test", "flashcards", "mnemonic", "make-it-stick"] },
   { name: "Visualize & present", ids: ["mindmap", "infographic", "slide-deck"] },
