@@ -711,7 +711,10 @@ describe("command menu sections", () => {
       }
       expect([...groups]).toEqual([
         ["Skills · Notes & summaries", ["AI notes", "Summary"]],
-        ["Skills · Learn & understand", ["Tutor", "Teach me", "My student", "Example"]],
+        [
+          "Skills · Learn & understand",
+          ["Tutor", "Socratic tutor", "Teach me", "My student", "Example"],
+        ],
         [
           "Skills · Practice & remember",
           ["Practice test", "Flash cards", "Mnemonic", "Make it stick"],
