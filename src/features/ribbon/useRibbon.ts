@@ -1,5 +1,5 @@
 import { useConfig } from "../../app/config";
-import { usePointerDrag } from "../../app/usePointerDrag";
+import { slotBeside, usePointerDrag } from "../../app/usePointerDrag";
 import { arrange, moveInOrder, useRibbonItems } from "./registry";
 
 // The ribbon's order and drag-to-reorder, shared by the ribbon and its list in Settings
@@ -49,6 +49,10 @@ export function useRibbonDrag(
     (dragged, at) => {
       const before = at.after ? (ids[ids.indexOf(at.id) + 1] ?? null) : at.id;
       if (before !== dragged) move(dragged, before);
+    },
+    {
+      item: "[data-ribbon-id]",
+      slot: (at) => slotBeside(root.current, "data-ribbon-id", { target: at.id, after: at.after }),
     },
   );
   /** Props for each item: start a drag on press, and show where it would land. */

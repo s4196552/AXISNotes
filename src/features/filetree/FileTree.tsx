@@ -56,6 +56,7 @@ import { type AiRule, backend, isBackendError, type VaultEntry } from "../../ipc
 import { CANVAS_EXT, docKind, GRID_EXT } from "../../lib/fileKinds";
 import { emptySheet, serializeSheet } from "../../lib/formula/sheet";
 import { emptyCanvas, serializeCanvas } from "../../lib/canvas";
+import { type DragPreview, type DropSlot, startDragPreview } from "../../app/dragPreview";
 import { useAppStore } from "../../app/store";
 import { useFitToViewport } from "../../app/menuPosition";
 import { type EntryColors, type FolderIcon, useConfig } from "../../app/config";
@@ -625,12 +626,34 @@ export function FileTree() {
     } | null = null;
     let opening: { path: string; timer: ReturnType<typeof setTimeout> } | null = null;
     let frame: number | undefined;
+    // The lifted row, and the rows sliding apart where it would land (T-310).
+    let preview: DragPreview | null = null;
+    /** The row a drop before or after `over` goes next to on screen: after an open folder
+     *  means after everything shown inside it. */
+    const slotFor = (over: DropAt | null): DropSlot | null => {
+      if (!over || over.side === "into") return null;
+      const rows = [...(treeRef.current?.querySelectorAll<HTMLElement>("[role=treeitem]") ?? [])];
+      const el = rows.find((row) => row.dataset.path === over.path);
+      if (!el) return null;
+      if (over.side === "after" && latest.current.expanded.has(over.path)) {
+        const inside = rows.filter(
+          (row) =>
+            row.dataset.path?.startsWith(`${over.path}/`) &&
+            !current?.paths.includes(row.dataset.path),
+        );
+        const last = inside[inside.length - 1];
+        if (last) return { el: last, after: true };
+      }
+      return { el, after: over.side === "after" };
+    };
     let lastFrame = 0;
     const stopOpening = () => {
       if (opening) clearTimeout(opening.timer);
       opening = null;
     };
-    const end = () => {
+    const end = (dropped = false) => {
+      preview?.end(dropped);
+      preview = null;
       stopOpening();
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
@@ -644,7 +667,9 @@ export function FileTree() {
     };
     const updateTarget = () => {
       if (!current) return;
-      const over = dropAt(current.paths, current.x, current.y);
+      let over = dropAt(current.paths, current.x, current.y);
+      // Over the space opened for it, it stays where it would land.
+      if (!over && preview?.overLanding(current.x, current.y)) over = current.over;
       // Hovering over a closed folder opens it after a moment.
       const folder = over?.side === "into" && over.path !== "" ? over.path : null;
       if (folder !== (opening?.path ?? null)) {
@@ -654,7 +679,9 @@ export function FileTree() {
       }
       const changed = over?.path !== current.over?.path || over?.side !== current.over?.side;
       current.over = over;
-      if (changed) setDrag({ ...current });
+      if (!changed) return;
+      preview?.slot(slotFor(over));
+      setDrag({ ...current });
     };
     // Keep scrolling and re-hit-testing while held at an edge, even without another
     // pointermove. Re-hit-testing also follows folders that open under a still pointer.
@@ -689,21 +716,36 @@ export function FileTree() {
         current = { path: p.path, paths: p.paths, over: null, x: e.clientX, y: e.clientY };
         document.body.classList.add("filetree-dragging");
         setMenu(null);
+        // Several rows, or an open folder with its rows, move as one: nothing slides.
+        const first = p.paths[0]!;
+        const single = p.paths.length === 1 && !latest.current.expanded.has(first);
+        // The copy shows the first item moved (a picked folder, when one of its rows was pressed).
+        const lifted =
+          [...(treeRef.current?.querySelectorAll<HTMLElement>("[role=treeitem]") ?? [])].find(
+            (row) => row.dataset.path === first,
+          ) ?? (p.element as HTMLElement);
+        preview = startDragPreview(lifted, p.x, p.y, {
+          items: "[role=treeitem]",
+          shift: single,
+          count: p.paths.length,
+        });
+        setDrag({ ...current });
         frame = requestAnimationFrame(tick);
       }
       e.preventDefault();
       current.x = e.clientX;
       current.y = e.clientY;
+      preview?.move(e.clientX, e.clientY);
       updateTarget();
-      setDrag({ ...current });
     };
     const onUp = (e: PointerEvent) => {
       if (!pressed.current || e.pointerId !== pressed.current.pointerId) return;
       const done = current;
       // Hit-test while the drag-only root target is still mounted and before
       // releasing pointer capture can dispatch another event and flush a render.
-      const over = done ? dropAt(done.paths, e.clientX, e.clientY) : null;
-      end();
+      let over = done ? dropAt(done.paths, e.clientX, e.clientY) : null;
+      if (!over && done && preview?.overLanding(e.clientX, e.clientY)) over = done.over;
+      end(!!over);
       if (!done) return;
       // The click that ends a drag doesn't also open the row under the pointer.
       const swallow = (ev: MouseEvent) => ev.stopPropagation();
@@ -724,6 +766,7 @@ export function FileTree() {
       e.stopPropagation();
       end();
     };
+    const onBlur = () => end();
     const onCancel = (e: PointerEvent) => {
       if (e.pointerId === pressed.current?.pointerId) end();
     };
@@ -736,7 +779,7 @@ export function FileTree() {
     window.addEventListener("pointerup", onUp);
     window.addEventListener("pointercancel", onCancel);
     window.addEventListener("lostpointercapture", onLostCapture);
-    window.addEventListener("blur", end);
+    window.addEventListener("blur", onBlur);
     window.addEventListener("keydown", onKey, true);
     return () => {
       end();
@@ -744,7 +787,7 @@ export function FileTree() {
       window.removeEventListener("pointerup", onUp);
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("lostpointercapture", onLostCapture);
-      window.removeEventListener("blur", end);
+      window.removeEventListener("blur", onBlur);
       window.removeEventListener("keydown", onKey, true);
     };
   }, [dropAt, dropMany, move, place, toggle, vault?.root]);
@@ -981,7 +1024,6 @@ export function FileTree() {
 
   if (!tree) return null;
 
-  const dragged = drag ? findEntry(tree, drag.paths[0]!) : null;
   const pickedPaths = new Set(picked?.paths);
   // The context menu of a picked row acts on all the picked rows.
   const many =
@@ -1064,20 +1106,6 @@ export function FileTree() {
         >
           <FolderOpen size={14} aria-hidden />
           Move to vault root
-        </div>
-      )}
-
-      {drag && (
-        <div
-          className="filetree-ghost"
-          aria-hidden
-          style={{ transform: `translate(${drag.x + 12}px, ${drag.y + 8}px)` }}
-        >
-          {drag.paths.length > 1
-            ? `${drag.paths.length} items`
-            : dragged
-              ? displayName(dragged)
-              : baseName(drag.paths[0]!)}
         </div>
       )}
 

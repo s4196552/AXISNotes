@@ -27,7 +27,7 @@ import { zoneAt } from "../../app/panes";
 import { useFitToViewport } from "../../app/menuPosition";
 import { useConfig } from "../../app/config";
 import { useAreaZoomProps } from "../../app/zoom";
-import { usePointerDrag } from "../../app/usePointerDrag";
+import { cssString, usePointerDrag } from "../../app/usePointerDrag";
 import {
   activeTab,
   findGroup,
@@ -189,22 +189,39 @@ export function TabBar(props: {
     press,
     dragging,
     target: dropAt,
-  } = usePointerDrag<Drag, TabDrop>(dropFor, (drag, at) => {
-    // The drop may close this row's pane before its effects would clear the marker.
-    dragSource.current = false;
-    useTabDrop.setState({ target: null });
-    if (at.kind === "split") {
-      store().dropTabOnPane(drag.id, paneId, at.pane, at.zone);
-    } else if (at.pane !== paneId) {
-      store().moveTabToPane(drag.id, paneId, at.pane, at.index, at.group);
-    } else if (drag.kind === "tab") {
-      const from = tabs.list.findIndex((t) => t.id === drag.id);
-      // Dropping after itself moves it one less to the right.
-      store().moveTab(drag.id, from < at.index ? at.index - 1 : at.index, at.group);
-    } else {
-      store().moveTabGroup(drag.id, at.index);
-    }
-  });
+  } = usePointerDrag<Drag, TabDrop>(
+    dropFor,
+    (drag, at) => {
+      // The drop may close this row's pane before its effects would clear the marker.
+      dragSource.current = false;
+      useTabDrop.setState({ target: null });
+      if (at.kind === "split") {
+        store().dropTabOnPane(drag.id, paneId, at.pane, at.zone);
+      } else if (at.pane !== paneId) {
+        store().moveTabToPane(drag.id, paneId, at.pane, at.index, at.group);
+      } else if (drag.kind === "tab") {
+        const from = tabs.list.findIndex((t) => t.id === drag.id);
+        // Dropping after itself moves it one less to the right.
+        store().moveTab(drag.id, from < at.index ? at.index - 1 : at.index, at.group);
+      } else {
+        store().moveTabGroup(drag.id, at.index);
+      }
+    },
+    {
+      item: '[role="tab"], .tab-group-chip',
+      // A group's chip takes its tabs along: they don't slide as one item.
+      slot: (at, drag) => {
+        if (at.kind !== "bar" || drag.kind === "group") return null;
+        if (at.mark !== "end") {
+          const el = document.getElementById(at.mark);
+          return el ? { el, after: at.side === "after" } : null;
+        }
+        const row = document.querySelector(`[data-pane-id="${cssString(at.pane)}"] .tabbar`);
+        const last = row?.querySelector(':scope > :is([role="tab"], .tab-group-chip):last-child');
+        return last ? { el: last, after: true } : null;
+      },
+    },
+  );
 
   // Share where this row's drag would land, so the pane under the pointer can show it.
   useEffect(() => {

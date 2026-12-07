@@ -235,6 +235,93 @@ body.pointer-dragging * {
   cursor: grabbing !important;
   user-select: none;
 }
+/* Every drag's look (app/dragPreview.ts, T-310): the lifted copy following the pointer, */
+.drag-ghost {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 10000;
+  pointer-events: none;
+  will-change: translate;
+}
+.drag-ghost-body {
+  position: relative;
+  overflow: hidden;
+  transform-origin: 0 0;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--bg-elevated);
+  opacity: 0.96;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  transition:
+    box-shadow 160ms ease,
+    border-color 160ms ease,
+    opacity 120ms ease;
+  will-change: transform;
+}
+.drag-ghost.lifted .drag-ghost-body {
+  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  box-shadow:
+    var(--shadow-pop),
+    0 14px 32px rgb(0 0 0 / 0.22);
+}
+.drag-ghost.vanish .drag-ghost-body {
+  opacity: 0;
+}
+.drag-ghost-count {
+  position: absolute;
+  top: -8px;
+  left: -8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: var(--accent);
+  color: var(--accent-fg, #fff);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+  box-shadow: var(--shadow-pop);
+}
+/* the slot it would land in (the items around it slide apart to open it), */
+.drag-landing {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 9999;
+  box-sizing: border-box;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 75%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    translate 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 120ms ease;
+}
+.drag-landing.shown {
+  opacity: 1;
+}
+/* and the item it was lifted from: faded in place, or gone while the slot shows elsewhere. */
+[data-drag-source] {
+  pointer-events: none !important;
+  transition: opacity 120ms ease;
+}
+[data-drag-source="home"] {
+  opacity: 0.3 !important;
+}
+[data-drag-source="away"] {
+  opacity: 0 !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .drag-landing,
+  [data-drag-source] {
+    transition: none;
+  }
+}
 .sidebar-slot.left > .sidebar {
   width: var(--left-width, 260px);
 }

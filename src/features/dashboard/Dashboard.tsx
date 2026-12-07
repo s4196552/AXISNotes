@@ -41,7 +41,7 @@ import {
 import { backend, isBackendError, type TaskRef, type VaultEntry } from "../../ipc";
 import { useAppStore, useContentVersion } from "../../app/store";
 import { useConfig } from "../../app/config";
-import { type DropBeside, dropBeside, usePointerDrag } from "../../app/usePointerDrag";
+import { type DropBeside, dropBeside, slotBeside, usePointerDrag } from "../../app/usePointerDrag";
 import { formatDate } from "../../lib/dates";
 import { plainInline } from "../../lib/inlineMarkdown";
 import { dailyNotePath, ensureDailyNote, openDailyNote } from "../commands/actions";
@@ -216,6 +216,7 @@ export function Dashboard({ folder }: { folder: string }) {
   const widgetDrag = usePointerDrag<string, DropBeside>(
     (x, y, id) => dropBeside(grid.current, "data-widget-id", x, y, id),
     (id, at) => saveWidgets(folder, (ws) => placeWidget(ws, id, at.target, at.after)),
+    { item: ".dashboard-widget", slot: (at) => slotBeside(grid.current, "data-widget-id", at) },
   );
   // One walk of the tree per change, shared by every card on the dashboard.
   const index = useMemo(() => indexTree(tree), [tree]);
@@ -1057,6 +1058,7 @@ function CardGrid(props: {
   const cardDrag = usePointerDrag<string, DropBeside>(
     (x, y, path) => dropBeside(cards.current, "data-card-path", x, y, path),
     (path, at) => onPlace?.(path, at.target, at.after),
+    { item: ".dashboard-card", slot: (at) => slotBeside(cards.current, "data-card-path", at) },
   );
   const drop = cardDrag.target;
   return (

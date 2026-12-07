@@ -552,19 +552,20 @@ button.dashboard-module-head:hover .dashboard-module-go {
 .dashboard-card.dragging {
   opacity: 0.45;
 }
-.dashboard-widget.drop-before,
-.dashboard-card.drop-before {
+/* Lines where a drop lands, unless the items slide apart to show it (T-310). */
+body:not(.drag-shifting) .dashboard-widget.drop-before,
+body:not(.drag-shifting) .dashboard-card.drop-before {
   box-shadow: -3px 0 0 var(--accent);
 }
-.dashboard-widget.drop-after,
-.dashboard-card.drop-after {
+body:not(.drag-shifting) .dashboard-widget.drop-after,
+body:not(.drag-shifting) .dashboard-card.drop-after {
   box-shadow: 3px 0 0 var(--accent);
 }
 /* A widget as wide as the row shows the drop above or below instead. */
-.dashboard-widget.drop-v.drop-before {
+body:not(.drag-shifting) .dashboard-widget.drop-v.drop-before {
   box-shadow: 0 -3px 0 var(--accent);
 }
-.dashboard-widget.drop-v.drop-after {
+body:not(.drag-shifting) .dashboard-widget.drop-v.drop-after {
   box-shadow: 0 3px 0 var(--accent);
 }
 .dashboard-widget-tools button[aria-pressed="true"] {
