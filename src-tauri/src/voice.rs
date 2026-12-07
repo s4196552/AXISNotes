@@ -240,6 +240,8 @@ mod native {
             (HKEY_CURRENT_USER, STORE),
             (HKEY_CURRENT_USER, nonpackaged.as_str()),
         ];
+        // Bound so the iterator (which borrows `nonpackaged`) is dropped before it is.
+        #[allow(clippy::let_and_return)]
         let blocked = places
             .into_iter()
             .any(|(root, sub)| read(root, sub).is_some_and(|v| v.eq_ignore_ascii_case("Deny")));
