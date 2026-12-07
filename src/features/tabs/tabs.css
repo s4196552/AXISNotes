@@ -108,8 +108,9 @@
   background: var(--bg-active);
   color: var(--fg);
 }
-.tab.drop-before::before,
-.tab.drop-after::after {
+/* A line where a dragged tab lands, unless the tabs slide apart to show it (T-310). */
+body:not(.drag-shifting) .tab.drop-before::before,
+body:not(.drag-shifting) .tab.drop-after::after {
   content: "";
   position: absolute;
   top: 6px;
@@ -264,7 +265,7 @@
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
 }
-.tab-group-chip.drop-before::before {
+body:not(.drag-shifting) .tab-group-chip.drop-before::before {
   content: "";
   position: absolute;
   left: -4px;

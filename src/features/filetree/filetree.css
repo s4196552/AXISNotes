@@ -79,8 +79,8 @@
 .filetree-row.drop-after {
   position: relative;
 }
-.filetree-row.drop-before::after,
-.filetree-row.drop-after::after {
+body:not(.drag-shifting) .filetree-row.drop-before::after,
+body:not(.drag-shifting) .filetree-row.drop-after::after {
   content: "";
   position: absolute;
   left: var(--drop-indent, 6px);
@@ -126,25 +126,6 @@
   border-color: var(--accent);
   background: var(--bg-active);
   color: var(--fg);
-}
-/* The name that follows the pointer while dragging. */
-.filetree-ghost {
-  position: fixed;
-  top: 0;
-  left: 0;
-  z-index: 1000;
-  max-width: 240px;
-  padding: 3px 8px;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-elevated);
-  color: var(--fg);
-  font-size: 12px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  box-shadow: var(--shadow-pop);
-  pointer-events: none;
 }
 body.filetree-dragging,
 body.filetree-dragging * {

@@ -647,7 +647,7 @@ describe("FileTree: several items at once", () => {
       expect(picked()).toEqual(["A", "One", "Two"]);
 
       await drag(row("One"), row("B"), at, { release: false });
-      expect(document.querySelector(".filetree-ghost")).toHaveTextContent("A");
+      expect(document.querySelector(".drag-ghost")).toHaveTextContent("A");
       fireEvent.pointerUp(window, { clientX: 10, clientY: 100 + 20 * at });
       await act(() => new Promise((r) => setTimeout(r, 0)));
 

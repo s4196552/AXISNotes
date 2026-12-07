@@ -167,7 +167,7 @@ describe("Sidebar file and folder editing (T-127)", () => {
         .move({ x: Math.round(r.x + 90), y: Math.round(r.y + 12), duration: 100 })
         .perform(true);
       await $(".filetree-root-drop").waitForDisplayed();
-      await expect($(".filetree-ghost")).toHaveText("Move me");
+      await expect($(".drag-ghost")).toHaveText(expect.stringContaining("Move me"));
       const target = await browser.execute(() => {
         const rect = document.querySelector(".filetree-root-drop")!.getBoundingClientRect();
         return { x: rect.left, y: rect.top };

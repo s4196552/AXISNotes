@@ -3,7 +3,7 @@ import { File, FileText, Folder, Shapes, Sheet, X } from "lucide-react";
 import { useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { showPanel } from "../../app/sidebarLayout";
-import { dropBeside, usePointerDrag } from "../../app/usePointerDrag";
+import { dropBeside, slotBeside, usePointerDrag } from "../../app/usePointerDrag";
 import { docKind } from "../../lib/fileKinds";
 import type { VaultEntry } from "../../ipc";
 import { registerCommands } from "../commands/registry";
@@ -36,6 +36,7 @@ export function FavoritesList() {
       const before = at.after ? (favorites[favorites.indexOf(at.target) + 1] ?? null) : at.target;
       if (before !== path) void moveFavorite(path, before);
     },
+    { item: ".fav-row", slot: (at) => slotBeside(list.current, "data-fav-path", at) },
   );
 
   if (favorites.length === 0) {

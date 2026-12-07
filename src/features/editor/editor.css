@@ -891,14 +891,53 @@ input.editor-title::placeholder {
 .cm-line-dragging * {
   cursor: grabbing !important;
 }
-.cm-line-drop-marker {
-  position: fixed;
-  z-index: 1000;
-  height: 2px;
-  transform: translateY(-50%);
-  border-radius: 2px;
-  background: var(--accent);
+/* Dragging a block (blockTools.ts, T-310): its lines fade where they were, a space eases
+   open where it would land, and the moved lines glow briefly once dropped. */
+.cm-line-drag-source {
+  opacity: 0.35;
+  transition: opacity 120ms ease;
+}
+.cm-drag-gap {
+  box-sizing: border-box;
+  height: var(--gap-h);
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 75%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  animation: cm-drag-gap-open 180ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   pointer-events: none;
+}
+.cm-drag-gap.closing {
+  animation-name: cm-drag-gap-close;
+}
+@keyframes cm-drag-gap-open {
+  from {
+    height: 0;
+    opacity: 0;
+  }
+}
+@keyframes cm-drag-gap-close {
+  to {
+    height: 0;
+    opacity: 0;
+    border-width: 0;
+  }
+}
+.cm-line-landed {
+  animation: cm-line-landed 700ms ease-out;
+}
+@keyframes cm-line-landed {
+  from {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm-drag-gap,
+  .cm-line-landed {
+    animation: none;
+  }
+  .cm-drag-gap.closing {
+    display: none;
+  }
 }
 /* Outline view */
 .cm-gutters {

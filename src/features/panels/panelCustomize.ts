@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { create } from "zustand";
-import { usePointerDrag } from "../../app/usePointerDrag";
+import { slotBeside, usePointerDrag } from "../../app/usePointerDrag";
 import {
   moveToSide,
   type PanelId,
@@ -120,11 +120,24 @@ function dropAt(x: number, y: number, dragged: PanelId): PanelDrop | null {
 
 /** Start dragging a panel from its handle (pointer events, like the ribbon's drag). */
 export function usePanelDrag() {
-  const { press, dragging, target } = usePointerDrag<PanelId, PanelDrop>(dropAt, (id, at) => {
-    void updatePlacement((p) =>
-      at.id ? placeBeside(p, id, at.id, at.after) : moveToSide(p, id, at.side),
-    );
-  });
+  const { press, dragging, target } = usePointerDrag<PanelId, PanelDrop>(
+    dropAt,
+    (id, at) => {
+      void updatePlacement((p) =>
+        at.id ? placeBeside(p, id, at.id, at.after) : moveToSide(p, id, at.side),
+      );
+    },
+    {
+      item: "[data-panel-id]",
+      slot: (at) =>
+        at.id
+          ? slotBeside(document.querySelector(`[data-panel-side="${at.side}"]`), "data-panel-id", {
+              target: at.id,
+              after: at.after,
+            })
+          : null,
+    },
+  );
   // Only the handle a drag started from reports it (and clears it when it ends).
   const owns = useRef(false);
   useEffect(() => {
