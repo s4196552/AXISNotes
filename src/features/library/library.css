@@ -108,10 +108,19 @@
   padding: 5px 0;
   border: 0;
   background: transparent;
+  color: var(--fg);
+  font: inherit;
   outline: none;
 }
 .library-filters select {
   max-width: 200px;
+  padding: 5px 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
 }
 .library-clear {
   font-size: 12px;
@@ -183,6 +192,7 @@
 }
 .library-cover {
   display: block;
+  align-self: stretch;
   aspect-ratio: 2 / 3;
   overflow: hidden;
   background: var(--lib-surface);
@@ -195,6 +205,7 @@
 }
 .library-cover-blank {
   display: flex;
+  width: 100%;
   flex-direction: column;
   align-items: center;
   justify-content: center;
@@ -373,6 +384,13 @@
 .library-dialog-fields select {
   color: var(--fg);
   font-size: 13px;
+}
+.library-dialog-fields select {
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  font-family: inherit;
 }
 .library-dialog-pair {
   display: flex;

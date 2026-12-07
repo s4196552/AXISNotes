@@ -217,7 +217,7 @@ export function applyFields(props: Props, f: ItemFields): Props {
 
 /** A new item's note: its frontmatter and a place to write about it. */
 export function newItemNote(f: ItemFields): string {
-  return withFrontmatter(`\n## Notes\n\n`, applyFields({}, f));
+  return withFrontmatter(`## Notes\n\n`, applyFields({}, f));
 }
 
 /** A file name for the title (characters Windows forbids replaced). */

@@ -107,7 +107,7 @@ describe("writing an item's fields", () => {
       tags: "#thriller, drama",
       cover: "Library/Covers/Severance.png",
     });
-    expect(text).toContain("## Notes");
+    expect(text.endsWith("\n---\n\n## Notes\n\n")).toBe(true);
     const it = itemFromNote("Library/Severance.md", text)!;
     expect(it).toMatchObject({
       kind: "show",
