@@ -376,7 +376,8 @@ const LIVE_KEYWORDS: Partial<Record<Section, string>> = {
     "AXIS Hub plugins launcher shortcut packs apps files folders dashboard sidebar " +
     "pomodoro timer focus break length notification axissounds focus sounds white noise " +
     "brown noise lo-fi lofi classical ambient nature rain axiscalendar calendar month week " +
-    "day time block schedule",
+    "day time block schedule axisvoice voice speech talk microphone mic dictation speak " +
+    "read aloud text to speech voice speed",
   claude: "claude desktop claude code mcp connector plan subscription copy command config",
 };
 

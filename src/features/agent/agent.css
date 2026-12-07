@@ -502,3 +502,67 @@ html.agent-window #root {
   display: flex;
   gap: 6px;
 }
+
+/* AXISVoice (T-312): the microphone button and what it hears. */
+.agent-chat-actions {
+  flex-wrap: wrap;
+}
+.agent-chat-input .agent-chat-mic {
+  border-color: var(--chat-line);
+  background: transparent;
+  color: var(--chat-fg);
+  touch-action: none;
+}
+.agent-chat-input .agent-chat-mic:hover {
+  border-color: var(--chat-accent);
+  color: var(--chat-accent);
+}
+.agent-chat-input .agent-chat-mic[aria-pressed="true"] {
+  border-color: #c2384b;
+  background: #c2384b;
+  color: #fff;
+  animation: agent-mic-pulse 1.4s ease-in-out infinite;
+}
+.agent-chat-input .agent-chat-mic[data-finishing] {
+  animation: none;
+  opacity: 0.75;
+}
+@keyframes agent-mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgb(194 56 75 / 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 5px rgb(194 56 75 / 0);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-chat-input .agent-chat-mic[aria-pressed="true"] {
+    animation: none;
+  }
+}
+.agent-chat-listening {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  margin: 0;
+  max-height: 4.4em;
+  overflow-y: auto;
+  color: var(--chat-muted);
+  font-size: 12px;
+}
+.agent-chat-listening-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #c2384b;
+  align-self: center;
+}
+.agent-chat-heard {
+  color: var(--chat-fg);
+}
+.agent-chat-voice-error {
+  margin: 0;
+  font-size: 12px;
+}

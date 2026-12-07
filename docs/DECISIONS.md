@@ -1221,3 +1221,33 @@ The human asked for Jane Street's `socratic-tutor` skill in AXISNotes.
   `text` code block, "wrap up" (the AI block's button) ends with the map and a save-state
   block, and replies stay Markdown whichever format keeps the conversation. The teaching
   method, levels, evaluation rules and commands are Jane Street's.
+
+## 2026-12-08 — AXISVoice: talk to the Agent and read aloud, on this computer (T-312)
+
+Optional plugin (Settings → Plugins → AXISVoice), off by default like T-309's: while off it
+mounts nothing, registers no active shortcut or ribbon button and never opens the microphone.
+
+- **Speech to text on the device, not through an AI provider.** Measured in the installed app
+  (WebView2 on Windows 11): the page's `webkitSpeechRecognition` exists but fails with
+  `not-allowed`, and `getUserMedia` reports `NotSupportedError`, so the browser route can't
+  work in the app. Windows' newer `Windows.Media.SpeechRecognition` dictation needs the
+  "Online speech recognition" setting and sends audio to Microsoft. So the app uses the
+  **Windows SAPI 5 desktop dictation recognizer** in-process from Rust
+  (`src-tauri/src/voice.rs`, `SpInprocRecognizer` + dictation grammar + the default
+  microphone): fully offline, no AI provider, no keys, and per-folder AI rules are untouched
+  because no note content is involved — the transcript then goes to the Agent's Quick Chat,
+  which runs through the existing privacy-checked AI layer. Accuracy is that of Windows'
+  recognizer (mediocre); an option to check the text before sending exists for that. Outside
+  the app (browser), the browser's speech recognition is used and Settings says it may use
+  an online service. AI transcription (e.g. Whisper through the provider layer) was **not**
+  added: it would need audio capture and a model choice, for the human to approve later.
+- **Text to speech with voices on this computer only**: the page's `speechSynthesis`,
+  filtered to `localService` voices, so a note is never sent to an online voice. Text is
+  spoken in sentence-sized pieces (long utterances get cut off); pause cancels the current
+  piece and resume restarts it, which works with every voice.
+- **Microphone permission**: Windows' privacy switches (`ConsentStore\microphone`, including
+  `NonPackaged` for desktop apps) are checked before listening, with a message saying which
+  switches to turn on; other failures name the error. No mic, no recognizer, no voices: each
+  has its own message.
+- **No new dependencies.** The `windows` crate (already used, MIT/Apache-2.0) gains the
+  `Win32_Media_Speech` and `Win32_Media_Audio` features.

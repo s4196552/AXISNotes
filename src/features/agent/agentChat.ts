@@ -24,6 +24,8 @@ interface ChatState {
   runId: string | null;
   /** The privacy rule of what the answer was made from; its draft is marked with it. */
   rule: AiRule;
+  /** The last run was stopped before it finished (its answer is partial). */
+  stopped: boolean;
 }
 
 const closed: ChatState = {
@@ -35,6 +37,7 @@ const closed: ChatState = {
   useNote: true,
   runId: null,
   rule: "any",
+  stopped: false,
 };
 
 export const useAgentChat = create<ChatState>(() => closed);
@@ -99,7 +102,15 @@ export async function sendChat(text: string) {
     attach: note ? [note] : [],
   };
   const runId = crypto.randomUUID();
-  useAgentChat.setState({ open: true, question, answer: "", running: true, error: null, runId });
+  useAgentChat.setState({
+    open: true,
+    question,
+    answer: "",
+    running: true,
+    error: null,
+    runId,
+    stopped: false,
+  });
   try {
     const result = await backend.aiRun(runId, request, (d) =>
       useAgentChat.setState((s) => (s.runId === runId ? { answer: s.answer + d } : s)),
@@ -118,6 +129,7 @@ export async function sendChat(text: string) {
       running: false,
       runId: null,
       error: cancelled ? null : isBackendError(e) ? e.message : String(e),
+      stopped: cancelled,
     });
   }
 }

@@ -1,8 +1,9 @@
-import { type ReactNode, Suspense, useState } from "react";
+import { type ReactNode, Suspense, useEffect, useState } from "react";
 import {
   CalendarRange,
   Grid2X2,
   Headphones,
+  Mic,
   Minus,
   Plus,
   Timer,
@@ -15,10 +16,21 @@ import { HubView } from "../hub";
 import { useUi } from "../commands/ui";
 import { BREAK_RANGE, clampMinutes, FOCUS_RANGE } from "../pomodoro/pomodoroModel";
 import { openCalendar, showPomodoro } from "../plugins/register";
+import { allCommands, hintFor, shortcutOf } from "../commands/registry";
+import { readAloud } from "../voice/voice";
+import { listeningEngine } from "../voice/stt";
+import { speechVoices } from "../voice/tts";
+import {
+  clampRate,
+  deviceVoices,
+  NO_SPEECH_OUTPUT,
+  NO_VOICES,
+  RATE_RANGE,
+} from "../voice/voiceModel";
 import "./plugins.css";
 
 // Settings → Plugins: the optional parts of AXISNotes (AXIS Hub, Pomodoro Timer, AXISSounds,
-// AXISCalendar). Each is off until turned on here (AXIS Hub starts on); turning one off
+// AXISCalendar, AXISVoice). Each is off until turned on here (AXIS Hub starts on); turning one off
 // hides it and stops what it runs, and keeps its settings for next time.
 
 type Plugin = keyof PluginSettings;
@@ -80,6 +92,7 @@ export function PluginsSettings() {
       <PomodoroPlugin />
       <SoundsPlugin />
       <CalendarPlugin />
+      <VoicePlugin />
     </div>
   );
 }
@@ -354,6 +367,163 @@ function CalendarPlugin() {
         }}
       >
         Open calendar
+      </button>
+    </PluginCard>
+  );
+}
+
+/** What listens, for the AXISVoice card: the engine's name, or why there's none. */
+function useListeningEngine(on: boolean) {
+  const [engine, setEngine] = useState<string | null>(null);
+  const [problem, setProblem] = useState<string | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    void listeningEngine().then((e) => {
+      if (!live) return;
+      if ("unavailable" in e) setProblem(e.unavailable);
+      else setEngine(e.kind === "device" ? e.name : `${e.name} (may use an online speech service)`);
+    });
+    return () => {
+      live = false;
+    };
+  }, [on]);
+  return { engine, problem };
+}
+
+/** The speech voices on this computer, for the AXISVoice card. */
+function useDeviceVoices(on: boolean) {
+  const [voices, setVoices] = useState<{ name: string; lang: string }[] | null>(null);
+  useEffect(() => {
+    if (!on) return;
+    let live = true;
+    void speechVoices().then((all) => {
+      if (live) setVoices(deviceVoices(all).map((v) => ({ name: v.name, lang: v.lang })));
+    });
+    return () => {
+      live = false;
+    };
+  }, [on]);
+  return voices;
+}
+
+function VoicePlugin() {
+  const v = useConfig((s) => s.config.plugins.voice);
+  const set = useSetPlugin();
+  const { engine, problem } = useListeningEngine(v.enabled);
+  const voices = useDeviceVoices(v.enabled);
+  const canSpeak = typeof window !== "undefined" && "speechSynthesis" in window;
+  const talk = allCommands().find((c) => c.id === "voice-talk");
+  const shortcut = talk && shortcutOf(talk);
+  const rate = clampRate(v.rate);
+  return (
+    <PluginCard
+      name="AXISVoice"
+      Icon={Mic}
+      description="Talk to the Agent instead of typing, and have the Agent's replies, a note or a selection read aloud. Speech is recognised and spoken on this computer."
+      enabled={v.enabled}
+      onEnabled={(enabled) => set("voice", { enabled })}
+    >
+      <div className="plugin-subhead">Talking to the Agent</div>
+      <p className="muted plugin-note" role={problem ? "alert" : undefined}>
+        {problem ?? (engine ? `Listening uses ${engine}.` : "Checking speech recognition…")}
+      </p>
+      <div className="plugin-field" role="radiogroup" aria-label="Microphone button">
+        <span className="plugin-field-label">Microphone button</span>
+        <div className="plugin-control plugin-choices">
+          <label className="plugin-check">
+            <input
+              type="radio"
+              name="voice-mode"
+              checked={v.mode !== "hold"}
+              onChange={() => set("voice", { mode: "toggle" })}
+            />
+            <span>Press to start and stop</span>
+          </label>
+          <label className="plugin-check">
+            <input
+              type="radio"
+              name="voice-mode"
+              checked={v.mode === "hold"}
+              onChange={() => set("voice", { mode: "hold" })}
+            />
+            <span>Hold while talking</span>
+          </label>
+        </div>
+      </div>
+      <Check
+        label="Send what you say to the Agent right away"
+        hint="Off: it goes in the Agent's box so you can check it first."
+        checked={v.autoSend}
+        onChange={(autoSend) => set("voice", { autoSend })}
+      />
+      <p className="muted plugin-note">
+        Press the microphone in the Agent's Quick Chat
+        {shortcut ? `, or ${hintFor(shortcut)} anywhere in AXISNotes` : ""}. Change the shortcut in
+        Keyboard shortcuts.
+      </p>
+      <div className="plugin-subhead">Reading aloud</div>
+      {!canSpeak ? (
+        <p className="muted plugin-note" role="alert">
+          {NO_SPEECH_OUTPUT}
+        </p>
+      ) : voices !== null && voices.length === 0 ? (
+        <p className="muted plugin-note" role="alert">
+          {NO_VOICES}
+        </p>
+      ) : (
+        <div className="plugin-field">
+          <span className="plugin-field-label">Voice</span>
+          <div className="plugin-control">
+            <select
+              aria-label="Reading voice"
+              value={voices?.some((x) => x.name === v.voice) ? v.voice : ""}
+              onChange={(e) => set("voice", { voice: e.target.value })}
+            >
+              <option value="">System default</option>
+              {(voices ?? []).map((x) => (
+                <option key={x.name} value={x.name}>
+                  {x.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+      <div className="plugin-field">
+        <span className="plugin-field-label">Speed</span>
+        <div className="plugin-control">
+          <input
+            type="range"
+            min={RATE_RANGE.min}
+            max={RATE_RANGE.max}
+            step={RATE_RANGE.step}
+            value={rate}
+            aria-label="Reading speed"
+            onChange={(e) => set("voice", { rate: clampRate(Number(e.target.value)) })}
+          />
+          <output className="plugin-value">{rate.toFixed(1)}×</output>
+        </div>
+      </div>
+      <Check
+        label="Read the Agent's replies aloud"
+        checked={v.readReplies}
+        onChange={(readReplies) => set("voice", { readReplies })}
+      />
+      <p className="muted plugin-note">
+        Only voices installed on this computer are used, so what's read aloud stays on it. Read a
+        note or selection with the speaker button on the ribbon or "Read aloud" in the command
+        palette.
+      </p>
+      <button
+        type="button"
+        className="plugin-open"
+        disabled={!canSpeak || voices?.length === 0}
+        onClick={() =>
+          readAloud("This is how notes will sound when AXISVoice reads them.", "Voice test")
+        }
+      >
+        Test the voice
       </button>
     </PluginCard>
   );

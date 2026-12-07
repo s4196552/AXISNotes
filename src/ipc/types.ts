@@ -778,6 +778,24 @@ export interface AgentChatView {
   /** The note open in AXISNotes, which the question can include. */
   noteName: string | null;
   useNote: boolean;
+  /** AXISVoice's microphone and reading state; absent while the plugin is off (T-312). */
+  voice?: AgentVoiceView | null;
+}
+
+/** AXISVoice in Quick Chat (T-312): talk to the Agent, hear its reply. */
+export interface AgentVoiceView {
+  /** Listen while the mic button is held (else press to start and stop). */
+  hold: boolean;
+  listening: boolean;
+  /** Stopped; the last words are settling. */
+  finishing: boolean;
+  /** What has been heard so far. */
+  heard: string;
+  error: string | null;
+  /** Heard text to put in the box (when not sent at once); `n` changes each time. */
+  insert: { text: string; n: number } | null;
+  /** Something is being read aloud. */
+  reading: boolean;
 }
 
 /** What the Agent's window asks the main window to do. */
@@ -791,7 +809,11 @@ export type AgentMessage =
   | { kind: "chat-send"; text: string }
   | { kind: "chat-stop" }
   | { kind: "chat-use-note"; on: boolean }
-  | { kind: "chat-draft" };
+  | { kind: "chat-draft" }
+  | { kind: "voice-start" }
+  | { kind: "voice-stop" }
+  | { kind: "voice-read-answer" }
+  | { kind: "voice-stop-reading" };
 
 export interface AppWindows {
   /** Open a new app window showing the file at vault-relative `path`. */
