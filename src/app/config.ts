@@ -140,6 +140,22 @@ export interface PluginSettings {
     /** Reading speed, 0.5–2 (1 = normal). */
     rate: number;
   };
+  /** AXISLibrary (T-313): books, movies and shows as notes, shown as a cover gallery. */
+  library: {
+    enabled: boolean;
+    /** Vault folder the items are kept in ("" = the whole vault). */
+    folder: string;
+    /** Vault folder uploaded covers are saved to. */
+    coversFolder: string;
+    /** Card width in the gallery, px. */
+    cardWidth: number;
+    /** What each card shows under the cover and title. */
+    showRating: boolean;
+    showTags: boolean;
+    showStatus: boolean;
+    /** Author/creator, number and year. */
+    showDetails: boolean;
+  };
 }
 
 /** What Windows draws behind the see-through window (Translucent theme). */
@@ -345,6 +361,16 @@ export const DEFAULT_CONFIG: AxisConfig = {
       readReplies: false,
       voice: "",
       rate: 1,
+    },
+    library: {
+      enabled: false,
+      folder: "Library",
+      coversFolder: "Library/Covers",
+      cardWidth: 200,
+      showRating: true,
+      showTags: true,
+      showStatus: true,
+      showDetails: true,
     },
   },
   sidebars: {

@@ -83,6 +83,19 @@
   gap: 6px;
   min-width: 220px;
 }
+.plugin-control input[type="text"] {
+  flex: 1;
+  min-width: 120px;
+}
+.plugin-control select,
+.plugin-control input[type="text"] {
+  padding: 5px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+}
 .plugin-control input[type="range"] {
   flex: 1;
   min-width: 80px;

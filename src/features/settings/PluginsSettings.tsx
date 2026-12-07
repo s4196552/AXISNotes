@@ -3,6 +3,7 @@ import {
   CalendarRange,
   Grid2X2,
   Headphones,
+  Library,
   Mic,
   Minus,
   Plus,
@@ -16,6 +17,7 @@ import { HubView } from "../hub";
 import { useUi } from "../commands/ui";
 import { BREAK_RANGE, clampMinutes, FOCUS_RANGE } from "../pomodoro/pomodoroModel";
 import { openCalendar, showPomodoro } from "../plugins/register";
+import { openLibrary } from "../library/libraryActions";
 import { allCommands, hintFor, shortcutOf } from "../commands/registry";
 import { readAloud } from "../voice/voice";
 import { listeningEngine } from "../voice/stt";
@@ -93,6 +95,7 @@ export function PluginsSettings() {
       <SoundsPlugin />
       <CalendarPlugin />
       <VoicePlugin />
+      <LibraryPlugin />
     </div>
   );
 }
@@ -524,6 +527,126 @@ function VoicePlugin() {
         }
       >
         Test the voice
+      </button>
+    </PluginCard>
+  );
+}
+
+/**
+ * A vault folder setting, saved when the field loses focus or on Enter. Keyed by its value,
+ * so a change made elsewhere starts a fresh draft.
+ */
+function FolderField(props: {
+  label: string;
+  value: string;
+  fallback: string;
+  onSave(v: string): void;
+}) {
+  const [draft, setDraft] = useState(props.value);
+  const save = () => {
+    const clean =
+      draft
+        .trim()
+        .replace(/\\/g, "/")
+        .replace(/^\/+|\/+$/g, "") || props.fallback;
+    setDraft(clean);
+    if (clean !== props.value) props.onSave(clean);
+  };
+  return (
+    <div className="plugin-field">
+      <span className="plugin-field-label">{props.label}</span>
+      <div className="plugin-control">
+        <input
+          type="text"
+          aria-label={props.label}
+          value={draft}
+          spellCheck={false}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") save();
+          }}
+        />
+      </div>
+    </div>
+  );
+}
+
+function LibraryPlugin() {
+  const l = useConfig((s) => s.config.plugins.library);
+  const set = useSetPlugin();
+  return (
+    <PluginCard
+      name="AXISLibrary"
+      Icon={Library}
+      description="A gallery of your books, movies and shows with covers, ratings, status and details such as the book number. Each item is a note you can open and write in."
+      enabled={l.enabled}
+      onEnabled={(enabled) => set("library", { enabled })}
+    >
+      <FolderField
+        key={`folder:${l.folder}`}
+        label="Library folder"
+        value={l.folder}
+        fallback="Library"
+        onSave={(folder) => set("library", { folder })}
+      />
+      <FolderField
+        key={`covers:${l.coversFolder}`}
+        label="Covers folder"
+        value={l.coversFolder}
+        fallback="Library/Covers"
+        onSave={(coversFolder) => set("library", { coversFolder })}
+      />
+      <div className="plugin-field">
+        <span className="plugin-field-label">Card size</span>
+        <div className="plugin-control">
+          <input
+            type="range"
+            min={140}
+            max={300}
+            step={10}
+            value={l.cardWidth}
+            aria-label="Card size"
+            onChange={(e) => set("library", { cardWidth: Number(e.target.value) })}
+          />
+          <output className="plugin-value">{l.cardWidth}px</output>
+        </div>
+      </div>
+      <div className="plugin-subhead">Show on each card</div>
+      <Check
+        label="Author, number and year"
+        checked={l.showDetails}
+        onChange={(showDetails) => set("library", { showDetails })}
+      />
+      <Check
+        label="Rating"
+        checked={l.showRating}
+        onChange={(showRating) => set("library", { showRating })}
+      />
+      <Check
+        label="Tags"
+        checked={l.showTags}
+        onChange={(showTags) => set("library", { showTags })}
+      />
+      <Check
+        label="Status"
+        checked={l.showStatus}
+        onChange={(showStatus) => set("library", { showStatus })}
+      />
+      <p className="muted plugin-note">
+        Each item is a note with properties such as library, cover, creator, number, status and
+        rating, so it stays readable in any Markdown app. Changing the folder doesn't move items
+        that are already there.
+      </p>
+      <button
+        type="button"
+        className="plugin-open"
+        onClick={() => {
+          useUi.getState().close();
+          openLibrary();
+        }}
+      >
+        Open library
       </button>
     </PluginCard>
   );

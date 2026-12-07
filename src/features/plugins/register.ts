@@ -1,9 +1,10 @@
-import { CalendarRange, Headphones, Mic, Timer, Volume2 } from "lucide-react";
+import { CalendarRange, Headphones, Library, Mic, Timer, Volume2 } from "lucide-react";
 import { type AxisConfig, useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { showPanel } from "../../app/sidebarLayout";
 import { registerCommands } from "../commands/registry";
 import { registerRibbonItem } from "../ribbon/registry";
+import { addToLibrary, openLibrary } from "../library/libraryActions";
 import { resetPomodoro, skipPomodoro, togglePomodoro } from "../pomodoro/pomodoro";
 import { stopAllSounds } from "../sounds/sounds";
 import {
@@ -21,6 +22,7 @@ const plugins = () => useConfig.getState().config.plugins;
 const pomodoroOn = (c: AxisConfig = useConfig.getState().config) => c.plugins.pomodoro.enabled;
 const soundsOn = (c: AxisConfig = useConfig.getState().config) => c.plugins.sounds.enabled;
 const calendarOn = (c: AxisConfig = useConfig.getState().config) => c.plugins.calendar.enabled;
+const libraryOn = (c: AxisConfig = useConfig.getState().config) => c.plugins.library.enabled;
 const voiceOn = (c: AxisConfig = useConfig.getState().config) => c.plugins.voice.enabled;
 const reading = () => voiceOn() && useVoice.getState().reading !== null;
 
@@ -164,5 +166,29 @@ registerCommands([
     label: "Read aloud: Stop",
     available: reading,
     run: stopReading,
+  },
+]);
+
+registerRibbonItem({
+  id: "library:open",
+  label: "Library",
+  Icon: Library,
+  source: "AXISLibrary",
+  available: libraryOn,
+  run: openLibrary,
+});
+
+registerCommands([
+  {
+    id: "library-open",
+    label: "Open library",
+    available: () => libraryOn(),
+    run: openLibrary,
+  },
+  {
+    id: "library-add",
+    label: "Library: Add a book, movie or show",
+    available: () => libraryOn(),
+    run: addToLibrary,
   },
 ]);

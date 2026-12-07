@@ -377,7 +377,8 @@ const LIVE_KEYWORDS: Partial<Record<Section, string>> = {
     "pomodoro timer focus break length notification axissounds focus sounds white noise " +
     "brown noise lo-fi lofi classical ambient nature rain axiscalendar calendar month week " +
     "day time block schedule axisvoice voice speech talk microphone mic dictation speak " +
-    "read aloud text to speech voice speed",
+    "read aloud text to speech voice speed axislibrary library books movies shows films " +
+    "covers reading list watchlist rating",
   claude: "claude desktop claude code mcp connector plan subscription copy command config",
 };
 
