@@ -653,3 +653,30 @@ fn sync_subtree_walks_only_that_folder() {
     idx.sync_subtree(&v, "A").unwrap();
     assert!(idx.note_paths_under("A").unwrap().is_empty());
 }
+
+#[test]
+fn records_have_props_tags_and_links() {
+    let (_d, _v, idx) = vault_with(&[
+        (
+            "Books/Dune.md",
+            "---
+status: reading
+rating: 5
+tags: [book]
+---
+By [[Herbert|Frank]] #SciFi ![[cover.png]]
+year:: 1965",
+        ),
+        ("Plain.md", "Nothing."),
+    ]);
+    let recs = idx.records().unwrap();
+    assert_eq!(recs.len(), 2);
+    let dune = &recs[0];
+    assert_eq!(dune.path, "Books/Dune.md");
+    assert_eq!(dune.props["status"], "reading");
+    assert_eq!(dune.props["rating"], 5);
+    assert_eq!(dune.props["year"], "1965");
+    assert_eq!(dune.tags, vec!["book", "scifi"]);
+    assert_eq!(dune.links, vec!["Herbert", "cover.png"]);
+    assert!(recs[1].tags.is_empty() && recs[1].links.is_empty());
+}

@@ -5,6 +5,7 @@ import { effectiveMode } from "../../app/appearance";
 import { useTimer } from "../time/timer";
 import {
   copyBlockLink,
+  newBase,
   newCanvas,
   newGrid,
   newNote,
@@ -301,6 +302,7 @@ registerCommands([
   { id: "stop-timer", label: "Stop timer", run: () => void useTimer.getState().stop() },
   { id: "new-grid", label: "New grid (spreadsheet)", run: () => void newGrid() },
   { id: "new-canvas", label: "New canvas (whiteboard)", run: () => void newCanvas() },
+  { id: "new-base", label: "New base (database view)", run: () => void newBase() },
   {
     id: "version-history",
     label: "Show version history",

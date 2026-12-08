@@ -962,6 +962,19 @@ export function createMemoryBackend(
       }
       return out.sort((a, b) => (a.source < b.source ? -1 : 1));
     },
+    async noteRecords() {
+      requireVault();
+      const uniq = (xs: string[]) => [...new Set(xs)].sort();
+      return notes()
+        .map((n) => ({
+          path: n.path,
+          mtimeMs: nodes.get(n.path)?.modifiedMs ?? 0,
+          props: { ...splitFrontmatter(n.text).props, ...inlineProperties(n.text) },
+          tags: uniq(findTags(n.text).map((t) => t.replace(/^#/, "").toLowerCase())),
+          links: uniq(findWikilinks(n.text).map((l) => l.target)),
+        }))
+        .sort((a, b) => (a.path < b.path ? -1 : 1));
+    },
     async listTasks() {
       requireVault();
       return notes()

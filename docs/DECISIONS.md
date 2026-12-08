@@ -1338,3 +1338,27 @@ This is gap 3 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
   - "Restore this version" first keeps the current text as a version. It then replaces the note through the editor when it's open, so Ctrl+Z undoes it.
   - The history isn't deleted when a note is deleted (the system trash restores the note, and its history is still there).
 - **No new dependencies.** It uses FNV-1a for folder names, because it's stable across Rust versions.
+
+## 2026-12-09 — Database views in the Obsidian Bases format (T-321)
+
+This is gap 1 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **File format.** A `.base` file is YAML in Obsidian's Bases format: global `filters` (an expression, or nested `and`/`or`/`not` lists), `formulas`, `properties.<id>.displayName`, and `views` with `type`, `name`, `filters`, `order`, `sort`, `groupBy` and `limit`.
+  - Obsidian opens the same files.
+  - `kanban` and `calendar` are AXIS's own view types (with `groupBy` and an optional `date:`). Obsidian shows them as unsupported. AXIS shows unknown types (such as Obsidian's `map`) as a table.
+  - Cards take an optional `image:` property.
+- **Expressions.** A small parser and evaluator, with no dependency, covers the language:
+  - `file.*` fields, plus `hasTag` (nested tags count), `inFolder`, `hasLink` and `hasProperty`.
+  - `note.x`, `note["x"]` and bare names; `formula.x`, computed once per row and with cycles stopped.
+  - Arithmetic, comparisons and logic.
+  - Dates and durations (`date + "1 week"`, `today() - date`).
+  - Text and list methods, and `if()`.
+  - A bad expression is shown as a banner and skipped, never thrown.
+- **Data.** A new Rust query, `note_records`, returns every indexed file's path, modified time, properties (frontmatter plus inline `key::`), tags and links in one call, from the index. Rows refresh when the index's structure changes, which includes property edits.
+- **Editing.**
+  - Sorting by a header, switching the view type, and adding or removing views all edit the `.base` file through `yaml`'s document API, so comments and key order stay. The edits autosave like grids, with the same conflict banner.
+  - The raw YAML can be edited in place.
+  - Editing a property cell writes that note's frontmatter. Numbers, true/false and lists (when the property was a list) keep their types, and an empty value removes the property. Checkboxes toggle boolean properties.
+  - Dragging a card between kanban columns sets the group property.
+- **Not yet.** ```` ```base ```` code blocks inside notes, `file.ctime` and `file.size`, and the `map` view.
+- **No new dependencies.** It uses `yaml`, which is already here.

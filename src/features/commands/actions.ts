@@ -10,7 +10,8 @@ import {
   withFrontmatter,
 } from "../../lib/markdown";
 import { ensureBlockId } from "../../lib/blocks";
-import { CANVAS_EXT, GRID_EXT } from "../../lib/fileKinds";
+import { BASE_EXT, CANVAS_EXT, GRID_EXT } from "../../lib/fileKinds";
+import { NEW_BASE } from "../bases/base";
 import { emptyCanvas, serializeCanvas } from "../../lib/canvas";
 import { emptySheet, serializeSheet } from "../../lib/formula/sheet";
 import { getActiveEditor } from "../editor/activeEditor";
@@ -74,6 +75,10 @@ export async function newNote(title = "Untitled", folder = currentFolder()) {
 
 export async function newGrid(title = "Untitled", folder = currentFolder()) {
   await newFile(title, folder, serializeSheet(emptySheet()), GRID_EXT);
+}
+
+export async function newBase(title = "Untitled", folder = currentFolder()) {
+  await newFile(title, folder, NEW_BASE, BASE_EXT);
 }
 
 export async function newCanvas(title = "Untitled", folder = currentFolder()) {

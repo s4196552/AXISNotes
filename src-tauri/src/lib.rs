@@ -89,6 +89,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_vault,
+            commands::note_records,
             commands::history_list,
             commands::history_read,
             commands::history_snapshot,

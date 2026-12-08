@@ -627,6 +627,8 @@ export interface Backend {
   graph(): Promise<GraphData>;
   /** Every task in the vault, sorted: open first, then due date, priority, path, line. */
   listTasks(): Promise<TaskRef[]>;
+  /** Every indexed file with its properties, tags and links (database views, T-321). */
+  noteRecords(): Promise<NoteRecord[]>;
   /** Every `time_log` entry in the vault, oldest first. */
   timeEntries(): Promise<TimeEntry[]>;
 
@@ -758,6 +760,18 @@ export interface VersionHistory {
   read(path: string, id: string): Promise<string>;
   /** Keep the version on disk now (before a restore). Resolves to whether one was kept. */
   snapshot(path: string): Promise<boolean>;
+}
+
+/** One file for database views (see `Backend.noteRecords`). */
+export interface NoteRecord {
+  path: string;
+  mtimeMs: number;
+  /** Frontmatter and inline `key:: value` properties. */
+  props: Record<string, unknown>;
+  /** Lower-case, without `#`. */
+  tags: string[];
+  /** Link targets as written, embeds included. */
+  links: string[];
 }
 
 /** See `Backend.quickCapture`. */

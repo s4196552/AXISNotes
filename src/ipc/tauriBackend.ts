@@ -154,6 +154,7 @@ export function createTauriBackend(): Backend {
     listAxisFiles: (subdir) => invoke("list_axis_files", { subdir }),
     graph: () => invoke("graph"),
     listTasks: () => invoke("list_tasks"),
+    noteRecords: () => invoke("note_records"),
     timeEntries: () => invoke("time_entries"),
     aiSettings: () => invoke("ai_settings"),
     aiSubscriptionSignIn: (providerId) => invoke("ai_subscription_sign_in", { providerId }),

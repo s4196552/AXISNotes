@@ -4,6 +4,7 @@
 pub mod graph;
 pub mod parse;
 pub mod passages;
+pub mod records;
 pub mod rename;
 pub mod search;
 pub mod tasks;
