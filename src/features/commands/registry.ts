@@ -302,6 +302,16 @@ registerCommands([
   { id: "new-grid", label: "New grid (spreadsheet)", run: () => void newGrid() },
   { id: "new-canvas", label: "New canvas (whiteboard)", run: () => void newCanvas() },
   {
+    id: "export-html",
+    label: "Export note as HTML…",
+    run: () => void import("../export/exportNote").then((m) => m.exportNoteHtml()),
+  },
+  {
+    id: "print-note",
+    label: "Print note or save as PDF…",
+    run: () => void import("../export/exportNote").then((m) => m.printNote()),
+  },
+  {
     id: "quick-capture",
     label: "Quick capture",
     shortcut: { key: "n", mod: true, shift: true },

@@ -7,6 +7,7 @@ mod clipper;
 mod clipper_commands;
 mod commands;
 mod error;
+mod export;
 mod hub;
 mod import;
 mod index;
@@ -87,6 +88,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_vault,
+            export::export_file,
             capture::set_capture_shortcut,
             clipboard::read_clipboard_text,
             voice::voice_support,

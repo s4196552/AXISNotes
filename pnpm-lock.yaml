@@ -226,6 +226,9 @@ importers:
       lucide-react:
         specifier: ^1.48.0
         version: 1.48.0(react@19.3.0)
+      marked:
+        specifier: ^16.4.2
+        version: 16.4.2
       mermaid:
         specifier: 11.17.2
         version: 11.17.2

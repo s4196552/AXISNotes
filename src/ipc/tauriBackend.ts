@@ -282,6 +282,7 @@ export function createTauriBackend(): Backend {
       startDragging: () => getCurrentWindow().startDragging(),
       onResized: (cb) => getCurrentWindow().onResized(() => cb()),
     },
+    exportFile: (fileName, content) => invoke<string | null>("export_file", { fileName, content }),
     // Quick capture's system-wide shortcut (T-318).
     quickCapture: {
       setShortcut: (accelerator) => invoke<void>("set_capture_shortcut", { accelerator }),

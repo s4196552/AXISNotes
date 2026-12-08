@@ -601,6 +601,11 @@ export interface Backend {
   appWindows?: AppWindows;
   /** For the code running inside the Agent's window. */
   agentSide?: AgentWindowSide;
+  /**
+   * Save an export (T-319): the system's Save dialog asks where, suggesting `fileName`.
+   * Resolves to the path written, or null if cancelled. Absent in a browser.
+   */
+  exportFile?(fileName: string, content: string): Promise<string | null>;
   /** Font families installed on this computer, sorted. */
   listFonts(): Promise<string[]>;
 

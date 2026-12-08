@@ -1307,3 +1307,18 @@ This is gap 10 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
   - Nothing is registered while it's empty. If another app has the shortcut, the error is shown.
   - **New dependency:** `tauri-plugin-global-shortcut` 2.4 (MIT/Apache-2.0), with `global-hotkey` (MIT/Apache-2.0) and, on Linux, `x11rb` (MIT/Apache-2.0). It's used from Rust only, so no webview permission is granted.
 - **Dates in the `@@` menu** now also accept phrases: `friday`, `next friday`, `last monday`, `in 3 days`, `2 weeks ago`, `next month`, `end of month`, `dec 25` (rolling to next year when past) and `25th of december 2027`. They still write the same daily-note link, or `📅 date` on a task line.
+
+## 2026-12-09 — Export notes to HTML, and print or save as PDF (T-319)
+
+This is gap 2 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **Commands:** "Export note as HTML…" and "Print note or save as PDF…".
+  - Both render the note to one self-contained page: Markdown plus wikilinks (shown as link text) and `![[embeds]]`.
+    - Images are inlined as data URLs.
+    - Notes, headings and blocks are embedded up to two levels deep, with no loops.
+  - They also render `==highlights==` (including the coloured ones), math (KaTeX as MathML, so no fonts or stylesheet are needed), `> [!callouts]`, footnotes (`[^a]` and `^[inline]`), tags, mermaid diagrams (as SVG, light theme), and drop `%%comments%%` and frontmatter.
+  - A light, print-friendly stylesheet is built in.
+- **Safety.** The page has no scripts. Scripts, frames, event handlers and `javascript:` URLs from raw HTML in a note are removed. Printing happens in a hidden frame that doesn't allow scripts.
+- **HTML export** asks where to save with the system Save dialog, run from Rust (`export_file`). The page never names a path, so it can't write anywhere the user didn't choose.
+- **PDF** goes through the system print dialog's Save as PDF. Writing a PDF directly would need a second hidden webview driven over WebView2's PrintToPdf, which is a possible follow-up.
+- **New dependency:** `marked` 16 (MIT), the version mermaid already installs, so nothing new is downloaded. It loads only when exporting.
