@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "AXISNotes",
-  "version": "0.3.137",
+  "version": "0.3.138",
   "identifier": "app.axis.axisnotes",
   "build": {
     "frontendDist": "../dist",
