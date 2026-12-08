@@ -79,8 +79,8 @@
 .filetree-row.drop-after {
   position: relative;
 }
-body:not(.drag-shifting) .filetree-row.drop-before::after,
-body:not(.drag-shifting) .filetree-row.drop-after::after {
+body:not(.drag-lined) .filetree-row.drop-before::after,
+body:not(.drag-lined) .filetree-row.drop-after::after {
   content: "";
   position: absolute;
   left: var(--drop-indent, 6px);

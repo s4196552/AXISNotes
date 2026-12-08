@@ -15,15 +15,15 @@ import { type DragPreview, type DropSlot, startDragPreview } from "./dragPreview
 /** Pointer travel (px) before a press becomes a drag; less is a click. */
 export const DRAG_START = 5;
 
-/** How a drag looks (app/dragPreview.ts): what is lifted, and where it makes room. */
+/** How a drag looks (app/dragPreview.ts): what is picked up, and where the drop line goes. */
 export interface DragLook<I, T> {
-  /** Selector for the draggable items: the pressed element's closest match is lifted, and
-   *  its siblings matching it slide to make room. */
+  /** Selector for the draggable items: the pressed element's closest match is picked up,
+   *  and the drop line sits between it and its siblings matching it. */
   item: string;
-  /** The item that target `target` puts the dragged one next to, or null when it drops
-   *  into something (then nothing slides, and the surface marks the target itself). */
+  /** The item that target `target` puts the dragged one next to (a drop line shows there),
+   *  or null when it drops into something (the surface marks the target itself). */
   slot?: (target: T, item: I) => DropSlot | null;
-  /** Several things move at once (a badge on the lifted copy; nothing slides). */
+  /** Several things move at once (a badge on the dragged copy). */
   count?: (item: I) => number;
 }
 
@@ -56,6 +56,27 @@ export function usePointerDrag<I, T>(
     let target: T | null = null;
     let shown: string | null = null;
     let preview: DragPreview | null = null;
+    let x = x0;
+    let y = y0;
+    let frame = 0;
+    /** What is under the pointer now; redraw only when that changes. */
+    const retarget = () => {
+      const { look } = latest.current;
+      target = latest.current.targetAt(x, y, item);
+      const key = JSON.stringify(target);
+      if (key === shown) return;
+      shown = key;
+      preview?.slot(target !== null && look?.slot ? look.slot(target, item) : null);
+      setState({ item, target });
+    };
+    // Scrolling (by hand, or near an edge) moves things under a still pointer.
+    const scrolled = () => {
+      if (!started || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        retarget();
+      });
+    };
     const move = (ev: PointerEvent) => {
       const { look } = latest.current;
       if (!started) {
@@ -64,28 +85,21 @@ export function usePointerDrag<I, T>(
         document.body.classList.add("pointer-dragging");
         const source = look ? pressed.closest<HTMLElement>(look.item) : null;
         if (look && source?.isConnected) {
-          const count = look.count?.(item) ?? 1;
           preview = startDragPreview(source, x0, y0, {
             items: look.item,
-            shift: count === 1,
-            count,
+            count: look.count?.(item) ?? 1,
           });
         }
       }
       ev.preventDefault();
-      preview?.move(ev.clientX, ev.clientY);
-      let next = latest.current.targetAt(ev.clientX, ev.clientY, item);
-      // Over the space opened for it, it stays where it would land.
-      if (next === null && preview?.overLanding(ev.clientX, ev.clientY)) next = target;
-      target = next;
-      // Redraw only when the target changes.
-      const key = JSON.stringify(target);
-      if (key === shown) return;
-      shown = key;
-      preview?.slot(target !== null && look?.slot ? look.slot(target, item) : null);
-      setState({ item, target });
+      x = ev.clientX;
+      y = ev.clientY;
+      preview?.move(x, y);
+      retarget();
     };
     const finish = (drop: boolean) => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("scroll", scrolled, true);
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
       window.removeEventListener("pointercancel", cancel);
@@ -93,7 +107,7 @@ export function usePointerDrag<I, T>(
       stop.current = null;
       if (!started) return;
       document.body.classList.remove("pointer-dragging");
-      // Before the drop redraws the list, so the slid items can settle into it.
+      // Before the drop redraws the list, so the item stays faded until it shows there.
       preview?.end(drop && target !== null);
       setState(null);
       // The click that ends a drag doesn't also act on what's under the pointer.
@@ -114,6 +128,7 @@ export function usePointerDrag<I, T>(
     window.addEventListener("pointerup", up);
     window.addEventListener("pointercancel", cancel);
     window.addEventListener("keydown", key, true);
+    window.addEventListener("scroll", scrolled, { capture: true, passive: true });
     stop.current = cancel;
   }, []);
 

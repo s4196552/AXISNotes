@@ -336,6 +336,29 @@ describe("Obsidian Markdown tables", () => {
     expect(rows()[0]).toEqual(["B", "A"]);
     expect(screen.queryByRole("menu")).toBeNull();
   });
+  it("shows a drag like a note block's: faded row, a copy, a drop line; Escape cancels", () => {
+    const text = "| A | B |\n| --- | --- |\n| 1 | x |\n| 2 | y |";
+    const view = open(text);
+    const ui = within(view.dom);
+    document.elementFromPoint = vi.fn(() => ui.getByRole("cell", { name: "Row 2, column 1" }));
+    fireEvent.pointerDown(ui.getByRole("button", { name: "Options for row 1" }), {
+      button: 0,
+      clientX: 0,
+      clientY: 0,
+    });
+    fireEvent.pointerMove(window, { clientX: 0, clientY: 40 });
+    expect(ui.getByRole("cell", { name: "Row 1, column 1" })).toHaveClass("cm-table-drag-source");
+    expect(document.querySelector(".drag-ghost")).not.toBeNull();
+    expect(document.querySelector(".drag-line.shown")).not.toBeNull();
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(document.querySelector(".drag-line")).toBeNull();
+    expect(ui.getByRole("cell", { name: "Row 1, column 1" })).not.toHaveClass(
+      "cm-table-drag-source",
+    );
+    fireEvent.pointerUp(window);
+    expect(view.state.doc.toString()).toBe(text);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
   it("offers a cell's row, column and table edits on right-click or the menu key", () => {
     const view = open(COSTS + "\n\nAfter");
     const ui = within(view.dom);

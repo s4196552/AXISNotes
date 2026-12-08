@@ -1,12 +1,17 @@
-import { type Box, planShift } from "./dragPlan";
+import { type Box, type DropLine, lineBeside, staysPut } from "./dragPlan";
 
-// How every in-app drag looks (T-310). What is being moved is lifted off the page as a copy
-// that follows the pointer; the items around the place it would land slide apart to make
-// room for it, and a dashed slot marks that place. Dropping settles the copy into the slot
-// and the list into its new order without a jump; cancelling flies it back.
+export type { DropLine } from "./dragPlan";
+
+// How every in-app drag looks (T-310, restyled after Notion in T-314). The item stays in
+// its place, faded, while a translucent copy of it follows the pointer; a thin blue line
+// shows exactly where it will land (between rows of a list, or upright beside an item of a
+// row such as the tabs or the ribbon). Nothing around it moves while dragging. A drop
+// settles at once, with no animation; Escape cancels. Near the edge of a scrolling area the
+// area scrolls.
 //
-// It works on the DOM alone (inline `translate`, which composes with any `transform` the
-// app sets), so React-rendered lists, the file tree and plain DOM can all use it.
+// It works on the DOM alone, so React-rendered lists, the file tree and the editor can all
+// use it. On pointermove it only stores the pointer: the copy moves once per frame, and the
+// line is measured only when the place it marks changes (or something scrolls).
 
 /** Where a dragged item would land: next to `el`, one of the items of a list. */
 export interface DropSlot {
@@ -15,47 +20,48 @@ export interface DropSlot {
 }
 
 export interface DragPreviewOptions {
-  /** Selector for the items of the list the dragged one belongs to: they slide to make
-   *  room. Without one nothing slides. */
+  /** Selector for the items of the list the slot element belongs to: the line runs across
+   *  their flow and sits in the space between two of them. Without one, the line follows
+   *  the slot element's own shape. */
   items?: string;
-  /** Let the items slide (default true). Off when several things move at once. */
-  shift?: boolean;
   /** How many things are being dragged (a badge on the copy when more than one). */
   count?: number;
-  /** Elements to copy into the lifted copy, instead of the source (e.g. editor lines). */
+  /** Elements to copy into the dragged copy, instead of the source (e.g. editor lines). */
   ghostOf?: HTMLElement[];
-  /** Hide the source while dragging (default true; the editor fades its lines itself). */
+  /** Fade the source in place while dragging (default true; the editor fades its lines). */
   hideSource?: boolean;
-  /** Largest size (px) the lifted copy shows at; a bigger item shrinks to fit. */
+  /** Largest size (px) the copy shows at; a bigger item shrinks to fit. */
   maxWidth?: number;
   maxHeight?: number;
+  /** Scroll the area under the pointer when it nears an edge (default true). */
+  autoScroll?: boolean;
 }
 
 export interface DragPreview {
   /** The pointer moved. */
   move(x: number, y: number): void;
-  /** Where the item would land now (null: nowhere, or into something). */
+  /** Where the item would land now (null: nowhere, or into something the surface marks). */
   slot(slot: DropSlot | null): void;
-  /** The pointer is over the slot the item would land in (the space opened for it). */
-  overLanding(x: number, y: number): boolean;
-  /** The drag ended: dropped where `slot` last said (or onto `to`), or cancelled.
-   *  `applied`: the page already shows the result, so settle without waiting for it. */
-  end(dropped: boolean, to?: Box, applied?: boolean): void;
+  /** Show the drop line at a place of the caller's choosing (null: hide it). */
+  line(line: DropLine | null): void;
+  /** The drag ended: dropped where `slot` last said (or into something), or cancelled. */
+  end(dropped: boolean): void;
   /** Tear everything down at once. */
   dispose(): void;
 }
 
-const DURATION = 180;
-const EASE = "cubic-bezier(0.2, 0.8, 0.2, 1)";
-/** Copy at most this many elements' styles into the lifted copy. */
+/** The copy grows to this much of its size when picked up. */
+const LIFT = 1.02;
+/** Copy at most this many elements' styles into the dragged copy. */
 const STYLED_MAX = 300;
-/** Wait at most this long (ms) for the app to show the new order after a drop. */
-const COMMIT_WAIT = 1000;
+/** Wait at most this long (ms) for the app to show the new order before unfading. */
+const COMMIT_WAIT = 600;
+/** Auto-scroll: how near an edge (px) it starts, and its fastest speed (px per frame). */
+const EDGE = 40;
+const SCROLL_MAX = 16;
 
 const reducedMotion = () =>
   typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
 /** The element's zoom on screen: viewport pixels per CSS pixel (CSS `zoom` on an area). */
 function zoomOf(el: HTMLElement): number {
@@ -64,21 +70,10 @@ function zoomOf(el: HTMLElement): number {
   return w > 0 && r > 0 ? r / w : 1;
 }
 
-/** The `translate` an element has right now (mid-transition too), in viewport pixels. */
-function currentTranslate(el: HTMLElement): { x: number; y: number } {
-  const t = getComputedStyle(el).translate;
-  if (!t || t === "none") return { x: 0, y: 0 };
-  const [x = "0", y = "0"] = t.split(" ");
-  const z = zoomOf(el);
-  return { x: (parseFloat(x) || 0) * z, y: (parseFloat(y) || 0) * z };
-}
-
-/** Where an element sits without the slide this preview gave it. */
-function baseBox(el: HTMLElement): Box {
+const boxOf = (el: Element): Box => {
   const r = el.getBoundingClientRect();
-  const t = currentTranslate(el);
-  return { left: r.left - t.x, top: r.top - t.y, width: r.width, height: r.height };
-}
+  return { left: r.left, top: r.top, width: r.width, height: r.height };
+};
 
 /** A copy of `src` that looks the same outside its place in the page: every element's
  *  computed style is written onto the copy (up to STYLED_MAX of them). */
@@ -96,9 +91,13 @@ function styledClone(src: HTMLElement): HTMLElement {
     }
     (to[i] as HTMLElement).style.cssText = `${text}animation:none;transition:none;`;
   }
+  // The copy is only a picture: the pointer passes through it to what is under it (a copied
+  // `pointer-events: auto` would catch it), and no lookup by role, id or data finds it.
   for (const el of to) {
-    el.removeAttribute("id");
-    el.removeAttribute("tabindex");
+    (el as HTMLElement).style.pointerEvents = "none";
+    for (const { name } of [...el.attributes]) {
+      if (/^(id|tabindex|role|aria-.*|data-.*)$/.test(name)) el.removeAttribute(name);
+    }
   }
   // Canvases copy empty: draw what the original shows.
   const canvases = src.querySelectorAll("canvas");
@@ -112,48 +111,34 @@ function styledClone(src: HTMLElement): HTMLElement {
   return copy;
 }
 
-/** The lifted copy that follows the pointer. */
+/** The translucent copy that follows the pointer. */
 class Ghost {
   readonly el = document.createElement("div");
   private readonly body = document.createElement("div");
   private x: number;
   private y: number;
-  private prevX: number;
-  private readonly offX: number;
-  private readonly offY: number;
-  private readonly zoom: number;
-  private readonly liftTo: number;
-  private lift = 1;
-  private tilt = 0;
   private frame = 0;
-  private following = true;
-  readonly origin: Box;
 
   constructor(sources: HTMLElement[], x: number, y: number, opts: DragPreviewOptions) {
     const rects = sources.map((s) => s.getBoundingClientRect());
     const left = Math.min(...rects.map((r) => r.left));
     const top = Math.min(...rects.map((r) => r.top));
-    const right = Math.max(...rects.map((r) => r.right));
-    const bottom = Math.max(...rects.map((r) => r.bottom));
-    this.origin = { left, top, width: right - left, height: bottom - top };
-    this.zoom = zoomOf(sources[0]!);
-    this.x = this.prevX = x;
+    const width = Math.max(...rects.map((r) => r.right)) - left;
+    const height = Math.max(...rects.map((r) => r.bottom)) - top;
+    const zoom = zoomOf(sources[0]!);
+    this.x = x;
     this.y = y;
-    this.offX = x - left;
-    this.offY = y - top;
     const fit = Math.min(
       1,
-      (opts.maxWidth ?? 420) / Math.max(1, this.origin.width),
-      (opts.maxHeight ?? 260) / Math.max(1, this.origin.height),
+      (opts.maxWidth ?? 420) / Math.max(1, width),
+      (opts.maxHeight ?? 260) / Math.max(1, height),
     );
-    this.liftTo = fit * 1.03;
 
     this.el.className = "drag-ghost";
     this.el.setAttribute("aria-hidden", "true");
     this.body.className = "drag-ghost-body";
-    const z = this.zoom;
-    this.body.style.width = `${this.origin.width / z}px`;
-    this.body.style.height = `${this.origin.height / z}px`;
+    this.body.style.width = `${width / zoom}px`;
+    this.body.style.height = `${height / zoom}px`;
     if (sources.length === 1) {
       this.body.style.borderRadius = getComputedStyle(sources[0]!).borderRadius;
     }
@@ -162,8 +147,8 @@ class Ghost {
       const r = rects[i]!;
       Object.assign(copy.style, {
         position: "absolute",
-        left: `${(r.left - left) / z}px`,
-        top: `${(r.top - top) / z}px`,
+        left: `${(r.left - left) / zoom}px`,
+        top: `${(r.top - top) / zoom}px`,
         width: `${s.offsetWidth}px`,
         height: `${s.offsetHeight}px`,
         boxSizing: "border-box",
@@ -186,92 +171,134 @@ class Ghost {
       badge.textContent = String(opts.count);
       this.el.append(badge);
     }
+    // Held where it was grabbed: the copy sits under the pointer as the item sat under it,
+    // and shrinks or grows about that point.
+    const offX = x - left;
+    const offY = y - top;
+    this.body.style.transformOrigin = `${offX / zoom}px ${offY / zoom}px`;
+    this.body.style.translate = `${-offX / zoom}px ${-offY / zoom}px`;
+    this.body.style.setProperty("--rest", `scale(${zoom * fit})`);
+    this.body.style.setProperty("--lift", `scale(${zoom * fit * LIFT})`);
     document.body.append(this.el);
-    this.apply();
-    if (reducedMotion()) this.lift = this.liftTo;
-    requestAnimationFrame(() => this.el.classList.add("lifted"));
-    this.frame = requestAnimationFrame(this.tick);
+    this.place();
+    if (reducedMotion()) this.el.classList.add("lifted");
+    else requestAnimationFrame(() => this.el.classList.add("lifted"));
   }
 
-  private apply() {
+  private place = () => {
+    this.frame = 0;
     this.el.style.translate = `${this.x}px ${this.y}px`;
-    // Grabbed where the pointer is: scale and tilt about that point.
-    this.body.style.transform =
-      `rotate(${this.tilt.toFixed(2)}deg) scale(${this.lift.toFixed(4)}) ` +
-      `translate(${-this.offX}px, ${-this.offY}px) scale(${this.zoom})`;
-  }
-
-  private tick = () => {
-    if (!this.following) return;
-    if (!reducedMotion()) {
-      // Lean a little into a sideways move, and ease back when it stops.
-      const lean = clamp((this.x - this.prevX) * 0.35, -4, 4);
-      this.tilt += (lean - this.tilt) * 0.15;
-      this.lift += (this.liftTo - this.lift) * 0.22;
-    }
-    this.prevX = this.x;
-    this.apply();
-    this.frame = requestAnimationFrame(this.tick);
   };
 
+  /** Follow the pointer: one write per frame, however many moves come in. */
   move(x: number, y: number) {
     this.x = x;
     this.y = y;
+    if (!this.frame) this.frame = requestAnimationFrame(this.place);
   }
 
-  private stop() {
-    this.following = false;
-    cancelAnimationFrame(this.frame);
-  }
-
-  /** Glide onto `box` (where the item lands, or where it came from). */
-  flyTo(box: Box) {
-    this.stop();
-    const d = reducedMotion() ? 0 : DURATION;
-    this.el.style.transition = `translate ${d}ms ${EASE}`;
-    this.body.style.transition = `transform ${d}ms ${EASE}`;
-    this.x = box.left + this.offX;
-    this.y = box.top + this.offY;
-    this.lift = 1;
-    this.tilt = 0;
-    this.el.classList.remove("lifted");
-    this.apply();
-  }
-
-  /** Drop into something: shrink and fade where it is. */
-  vanish() {
-    this.stop();
-    this.el.classList.add("vanish");
-    this.body.style.transition = `transform ${DURATION}ms ${EASE}`;
-    this.lift *= 0.6;
-    this.apply();
-    setTimeout(() => this.remove(), DURATION);
-  }
-
+  /** Cancelled: fade away where it is (gone at once with reduced motion). */
   fadeOut() {
+    cancelAnimationFrame(this.frame);
+    if (reducedMotion()) {
+      this.remove();
+      return;
+    }
     this.el.classList.add("vanish");
     setTimeout(() => this.remove(), 120);
   }
 
   remove() {
-    this.stop();
+    cancelAnimationFrame(this.frame);
     this.el.remove();
   }
 }
 
-interface Touched {
-  translate: string;
-  transition: string;
+/** Is `el` an area that scrolls along y (or x)? */
+function scrolls(el: Element, axis: "x" | "y"): boolean {
+  const cs = getComputedStyle(el);
+  const overflow = axis === "y" ? cs.overflowY : cs.overflowX;
+  if (!/auto|scroll|overlay/.test(overflow)) return false;
+  return axis === "y" ? el.scrollHeight > el.clientHeight : el.scrollWidth > el.clientWidth;
+}
+
+/** Scrolls the area under the pointer while it is held near one of its edges. */
+class AutoScroll {
+  private x = 0;
+  private y = 0;
+  private hit: Element | null = null;
+  private chain: { el: Element; x: boolean; y: boolean }[] = [];
+  /** Which elements scroll, looked up once per drag. */
+  private readonly known = new WeakMap<Element, { x: boolean; y: boolean }>();
+  private frame = 0;
+  private last = 0;
+
+  move(x: number, y: number) {
+    this.x = x;
+    this.y = y;
+    const hit = document.elementFromPoint?.(x, y) ?? null;
+    if (hit !== this.hit) {
+      this.hit = hit;
+      // The areas that can scroll, nearest first (looked up when the pointer enters a new
+      // element only, never every frame).
+      this.chain = [];
+      for (let el = hit; el && el !== document.documentElement; el = el.parentElement) {
+        let can = this.known.get(el);
+        if (!can) {
+          can = { x: scrolls(el, "x"), y: scrolls(el, "y") };
+          this.known.set(el, can);
+        }
+        if (can.x || can.y) this.chain.push({ el, ...can });
+      }
+    }
+    if (!this.frame && this.chain.length) this.frame = requestAnimationFrame(this.tick);
+  }
+
+  /** How fast (px per frame) to scroll along one axis: toward the edge the pointer is near. */
+  private speed(pos: number, start: number, end: number): number {
+    const edge = Math.min(EDGE, (end - start) / 4);
+    if (pos < start + edge) return -SCROLL_MAX * Math.min(1, (start + edge - pos) / edge);
+    if (pos > end - edge) return SCROLL_MAX * Math.min(1, (pos - (end - edge)) / edge);
+    return 0;
+  }
+
+  private tick = (time: number) => {
+    this.frame = 0;
+    // Steady whatever the frame rate: speeds are per 60 fps frame.
+    const step = this.last ? Math.min(2, (time - this.last) / 16.7) : 1;
+    for (const { el, x, y } of this.chain) {
+      const r = el.getBoundingClientRect();
+      const dy = y ? this.speed(this.y, r.top, r.bottom) : 0;
+      const dx = x ? this.speed(this.x, r.left, r.right) : 0;
+      const canY =
+        (dy < 0 && el.scrollTop > 0) ||
+        (dy > 0 && el.scrollTop + el.clientHeight < el.scrollHeight - 1);
+      const canX =
+        (dx < 0 && el.scrollLeft > 0) ||
+        (dx > 0 && el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+      if (!canY && !canX) continue;
+      el.scrollBy(canX ? dx * step : 0, canY ? dy * step : 0);
+      this.last = time;
+      this.frame = requestAnimationFrame(this.tick);
+      return;
+    }
+    this.last = 0;
+  };
+
+  stop() {
+    cancelAnimationFrame(this.frame);
+    this.frame = 0;
+  }
 }
 
 let active: Preview | null = null;
 
 class Preview implements DragPreview {
   private readonly ghost: Ghost;
-  private readonly touched = new Map<HTMLElement, Touched>();
-  private landing: HTMLDivElement | null = null;
-  private landingBox: Box | null = null;
+  private readonly scroller: AutoScroll | null;
+  private marker: HTMLDivElement | null = null;
   private current: DropSlot | null = null;
+  private redraw = 0;
   private done = false;
   private cleanup: (() => void)[] = [];
 
@@ -282,20 +309,28 @@ class Preview implements DragPreview {
     private readonly opts: DragPreviewOptions,
   ) {
     this.ghost = new Ghost(opts.ghostOf?.length ? opts.ghostOf : [source], x, y, opts);
-    if (opts.hideSource !== false) source.setAttribute("data-drag-source", "home");
+    if (opts.hideSource !== false) source.setAttribute("data-drag-source", "");
+    this.scroller = opts.autoScroll === false ? null : new AutoScroll();
+    // A scroll moves what the line marks: measure it again (once per frame).
     const onScroll = () => {
-      if (this.current) this.place(this.current, false);
+      if (!this.current || this.redraw) return;
+      this.redraw = requestAnimationFrame(() => {
+        this.redraw = 0;
+        if (this.current && !this.done) this.line(this.lineFor(this.current));
+      });
     };
-    window.addEventListener("scroll", onScroll, true);
-    this.cleanup.push(() => window.removeEventListener("scroll", onScroll, true));
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    this.cleanup.push(() => {
+      window.removeEventListener("scroll", onScroll, true);
+      cancelAnimationFrame(this.redraw);
+      this.scroller?.stop();
+    });
   }
 
   move(x: number, y: number) {
+    if (this.done) return;
     this.ghost.move(x, y);
-  }
-
-  private listOf(el: Element): HTMLElement[] {
-    return this.itemsIn(el.parentElement);
+    this.scroller?.move(x, y);
   }
 
   /** The visible items directly inside `parent`, in order. */
@@ -308,16 +343,29 @@ class Preview implements DragPreview {
     );
   }
 
-  /** Slide `el` by dx, dy viewport pixels (0, 0: back to its place). */
-  private slide(el: HTMLElement, dx: number, dy: number, animate = true) {
-    if (!this.touched.has(el)) {
-      if (!dx && !dy) return;
-      this.touched.set(el, { translate: el.style.translate, transition: el.style.transition });
+  /** The line for a drop beside `slot.el`, among its list's items. */
+  private lineFor(slot: DropSlot): DropLine | null {
+    if (!slot.el.isConnected) return null;
+    const list = this.itemsIn(slot.el.parentElement);
+    const index = list.indexOf(slot.el as HTMLElement);
+    // Only the item and its neighbours matter for where the line goes: measure just those.
+    const line =
+      index < 0
+        ? lineBeside([boxOf(slot.el)], 0, slot.after)
+        : lineBeside(
+            list.slice(Math.max(0, index - 1), index + 2).map(boxOf),
+            index > 0 ? 1 : 0,
+            slot.after,
+          );
+    // An item may start the line further in with `--drop-indent` (a nested file tree row:
+    // the line starts where its name does).
+    const indent = parseFloat(getComputedStyle(slot.el).getPropertyValue("--drop-indent"));
+    if (!line.vertical && indent > 0 && slot.el instanceof HTMLElement) {
+      const px = Math.min(indent * zoomOf(slot.el), line.length / 2);
+      line.left += px;
+      line.length -= px;
     }
-    const z = zoomOf(el);
-    const d = animate && !reducedMotion() ? DURATION : 0;
-    el.style.transition = d ? `translate ${d}ms ${EASE}` : "none";
-    el.style.translate = Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 ? "" : `${dx / z}px ${dy / z}px`;
+    return line;
   }
 
   slot(slot: DropSlot | null) {
@@ -326,213 +374,95 @@ class Preview implements DragPreview {
       slot && this.current && slot.el === this.current.el && slot.after === this.current.after;
     if (same || (!slot && !this.current)) return;
     this.current = slot;
-    if (!slot) {
-      this.settleBack();
-      this.showLanding(null);
-      return;
-    }
-    this.place(slot, true);
+    this.line(slot ? this.lineFor(slot) : null);
   }
 
-  /** Slide the lists so the item has room at `slot`, and mark the place. */
-  private place(slot: DropSlot, animate: boolean) {
-    const shift = this.opts.shift !== false && !!this.opts.items;
-    const fromList = shift ? this.listOf(this.source) : [];
-    const fromIndex = fromList.indexOf(this.source);
-    const intoList = shift ? this.listOf(slot.el) : [];
-    const target = intoList.indexOf(slot.el as HTMLElement);
-    if (!shift || fromIndex < 0 || target < 0) {
-      // Not among sliding items: only the surface's own marker shows where it goes.
-      this.settleBack();
-      this.showLanding(null);
+  line(line: DropLine | null) {
+    if (this.done && line) return;
+    document.body.classList.toggle("drag-lined", !!line);
+    if (!line) {
+      this.marker?.classList.remove("shown");
       return;
     }
-    const sameList = intoList.includes(this.source);
-    const others = sameList ? intoList.filter((el) => el !== this.source) : intoList;
-    const insert = others.indexOf(slot.el as HTMLElement) + (slot.after ? 1 : 0);
-    const plan = planShift(
-      fromList.map(baseBox),
-      fromIndex,
-      sameList ? null : intoList.map(baseBox),
-      insert,
-    );
-    const moved = new Set<HTMLElement>();
-    fromList.forEach((el, i) => {
-      if (el === this.source) return;
-      this.slide(el, plan.from[i]!.dx, plan.from[i]!.dy, animate);
-      moved.add(el);
-    });
-    intoList.forEach((el, i) => {
-      if (sameList) return;
-      this.slide(el, plan.into[i]!.dx, plan.into[i]!.dy, animate);
-      moved.add(el);
-    });
-    for (const el of this.touched.keys()) if (!moved.has(el)) this.slide(el, 0, 0, animate);
-    this.showLanding(plan.landing, animate);
-  }
-
-  private settleBack() {
-    for (const el of this.touched.keys()) this.slide(el, 0, 0);
-  }
-
-  private showLanding(box: Box | null, animate = true) {
-    this.landingBox = box;
-    if (this.opts.hideSource !== false) {
-      // Picked up from its place, or gone from it while the slot elsewhere shows.
-      this.source.setAttribute("data-drag-source", box ? "away" : "home");
+    if (!this.marker) {
+      this.marker = document.createElement("div");
+      this.marker.className = "drag-line";
+      this.marker.setAttribute("aria-hidden", "true");
+      document.body.append(this.marker);
     }
-    document.body.classList.toggle("drag-shifting", !!box);
-    if (!box) {
-      this.landing?.classList.remove("shown");
-      return;
-    }
-    const first = !this.landing;
-    if (!this.landing) {
-      this.landing = document.createElement("div");
-      this.landing.className = "drag-landing";
-      this.landing.setAttribute("aria-hidden", "true");
-      this.landing.style.borderRadius = getComputedStyle(this.source).borderRadius;
-      document.body.append(this.landing);
-    }
-    const el = this.landing;
-    const instant = first || !animate || !el.classList.contains("shown") || reducedMotion();
-    el.style.transition = instant ? "opacity 120ms ease" : "";
-    el.style.translate = `${box.left}px ${box.top}px`;
-    el.style.width = `${box.width}px`;
-    el.style.height = `${box.height}px`;
-    if (instant) void el.offsetWidth;
+    const el = this.marker;
+    el.classList.toggle("vertical", line.vertical);
+    el.style.translate = `${Math.round(line.left)}px ${Math.round(line.top)}px`;
+    el.style.width = line.vertical ? "" : `${Math.round(line.length)}px`;
+    el.style.height = line.vertical ? `${Math.round(line.length)}px` : "";
     el.classList.add("shown");
-    if (instant) requestAnimationFrame(() => (el.style.transition = ""));
   }
 
-  overLanding(x: number, y: number) {
-    const b = this.landingBox;
-    return (
-      !!b &&
-      x >= b.left - 2 &&
-      x <= b.left + b.width + 2 &&
-      y >= b.top - 2 &&
-      y <= b.top + b.height + 2
-    );
+  /** Dropping at the slot would leave the list as it is. */
+  private staysPut(): boolean {
+    const slot = this.current;
+    if (!slot) return false;
+    if (slot.el === this.source) return true;
+    if (slot.el.parentElement !== this.source.parentElement) return false;
+    const list = this.itemsIn(this.source.parentElement);
+    return staysPut(list.indexOf(this.source), list.indexOf(slot.el as HTMLElement), slot.after);
   }
 
-  end(dropped: boolean, to?: Box, applied = false) {
+  end(dropped: boolean) {
     if (this.done) return;
     this.done = true;
+    const unchanged = !dropped || this.staysPut();
     this.cleanup.forEach((f) => f());
     this.cleanup = [];
-    const landing = to ?? this.landingBox;
-    if (dropped && landing) {
-      this.settleInto(landing, applied);
-    } else if (dropped) {
-      this.settleBack();
-      this.ghost.vanish();
+    this.line(null);
+    this.marker?.remove();
+    this.marker = null;
+    if (!dropped) {
+      this.ghost.fadeOut();
       this.reveal();
-      this.finishLater();
-    } else {
-      this.settleBack();
-      this.landing?.classList.remove("shown");
-      this.ghost.flyTo(this.opts.hideSource === false ? this.ghost.origin : baseBox(this.source));
-      setTimeout(() => {
-        this.reveal();
-        this.ghost.remove();
-        this.finish();
-      }, DURATION);
+      this.finish();
+      return;
     }
-  }
-
-  /** Dropped into the slot: glide the copy there, and once the app shows the new order,
-   *  swap the slid items for their new places without a visible jump. */
-  private settleInto(landing: Box, applied: boolean) {
-    this.ghost.flyTo(landing);
-    const lists = new Set<HTMLElement>();
-    if (this.source.parentElement) lists.add(this.source.parentElement);
-    if (this.current?.el.parentElement) lists.add(this.current.el.parentElement);
-    const before = [...lists].map((p) => this.itemsIn(p));
-    const changed = () =>
-      !this.source.isConnected ||
-      [...lists].some((p, i) => {
-        const now = this.itemsIn(p);
-        const was = before[i]!;
-        return now.length !== was.length || now.some((el, j) => el !== was[j]);
-      });
-    const home = baseBox(this.source);
-    const stays =
-      this.opts.hideSource !== false &&
-      Math.abs(home.left - landing.left) < 1 &&
-      Math.abs(home.top - landing.top) < 1;
-    let arrived = false;
-    let committed = false;
-    const finish = () => {
-      if (!arrived || !committed) return;
-      if (this.source.isConnected) {
-        this.reveal();
-        this.ghost.remove();
-      } else {
-        this.ghost.fadeOut();
-      }
-      this.landing?.classList.remove("shown");
-      this.finishLater();
+    // Dropped: the copy is gone at once. The item stays faded until the app shows it in
+    // its new place, so it never flashes back at full strength where it was.
+    this.ghost.remove();
+    if (unchanged || this.opts.hideSource === false) {
+      this.reveal();
+      this.finish();
+      return;
+    }
+    const parent = this.source.parentElement;
+    const before = this.itemsIn(parent);
+    const settled = () => {
+      if (!this.source.isConnected || this.source.parentElement !== parent) return true;
+      // The order of the items that were there changed (an item only coming or going, such
+      // as a drop zone shown while dragging, doesn't count).
+      const now = this.itemsIn(parent).filter((el) => before.includes(el));
+      const was = before.filter((el) => now.includes(el));
+      return now.some((el, i) => el !== was[i]);
     };
     const commit = () => {
-      if (committed) return;
-      committed = true;
       observer.disconnect();
       clearTimeout(timer);
-      this.flip();
-      finish();
+      this.reveal();
+      this.finish();
     };
     const observer = new MutationObserver(() => {
-      if (changed()) commit();
+      if (settled()) commit();
     });
     observer.observe(document.body, { childList: true, subtree: true });
-    const timer = setTimeout(commit, applied ? 0 : stays ? DURATION : COMMIT_WAIT);
+    const timer = setTimeout(commit, COMMIT_WAIT);
     this.cleanup.push(() => {
       observer.disconnect();
       clearTimeout(timer);
     });
-    setTimeout(
-      () => {
-        arrived = true;
-        finish();
-      },
-      reducedMotion() ? 0 : DURATION,
-    );
   }
 
-  /** The app has redrawn the list in its new order: drop the slides, and animate each
-   *  item from where it showed to where it now is (usually nowhere, so nothing moves). */
-  private flip() {
-    const els = [...this.touched.keys()].filter((el) => el.isConnected);
-    const first = els.map((el) => el.getBoundingClientRect());
-    for (const el of els) {
-      el.style.transition = "none";
-      el.style.translate = this.touched.get(el)!.translate;
-    }
-    const last = els.map((el) => el.getBoundingClientRect());
-    const moving: HTMLElement[] = [];
-    els.forEach((el, i) => {
-      const dx = first[i]!.left - last[i]!.left;
-      const dy = first[i]!.top - last[i]!.top;
-      if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5) return;
-      const z = zoomOf(el);
-      el.style.translate = `${dx / z}px ${dy / z}px`;
-      moving.push(el);
-    });
-    if (!moving.length || reducedMotion()) {
-      for (const el of moving) el.style.translate = this.touched.get(el)!.translate;
-      return;
-    }
-    void document.body.offsetWidth;
-    for (const el of moving) {
-      el.style.transition = `translate ${DURATION}ms ${EASE}`;
-      el.style.translate = this.touched.get(el)!.translate;
-    }
-  }
-
+  /** Unfade the source at once (no fade back in: it is already where it lands). */
   private reveal() {
     if (this.opts.hideSource === false) return;
     const s = this.source;
+    if (!s.hasAttribute("data-drag-source")) return;
     const transition = s.style.transition;
     s.style.transition = "none";
     s.removeAttribute("data-drag-source");
@@ -540,20 +470,8 @@ class Preview implements DragPreview {
     s.style.transition = transition;
   }
 
-  private finishLater() {
-    setTimeout(() => this.finish(), DURATION + 40);
-  }
-
-  /** Put back every inline style this preview changed. */
   private finish() {
-    for (const [el, was] of this.touched) {
-      el.style.translate = was.translate;
-      el.style.transition = was.transition;
-    }
-    this.touched.clear();
-    this.landing?.remove();
-    this.landing = null;
-    document.body.classList.remove("drag-shifting");
+    document.body.classList.remove("drag-lined");
     if (active === this) active = null;
   }
 
@@ -562,6 +480,8 @@ class Preview implements DragPreview {
     this.cleanup.forEach((f) => f());
     this.cleanup = [];
     this.ghost.remove();
+    this.marker?.remove();
+    this.marker = null;
     this.reveal();
     this.finish();
   }

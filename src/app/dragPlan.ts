@@ -1,5 +1,5 @@
-// Where the items of a list move to while something is dragged among them (T-310). Pure
-// geometry, so it can be tested: dragPreview.ts measures the boxes and applies the moves.
+// Where the drop line goes while something is dragged among a list's items (T-310, T-314).
+// Pure geometry, so it can be tested: dragPreview.ts measures the boxes and draws the line.
 
 /** A box on screen, in viewport pixels. */
 export interface Box {
@@ -7,12 +7,6 @@ export interface Box {
   top: number;
   width: number;
   height: number;
-}
-
-/** How far a box moves, in viewport pixels. */
-export interface Shift {
-  dx: number;
-  dy: number;
 }
 
 /** How a list is laid out: one row, one column, or rows that wrap. */
@@ -36,116 +30,50 @@ export function flowOf(boxes: readonly Box[]): Flow {
   return column ? "y" : "grid";
 }
 
-const start = (b: Box, flow: "x" | "y") => (flow === "x" ? b.left : b.top);
-const size = (b: Box, flow: "x" | "y") => (flow === "x" ? b.width : b.height);
-
-/** The usual space between neighbours along a row or column (the median; never negative). */
-export function gapOf(boxes: readonly Box[], flow: "x" | "y"): number {
-  const gaps: number[] = [];
-  for (let i = 1; i < boxes.length; i++) {
-    const a = boxes[i - 1]!;
-    gaps.push(start(boxes[i]!, flow) - (start(a, flow) + size(a, flow)));
-  }
-  if (!gaps.length) return 0;
-  gaps.sort((a, b) => a - b);
-  return Math.max(0, gaps[Math.floor(gaps.length / 2)]!);
+/**
+ * The thin line that shows where a dragged item lands (viewport pixels). A horizontal line
+ * starts at `left`, `top` and runs `length` to the right; a vertical one runs down.
+ */
+export interface DropLine {
+  left: number;
+  top: number;
+  length: number;
+  vertical: boolean;
 }
 
-/** The places in a grid, with one more after the last for an item joining it. */
-function gridSlots(boxes: readonly Box[]): Box[] {
-  const slots = [...boxes];
-  const last = boxes[boxes.length - 1];
-  if (!last) return slots;
-  const prev = boxes[boxes.length - 2];
-  const right = Math.max(...boxes.map((b) => b.left + b.width));
-  const left = Math.min(...boxes.map((b) => b.left));
-  const sameRow = prev && Math.abs(prev.top - last.top) < 3;
-  const step = sameRow ? last.left - prev.left : last.width + gapOf(boxes, "x");
-  if (last.left + step + last.width <= right + 1) {
-    slots.push({ ...last, left: last.left + step });
-  } else {
-    const rowGap = Math.max(0, gapOf(boxes, "x"));
-    slots.push({ ...last, left, top: last.top + last.height + rowGap });
-  }
-  return slots;
-}
+/** Largest space (px) between neighbours the line still splits; wider, it hugs the item. */
+const SPLIT_MAX = 24;
 
 /**
- * Lay out `order` (boxes of the list, and possibly the moving one) the way `list` is laid
- * out, and say where each lands. `size` gives the moving box's size.
+ * The line for a drop before or after item `index` of a list laid out as `boxes`: across
+ * the list's flow (between two rows of a column; beside an item of a row or grid), in the
+ * middle of the space to the neighbour on that side when there is one close by.
  */
-function layout(list: readonly Box[], order: readonly Box[], flow: Flow, gap: number): Box[] {
-  if (flow === "grid") {
-    const slots = gridSlots(list);
-    return order.map((b, i) => {
-      const slot = slots[i] ?? slots[slots.length - 1]!;
-      return { left: slot.left, top: slot.top, width: b.width, height: b.height };
-    });
+export function lineBeside(boxes: readonly Box[], index: number, after: boolean): DropLine {
+  const b = boxes[index]!;
+  const vertical = flowOf(boxes) !== "y";
+  const near = boxes[after ? index + 1 : index - 1];
+  if (!vertical) {
+    const edge = after ? b.top + b.height : b.top;
+    let at = edge;
+    if (near && overlaps(near.left, near.left + near.width, b.left, b.left + b.width)) {
+      const other = after ? near.top : near.top + near.height;
+      if (Math.abs(other - edge) <= SPLIT_MAX) at = (edge + other) / 2;
+    }
+    return { left: b.left, top: at, length: b.width, vertical };
   }
-  const first = list[0]!;
-  let pos = start(first, flow);
-  return order.map((b) => {
-    const at = pos;
-    pos += size(b, flow) + gap;
-    // Across the flow each box keeps its own place; the moving one lines up with the list.
-    return flow === "x"
-      ? { left: at, top: list.includes(b) ? b.top : first.top, width: b.width, height: b.height }
-      : { left: list.includes(b) ? b.left : first.left, top: at, width: b.width, height: b.height };
-  });
+  const edge = after ? b.left + b.width : b.left;
+  let at = edge;
+  // In a grid the neighbour may start the next row: only split with one on the same row.
+  if (near && overlaps(near.top, near.top + near.height, b.top, b.top + b.height)) {
+    const other = after ? near.left : near.left + near.width;
+    if (Math.abs(other - edge) <= SPLIT_MAX) at = (edge + other) / 2;
+  }
+  return { left: at, top: b.top, length: b.height, vertical };
 }
 
-const shift = (from: Box, to: Box): Shift => ({ dx: to.left - from.left, dy: to.top - from.top });
-
-export interface ShiftPlan {
-  /** How each box of the list the item comes from moves (the item itself: to where it lands). */
-  from: Shift[];
-  /** How each box of the list it goes to moves, when that is another list. */
-  into: Shift[];
-  /** Where the moving item lands. */
-  landing: Box;
-}
-
-/**
- * Item `fromIndex` of list `from` moves to `insert` in list `into` (counted without the
- * item; null `into` means the same list). The other items slide to make room for it where
- * it lands and to close the space it left.
- */
-export function planShift(
-  from: readonly Box[],
-  fromIndex: number,
-  into: readonly Box[] | null,
-  insert: number,
-): ShiftPlan {
-  const moving = from[fromIndex]!;
-  const others = from.filter((_, i) => i !== fromIndex);
-  const fromFlow = flowOf(from);
-  const fromGap = fromFlow === "grid" ? 0 : gapOf(from, fromFlow);
-  if (!into) {
-    const at = Math.max(0, Math.min(insert, others.length));
-    const order = [...others.slice(0, at), moving, ...others.slice(at)];
-    const placed = layout(from, order, fromFlow, fromGap);
-    const where = new Map(order.map((b, i) => [b, placed[i]!]));
-    return {
-      from: from.map((b) => shift(b, where.get(b)!)),
-      into: [],
-      landing: where.get(moving)!,
-    };
-  }
-  // Leaving: the rest of its list closes up.
-  const closed = others.length ? layout(from, others, fromFlow, fromGap) : [];
-  const fromShifts = from.map((b, i) =>
-    i === fromIndex ? { dx: 0, dy: 0 } : shift(b, closed[i < fromIndex ? i : i - 1]!),
-  );
-  if (!into.length) return { from: fromShifts, into: [], landing: moving };
-  // Arriving: the other list opens up.
-  const intoFlow = into.length > 1 ? flowOf(into) : flowOf(into) === "x" ? "x" : "y";
-  const intoGap = intoFlow === "grid" ? 0 : into.length > 1 ? gapOf(into, intoFlow) : fromGap;
-  const at = Math.max(0, Math.min(insert, into.length));
-  const order = [...into.slice(0, at), moving, ...into.slice(at)];
-  const placed = layout(into, order, intoFlow, intoGap);
-  return {
-    from: fromShifts,
-    into: into.map((b, i) => shift(b, placed[i < at ? i : i + 1]!)),
-    landing: placed[at]!,
-  };
+/** Whether dropping item `from` beside item `index` (before, or after) keeps the order. */
+export function staysPut(from: number, index: number, after: boolean): boolean {
+  if (from < 0 || index < 0) return false;
+  return index === from || (after ? index === from - 1 : index === from + 1);
 }

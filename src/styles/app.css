@@ -235,7 +235,12 @@ body.pointer-dragging * {
   cursor: grabbing !important;
   user-select: none;
 }
-/* Every drag's look (app/dragPreview.ts, T-310): the lifted copy following the pointer, */
+/* Every drag's look (app/dragPreview.ts, T-310, T-314): a translucent copy follows the
+   pointer, */
+:root {
+  /* The drop line's blue (any theme can set its own). */
+  --drop-line: rgb(35 131 226);
+}
 .drag-ghost {
   position: fixed;
   top: 0;
@@ -247,23 +252,19 @@ body.pointer-dragging * {
 .drag-ghost-body {
   position: relative;
   overflow: hidden;
-  transform-origin: 0 0;
-  border: 1px solid transparent;
   border-radius: var(--radius);
   background: var(--bg-elevated);
-  opacity: 0.96;
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12);
+  opacity: 0.6;
+  transform: var(--rest);
+  box-shadow:
+    0 0 0 1px rgb(0 0 0 / 0.06),
+    0 6px 16px rgb(0 0 0 / 0.12);
   transition:
-    box-shadow 160ms ease,
-    border-color 160ms ease,
-    opacity 120ms ease;
-  will-change: transform;
+    transform 120ms ease-out,
+    opacity 120ms ease-out;
 }
 .drag-ghost.lifted .drag-ghost-body {
-  border-color: color-mix(in srgb, var(--accent) 45%, transparent);
-  box-shadow:
-    var(--shadow-pop),
-    0 14px 32px rgb(0 0 0 / 0.22);
+  transform: var(--lift);
 }
 .drag-ghost.vanish .drag-ghost-body {
   opacity: 0;
@@ -276,48 +277,60 @@ body.pointer-dragging * {
   height: 18px;
   padding: 0 5px;
   border-radius: 9px;
-  background: var(--accent);
-  color: var(--accent-fg, #fff);
+  background: var(--drop-line);
+  color: #fff;
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;
   text-align: center;
   box-shadow: var(--shadow-pop);
 }
-/* the slot it would land in (the items around it slide apart to open it), */
-.drag-landing {
+/* a thin blue line, with a dot at its start, shows exactly where it will land (across a
+   list between two rows; upright beside an item of a row), */
+.drag-line {
   position: fixed;
   top: 0;
   left: 0;
   z-index: 9999;
-  box-sizing: border-box;
-  border: 1.5px dashed color-mix(in srgb, var(--accent) 75%, transparent);
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--accent) 10%, transparent);
-  opacity: 0;
+  height: 3px;
+  margin-top: -1.5px;
+  border-radius: 2px;
+  background: color-mix(in srgb, var(--drop-line) 80%, transparent);
   pointer-events: none;
-  transition:
-    translate 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    width 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    height 180ms cubic-bezier(0.2, 0.8, 0.2, 1),
-    opacity 120ms ease;
+  visibility: hidden;
 }
-.drag-landing.shown {
-  opacity: 1;
+.drag-line.vertical {
+  width: 3px;
+  margin-top: 0;
+  margin-left: -1.5px;
 }
-/* and the item it was lifted from: faded in place, or gone while the slot shows elsewhere. */
+.drag-line::before {
+  content: "";
+  position: absolute;
+  top: -2.5px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  box-sizing: border-box;
+  border: 2px solid var(--drop-line);
+  border-radius: 50%;
+  background: var(--bg);
+}
+.drag-line.vertical::before {
+  top: -4px;
+  left: -2.5px;
+}
+.drag-line.shown {
+  visibility: visible;
+}
+/* and the item it was picked up from stays in its place, faded. */
 [data-drag-source] {
+  opacity: 0.4 !important;
   pointer-events: none !important;
   transition: opacity 120ms ease;
 }
-[data-drag-source="home"] {
-  opacity: 0.3 !important;
-}
-[data-drag-source="away"] {
-  opacity: 0 !important;
-}
 @media (prefers-reduced-motion: reduce) {
-  .drag-landing,
+  .drag-ghost-body,
   [data-drag-source] {
     transition: none;
   }

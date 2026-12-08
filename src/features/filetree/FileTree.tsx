@@ -626,7 +626,7 @@ export function FileTree() {
     } | null = null;
     let opening: { path: string; timer: ReturnType<typeof setTimeout> } | null = null;
     let frame: number | undefined;
-    // The lifted row, and the rows sliding apart where it would land (T-310).
+    // The dragged row's copy, and the line where it would land (T-310, T-314).
     let preview: DragPreview | null = null;
     /** The row a drop before or after `over` goes next to on screen: after an open folder
      *  means after everything shown inside it. */
@@ -667,9 +667,7 @@ export function FileTree() {
     };
     const updateTarget = () => {
       if (!current) return;
-      let over = dropAt(current.paths, current.x, current.y);
-      // Over the space opened for it, it stays where it would land.
-      if (!over && preview?.overLanding(current.x, current.y)) over = current.over;
+      const over = dropAt(current.paths, current.x, current.y);
       // Hovering over a closed folder opens it after a moment.
       const folder = over?.side === "into" && over.path !== "" ? over.path : null;
       if (folder !== (opening?.path ?? null)) {
@@ -716,9 +714,7 @@ export function FileTree() {
         current = { path: p.path, paths: p.paths, over: null, x: e.clientX, y: e.clientY };
         document.body.classList.add("filetree-dragging");
         setMenu(null);
-        // Several rows, or an open folder with its rows, move as one: nothing slides.
         const first = p.paths[0]!;
-        const single = p.paths.length === 1 && !latest.current.expanded.has(first);
         // The copy shows the first item moved (a picked folder, when one of its rows was pressed).
         const lifted =
           [...(treeRef.current?.querySelectorAll<HTMLElement>("[role=treeitem]") ?? [])].find(
@@ -726,8 +722,9 @@ export function FileTree() {
           ) ?? (p.element as HTMLElement);
         preview = startDragPreview(lifted, p.x, p.y, {
           items: "[role=treeitem]",
-          shift: single,
           count: p.paths.length,
+          // The tree scrolls itself while held at an edge (tick, below).
+          autoScroll: false,
         });
         setDrag({ ...current });
         frame = requestAnimationFrame(tick);
@@ -743,8 +740,7 @@ export function FileTree() {
       const done = current;
       // Hit-test while the drag-only root target is still mounted and before
       // releasing pointer capture can dispatch another event and flush a render.
-      let over = done ? dropAt(done.paths, e.clientX, e.clientY) : null;
-      if (!over && done && preview?.overLanding(e.clientX, e.clientY)) over = done.over;
+      const over = done ? dropAt(done.paths, e.clientX, e.clientY) : null;
       end(!!over);
       if (!done) return;
       // The click that ends a drag doesn't also open the row under the pointer.

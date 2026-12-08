@@ -111,6 +111,22 @@ describe("drag and drop", () => {
     );
   });
 
+  it("moves a table as one block, with a blank line between it and text (T-314)", () => {
+    const s = EditorState.create({
+      doc: "Intro\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\nOne\nTwo",
+    });
+    expect(handledBlockAt(s, 3)).toEqual({ first: 3, last: 5, insertAfter: 5 });
+    expect(handledBlockAt(s, 4)).toBeNull();
+    // The table under "One": a blank line on each side keeps "Two" out of it.
+    expect(apply(s, moveLinesToBoundary(s, { first: 3, last: 5 }, 7))).toBe(
+      "Intro\n\n\nOne\n\n|| A | B |\n| --- | --- |\n| 1 | 2 |\n\nTwo",
+    );
+    // A line dropped right under the table stays its own paragraph.
+    expect(apply(s, moveLinesToBoundary(s, { first: 8, last: 8 }, 5))).toBe(
+      "Intro\n\n| A | B |\n| --- | --- |\n| 1 | 2 |\n\n|Two\n\nOne",
+    );
+  });
+
   it("uses fold boundaries for heading, list and toggle handles", () => {
     const state = EditorState.create({
       doc: "# Main\n## Child\n- Item\n  - Child\n# Peer\n> [!toggle]- More\n> Hidden\nAfter",
