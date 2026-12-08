@@ -36,6 +36,7 @@ import { toggles } from "./toggles";
 import { imageSelecting, imageTools } from "./imageEditor";
 import { inlineIcons, inlineIconTarget } from "./inlineIcons";
 import { readImageLayout } from "../../lib/imageLayout";
+import { isDarkTheme } from "../diagrams/mermaid";
 
 // Note/section/block embeds (`![[Note]]`, `![[Note#Heading]]`, `![[Note#^id]]`) rendered as
 // editable mini-editors. Edits are written back into the source note, after checking the
@@ -519,12 +520,15 @@ class MediaWidget extends WidgetType {
     readonly from: string,
     readonly source: string,
     readonly readOnly: boolean,
+    /** `#invert`: colours inverted in dark mode. */
+    readonly invert = false,
   ) {
     super();
     this.shown = shownAs(target);
   }
   eq(other: MediaWidget) {
     return (
+      other.invert === this.invert &&
       other.target === this.target &&
       other.width === this.width &&
       other.label === this.label &&
@@ -568,6 +572,7 @@ class MediaWidget extends WidgetType {
         ? `${path ?? url}\nDouble-click to open`
         : `${path ?? url}\nDouble-click to open. Drag to move (hold Ctrl to copy); drag a corner to resize. Right-click for more.`;
       if (this.width) img.width = this.width;
+      if (this.invert && isDarkTheme()) img.classList.add("cm-image-invert");
       img.addEventListener("load", () => view.requestMeasure());
       img.addEventListener("error", failed);
       const open = (newTab: boolean) => {
@@ -638,12 +643,14 @@ class ListMediaWidget extends WidgetType {
     readonly from: string,
     /** Where a click puts the cursor in the embed's text: after its name and |width. */
     readonly caret: number,
+    readonly invert = false,
   ) {
     super();
     this.shown = shownAs(target);
   }
   eq(other: ListMediaWidget) {
     return (
+      other.invert === this.invert &&
       other.target === this.target &&
       other.width === this.width &&
       other.label === this.label &&
@@ -682,6 +689,7 @@ class ListMediaWidget extends WidgetType {
       img.title = `${path ?? url}\nClick to edit`;
       img.draggable = false;
       if (this.width) img.width = this.width;
+      if (this.invert && isDarkTheme()) img.classList.add("cm-image-invert");
       img.addEventListener("load", () => view.requestMeasure());
       img.addEventListener("error", () => missing(`Couldn't load ${this.target}`));
       wrap.append(img);
@@ -746,13 +754,13 @@ export function listMediaDecorations(
 ): Range<Decoration>[] {
   const found: { at: number; end: number; widget: ListMediaWidget }[] = [];
   for (const m of line.text.matchAll(LIST_WIKI_EMBED)) {
-    const { target, width } = parseImageEmbed(m[1]!);
+    const { target, width, invert } = parseImageEmbed(m[1]!);
     if (!mediaKind(target)) continue; // a note embed is a block of its own
     const at = line.from + m.index;
     found.push({
       at,
       end: at + m[0].length,
-      widget: new ListMediaWidget(target, width, "", from, 3 + m[1]!.length),
+      widget: new ListMediaWidget(target, width, "", from, 3 + m[1]!.length, invert),
     });
   }
   for (const m of line.text.matchAll(LIST_MD_EMBED)) {
@@ -779,10 +787,10 @@ function embedWidgetFor(text: string, from: string, readOnly: boolean): WidgetTy
   const { embed } = readImageLayout(text);
   const wiki = EMBED_LINE_RE.exec(embed);
   if (wiki) {
-    const { target, width } = parseImageEmbed(wiki[1]!);
+    const { target, width, invert } = parseImageEmbed(wiki[1]!);
     if (isPageTarget(target)) return new PageWidget(target, width, from);
     return mediaKind(target)
-      ? new MediaWidget(target, width, "", from, text, readOnly)
+      ? new MediaWidget(target, width, "", from, text, readOnly, invert)
       : new EmbedWidget(wiki[1]!, from);
   }
   const md = parseMarkdownEmbed(embed);

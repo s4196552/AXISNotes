@@ -11,6 +11,7 @@ import {
 import { isDarkTheme, renderMermaid } from "./mermaid";
 import { diagramWidth, isMermaidInfo, setDiagramWidth } from "./mermaidInfo";
 import { resizeDiagram } from "./resizeDiagram";
+import { linkHost } from "../editor/links";
 
 // A click selects the rendered diagram for resizing. Double-click or move the caret
 // into the block to edit its source.
@@ -69,6 +70,25 @@ const selectionUI = ViewPlugin.fromClass(
     },
   },
 );
+
+/**
+ * Obsidian's note links in diagrams: nodes given the `internal-link` class
+ * (`class A,B internal-link;`) open the note named by their text.
+ */
+export function linkNodes(view: EditorView, graphic: HTMLElement) {
+  for (const node of graphic.querySelectorAll<SVGGElement>("g.internal-link")) {
+    const name = (node.querySelector(".nodeLabel")?.textContent ?? node.textContent ?? "").trim();
+    if (!name) continue;
+    node.classList.add("cm-mermaid-link");
+    node.setAttribute("role", "link");
+    node.setAttribute("aria-label", `Open ${name}`);
+    node.addEventListener("pointerdown", (e) => e.stopPropagation());
+    node.addEventListener("click", (e) => {
+      e.stopPropagation();
+      view.state.facet(linkHost).openLink(name, e.ctrlKey || e.metaKey);
+    });
+  }
+}
 
 const cache = new Map<string, string>();
 const CACHE_SIZE = 40;
@@ -134,6 +154,7 @@ class MermaidWidget extends WidgetType {
     const show = (svg: string) => {
       if (disposed) return;
       graphic.innerHTML = svg;
+      linkNodes(view, graphic);
       if (!this.readOnly) {
         disposeResize = resizeDiagram(view, wrap, frame, width, (next) => {
           if (view.state.readOnly || !view.contentDOM.contains(wrap)) return false;

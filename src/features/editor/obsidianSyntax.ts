@@ -35,6 +35,136 @@ const hide = Decoration.replace({});
 const highlight = Decoration.mark({ class: "cm-lp-highlight" });
 const comment = Decoration.mark({ class: "cm-lp-comment" });
 const calloutType = Decoration.mark({ class: "cm-callout-type" });
+const footnoteDef = Decoration.line({ class: "cm-footnote-def" });
+
+/** Obsidian's highlight colours: an emoji right after the opening `==` (`==🔴text==`). */
+export const HIGHLIGHT_COLORS: Record<string, string> = {
+  "🔴": "red",
+  "🟠": "orange",
+  "🟡": "yellow",
+  "🟢": "green",
+  "🔵": "blue",
+  "🟣": "purple",
+};
+const coloured = new Map(
+  Object.entries(HIGHLIGHT_COLORS).map(([emoji, name]) => [
+    emoji,
+    Decoration.mark({ class: `cm-lp-highlight hl-${name}` }),
+  ]),
+);
+
+/** The colour emoji a highlight's text starts with, if any. */
+export function highlightColor(inner: string): string | null {
+  for (const emoji of Object.keys(HIGHLIGHT_COLORS)) if (inner.startsWith(emoji)) return emoji;
+  return null;
+}
+
+// Footnotes: `[^label]` references, `^[inline text]` footnotes and `[^label]: text`
+// definitions. Numbers follow the order references appear in the note, as Obsidian shows them.
+
+const FOOTNOTE_REF = /\[\^([^\]\s]+)\](?!:)|\^\[([^\]\n]+)\]/g;
+const FOOTNOTE_DEF = /^\[\^([^\]\s]+)\]:[ \t]?(.*)$/;
+
+export interface Footnotes {
+  /** A label's number. */
+  numbers: Map<string, number>;
+  /** Inline footnotes' numbers, by their offset in the document. */
+  inline: Map<number, number>;
+  /** A definition's first line, by label. */
+  text: Map<string, string>;
+  /** The definition line's start, by label. */
+  defAt: Map<string, number>;
+}
+
+const footnoteCache = new WeakMap<object, Footnotes>();
+
+/** Footnote numbers and definitions in a document (fenced code skipped). Exported for tests. */
+export function footnotes(doc: EditorState["doc"]): Footnotes {
+  const cached = footnoteCache.get(doc);
+  if (cached) return cached;
+  const out: Footnotes = {
+    numbers: new Map(),
+    inline: new Map(),
+    text: new Map(),
+    defAt: new Map(),
+  };
+  const all = doc.toString();
+  if (all.includes("[^") || all.includes("^[")) {
+    let fence: string | null = null;
+    let next = 1;
+    for (let n = 1; n <= doc.lines; n++) {
+      const line = doc.line(n);
+      const f = /^\s*(`{3,}|~{3,})/.exec(line.text);
+      if (f) {
+        if (!fence) fence = f[1]!;
+        else if (f[1]![0] === fence[0] && f[1]!.length >= fence.length) fence = null;
+        continue;
+      }
+      if (fence) continue;
+      const def = FOOTNOTE_DEF.exec(line.text);
+      if (def) {
+        if (!out.text.has(def[1]!)) {
+          out.text.set(def[1]!, def[2]!.trim());
+          out.defAt.set(def[1]!, line.from);
+        }
+        continue;
+      }
+      for (const m of line.text.matchAll(FOOTNOTE_REF)) {
+        if (m[1] !== undefined) {
+          if (!out.numbers.has(m[1])) out.numbers.set(m[1], next++);
+        } else out.inline.set(line.from + m.index, next++);
+      }
+    }
+  }
+  footnoteCache.set(doc, out);
+  return out;
+}
+
+class FootnoteRefWidget extends WidgetType {
+  constructor(
+    readonly n: number,
+    readonly tip: string,
+    /** Where a click goes: the definition line, if there is one. */
+    readonly target: number | null,
+  ) {
+    super();
+  }
+  eq(other: FootnoteRefWidget) {
+    return other.n === this.n && other.tip === this.tip && other.target === this.target;
+  }
+  toDOM(view: EditorView) {
+    const sup = document.createElement("sup");
+    sup.className = "cm-footnote-ref";
+    sup.textContent = String(this.n);
+    sup.title = this.tip || "Footnote";
+    sup.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const at = this.target ?? view.posAtDOM(sup);
+      view.dispatch({ selection: { anchor: at }, scrollIntoView: true });
+      view.focus();
+    });
+    return sup;
+  }
+  ignoreEvent() {
+    return false;
+  }
+}
+
+class FootnoteLabelWidget extends WidgetType {
+  constructor(readonly label: string) {
+    super();
+  }
+  eq(other: FootnoteLabelWidget) {
+    return other.label === this.label;
+  }
+  toDOM() {
+    const span = document.createElement("span");
+    span.className = "cm-footnote-def-label";
+    span.textContent = this.label;
+    return span;
+  }
+}
 
 const CODE = new Set(["FencedCode", "CodeBlock", "InlineCode", "CodeText"]);
 
@@ -129,9 +259,48 @@ export function buildObsidian(
       const end = start + m[0].length;
       if (inCode(state, start)) continue;
       const editing = active.has(state.doc.lineAt(start).number);
-      if (!editing) out.push(hide.range(start, start + 2));
-      out.push(highlight.range(start + 2, end - 2));
+      const emoji = highlightColor(m[1]!);
+      // The colour emoji is hidden with the markers, unless it is all the text there is.
+      const lead = emoji && m[1]!.length > emoji.length ? emoji.length : 0;
+      if (!editing) out.push(hide.range(start, start + 2 + lead));
+      out.push((emoji ? coloured.get(emoji)! : highlight).range(start + 2 + lead, end - 2));
       if (!editing) out.push(hide.range(end - 2, end));
+    }
+
+    // Footnotes, drawn as superscript numbers off the lines being edited.
+    if (text.includes("[^") || text.includes("^[")) {
+      const notes = footnotes(state.doc);
+      for (let n = top; n <= bottom; n++) {
+        const line = state.doc.line(n);
+        if (active.has(n) || inCode(state, line.from)) continue;
+        const def = FOOTNOTE_DEF.exec(line.text);
+        if (def) {
+          out.push(footnoteDef.range(line.from));
+          const num = notes.numbers.get(def[1]!);
+          const labelEnd = line.from + def[0].length - def[2]!.length;
+          out.push(
+            Decoration.replace({
+              widget: new FootnoteLabelWidget(`${num ?? def[1]}.`),
+            }).range(line.from, labelEnd),
+          );
+          continue;
+        }
+        for (const m of line.text.matchAll(FOOTNOTE_REF)) {
+          const at = line.from + m.index;
+          if (inCode(state, at)) continue;
+          const label = m[1];
+          const num = label !== undefined ? notes.numbers.get(label) : notes.inline.get(at);
+          if (num === undefined) continue;
+          const tip = label !== undefined ? (notes.text.get(label) ?? "") : m[2]!;
+          const target = label !== undefined ? (notes.defAt.get(label) ?? null) : null;
+          out.push(
+            Decoration.replace({ widget: new FootnoteRefWidget(num, tip, target) }).range(
+              at,
+              at + m[0].length,
+            ),
+          );
+        }
+      }
     }
     for (const m of text.matchAll(/%%[\s\S]*?%%/g)) {
       const start = from + m.index;
