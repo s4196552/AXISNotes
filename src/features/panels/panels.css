@@ -294,6 +294,48 @@ mark {
 .search-op code {
   color: var(--accent);
 }
+.search-saved ul {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0 0 8px;
+  list-style: none;
+}
+.search-saved li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0 4px;
+  font-size: 12px;
+}
+.search-saved .search-op {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.search-save,
+.search-unsave {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  padding: 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-muted);
+  cursor: pointer;
+}
+.search-save:hover,
+.search-unsave:hover {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.search-save[aria-pressed="true"] {
+  color: var(--accent);
+}
 
 /* A narrow left panel: tighter buttons, then the view buttons on their own line. */
 .sidebar:not(.sidebar-right) {

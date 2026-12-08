@@ -188,6 +188,50 @@ fn search_text_phrases_negation_props_and_paths() {
 }
 
 #[test]
+fn search_tasks_lines_sections_regex_or_and_dates() {
+    let (_d, _v, idx) = vault_with(&[
+        (
+            "Shop.md",
+            "# Shop\n- [ ] Buy milk\n- [x] Call Ada\nMix the flour.\n## Later\nwater and sugar",
+        ),
+        (
+            "Trip.md",
+            "---\nstatus: in progress\n---\nDrive 1200 km to the coast, with water.",
+        ),
+        ("Pets.md", "A dog and a cat."),
+    ]);
+    let paths = |q: &str| -> Vec<String> {
+        let mut p: Vec<String> = idx
+            .search(q, 50)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.path)
+            .collect();
+        p.sort();
+        p
+    };
+    assert_eq!(paths("task-todo:milk"), vec!["Shop.md"]);
+    assert!(paths("task-done:milk").is_empty());
+    assert_eq!(paths("task-done:ada"), vec!["Shop.md"]);
+    assert_eq!(paths("task:*"), vec!["Shop.md"]);
+    assert_eq!(paths("line:(mix flour)"), vec!["Shop.md"]);
+    assert!(paths("line:(flour water)").is_empty());
+    assert_eq!(paths("section:(water sugar)"), vec!["Shop.md"]);
+    assert!(paths("section:(flour sugar)").is_empty());
+    assert_eq!(paths(r"/\d{4} km/"), vec!["Trip.md"]);
+    let hit = &idx.search(r"/\d{4} km/", 5).unwrap()[0];
+    assert!(hit.snippet.contains("\u{1}1200 km\u{2}"));
+    assert_eq!(paths("cat OR coast"), vec!["Pets.md", "Trip.md"]);
+    assert_eq!(paths(r#"[status:"in progress"]"#), vec!["Trip.md"]);
+    assert_eq!(paths("content:water"), vec!["Shop.md", "Trip.md"]);
+    // Every note was just written, so all were modified in the last day and none before 2000.
+    assert_eq!(paths("modified:day-1").len(), 3);
+    assert!(paths("modified:<2000-01-01").is_empty());
+    assert!(idx.search("/(unclosed/", 5).is_err());
+    assert!(idx.search("modified:someday", 5).is_err());
+}
+
+#[test]
 fn sync_picks_up_changes_and_deletions() {
     let (_d, v, mut idx) = vault_with(&[("a.md", "#one"), ("b.md", "")]);
     std::thread::sleep(std::time::Duration::from_millis(20));

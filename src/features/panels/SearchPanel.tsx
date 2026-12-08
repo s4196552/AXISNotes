@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Search } from "lucide-react";
+import { Bookmark, BookmarkCheck, Search, X } from "lucide-react";
+import { useConfig } from "../../app/config";
 import { backend, HL_END, HL_START, isBackendError, type SearchHit } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { cleanSnippet } from "../../lib/searchText";
@@ -11,9 +12,18 @@ const OPERATORS: { example: string; meaning: string }[] = [
   { example: "tag:school", meaning: "notes with a tag (and its child tags)" },
   { example: "path:Daily", meaning: "notes in a folder" },
   { example: "prop:status=done", meaning: "a property with a value" },
+  { example: "[status:done]", meaning: "the same, as Obsidian writes it" },
   { example: '"exact phrase"', meaning: "words together, in order" },
   { example: "-word", meaning: "leave out notes with a word" },
+  { example: "cat OR dog", meaning: "either word" },
+  { example: "task-todo:milk", meaning: "an open task (task-done:, task: for any)" },
+  { example: "line:(mix flour)", meaning: "words on the same line (section: under one heading)" },
+  { example: "/\d{4}/", meaning: "a regular expression" },
+  { example: "modified:day-7", meaning: "changed in the last 7 days (or >2026-12-01)" },
 ];
+
+/** Saved searches: at most this many, newest first. */
+const MAX_SAVED = 50;
 
 const DEBOUNCE_MS = 150;
 
@@ -22,6 +32,23 @@ export function SearchPanel() {
   const setQuery = useAppStore((s) => s.setSearchQuery);
   const structureVersion = useAppStore((s) => s.structureVersion);
   const openFile = useAppStore((s) => s.openFile);
+  const saved = useConfig((s) => s.config.savedSearches);
+  const updateConfig = useConfig((s) => s.update);
+  const isSaved = saved.includes(query.trim());
+  const toggleSaved = () => {
+    const q = query.trim();
+    if (!q) return;
+    void updateConfig((c) => ({
+      ...c,
+      savedSearches: c.savedSearches.includes(q)
+        ? c.savedSearches.filter((x) => x !== q)
+        : [q, ...c.savedSearches].slice(0, MAX_SAVED),
+    }));
+  };
+  const unsave = (q: string) =>
+    void updateConfig((c) => ({ ...c, savedSearches: c.savedSearches.filter((x) => x !== q) }));
+  const focusInput = () =>
+    document.querySelector<HTMLInputElement>('input[aria-label="Search notes"]')?.focus();
   // Results remember the query they answer; stale ones are simply not shown.
   const [result, setResult] = useState<{
     query: string;
@@ -66,7 +93,48 @@ export function SearchPanel() {
           autoFocus
           onChange={(e) => setQuery(e.target.value)}
         />
+        {query.trim() && (
+          <button
+            type="button"
+            className="search-save"
+            aria-pressed={isSaved}
+            aria-label={isSaved ? "Remove saved search" : "Save this search"}
+            title={isSaved ? "Remove saved search" : "Save this search"}
+            onClick={toggleSaved}
+          >
+            {isSaved ? <BookmarkCheck size={14} /> : <Bookmark size={14} />}
+          </button>
+        )}
       </label>
+      {!query.trim() && saved.length > 0 && (
+        <div className="search-saved">
+          <p className="panel-note muted">Saved searches</p>
+          <ul aria-label="Saved searches">
+            {saved.map((q) => (
+              <li key={q}>
+                <button
+                  className="search-op"
+                  onClick={() => {
+                    setQuery(q);
+                    focusInput();
+                  }}
+                >
+                  <code>{q}</code>
+                </button>
+                <button
+                  type="button"
+                  className="search-unsave"
+                  aria-label={`Remove saved search ${q}`}
+                  title="Remove"
+                  onClick={() => unsave(q)}
+                >
+                  <X size={12} />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {!query.trim() && (
         <div className="search-help">
           <p className="panel-note muted">
@@ -79,9 +147,7 @@ export function SearchPanel() {
                   className="search-op"
                   onClick={() => {
                     setQuery(o.example);
-                    document
-                      .querySelector<HTMLInputElement>('input[aria-label="Search notes"]')
-                      ?.focus();
+                    focusInput();
                   }}
                 >
                   <code>{o.example}</code>

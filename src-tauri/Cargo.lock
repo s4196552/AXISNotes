@@ -227,6 +227,7 @@ name = "axisnotes"
 version = "0.3.138"
 dependencies = [
  "base64 0.22.1",
+ "chrono",
  "dunce",
  "fontdb",
  "fs2",
@@ -234,6 +235,7 @@ dependencies = [
  "notify",
  "notify-debouncer-full",
  "png 0.18.1",
+ "regex",
  "reqwest",
  "ring",
  "rusqlite",

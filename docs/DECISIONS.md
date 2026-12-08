@@ -1262,3 +1262,14 @@ The human asked for an optional AXISLibrary plugin for movies, shows and books, 
 - **Renaming:** a new title in the Edit dialog renames the note through `renameEntry`, so links to it follow.
 - **Off by default** like the other T-309 plugins. While off, the view shows a "turned off" message and reads nothing, and the ribbon button and commands are unavailable. Turning it off keeps the notes and settings.
 - **No new dependencies.**
+
+## 2026-12-08 — Search operators like Obsidian's, and saved searches (T-316)
+
+The human asked to implement the top gaps from `docs/research/note-apps-syntax-features-2026-12-08.md`. This is gap 6, search upgrades.
+
+- **The added operators use Obsidian's syntax:** `content:`, `task:`/`task-todo:`/`task-done:`, `line:(…)`, `section:(…)`, `[property]`/`[property:value]`, `OR`, `/regex/`, and `modified:` with Logseq/Joplin-style relative dates (`day-7`, `week-1`, `month-1`, `year-1`, `YYYY-MM-DD`, `YYYYMMDD`).
+- **FTS5 narrows first.** Line, section and regex terms are checked on the candidate bodies afterwards. A regex term is limited in size, and an invalid pattern returns an error instead of an empty list.
+- **Saved searches** are kept in `.axis/config.json` as `savedSearches`, up to 50 of them.
+- **New dependencies:**
+  - `regex` 1.x (MIT/Apache-2.0), with default features off except `std`, `perf` and `unicode`.
+  - `chrono` 0.4 (MIT/Apache-2.0), with only the `clock` and `std` features, for local-midnight date bounds.

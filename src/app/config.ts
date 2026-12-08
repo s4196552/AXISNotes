@@ -181,6 +181,8 @@ export interface AxisConfig {
   theme: string;
   /** Enabled CSS snippets from `.axisnotes/snippets/<name>.css`. */
   snippets: string[];
+  /** Searches the user saved in the Search panel, newest first (T-316). */
+  savedSearches: string[];
   /** Text and layout. Fonts are family names ("" = the built-in default). */
   appearance: {
     /** Bundled logo reference or a vault image path; empty restores AXIS Original. */
@@ -305,6 +307,7 @@ export const DEFAULT_CONFIG: AxisConfig = {
   claude: { enabled: false, allowChanges: false },
   theme: "system",
   snippets: [],
+  savedSearches: [],
   appearance: {
     logo: "",
     noteFontSize: 15,
@@ -464,6 +467,9 @@ export function mergeConfig(raw: unknown): AxisConfig & Record<string, unknown> 
   const out = merge(DEFAULT_CONFIG, raw) as AxisConfig & Record<string, unknown>;
   // Favorites are vault paths; anything else (a hand edit) is dropped (T-276).
   out.favorites = out.favorites.filter((p): p is string => typeof p === "string" && p !== "");
+  out.savedSearches = out.savedSearches
+    .filter((q): q is string => typeof q === "string" && q.trim() !== "")
+    .slice(0, 50);
   // Saved Styles are hand-editable too: only safe values reach the page (T-277).
   out.styles = sanitizeStyles(out.styles);
   return out;
