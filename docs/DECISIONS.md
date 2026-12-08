@@ -1305,7 +1305,7 @@ This is gap 10 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
   - **Off by default.** The user can set one such as `Ctrl+Alt+N`.
   - The main window registers it through `set_capture_shortcut` and replaces it when it changes. Pressing it brings the window forward and opens the capture box.
   - Nothing is registered while it's empty. If another app has the shortcut, the error is shown.
-  - **New dependency:** `tauri-plugin-global-shortcut` 2.4 (MIT/Apache-2.0), with `global-hotkey` (MIT/Apache-2.0) and, on Linux, `x11rb` (MIT/Apache-2.0). It's used from Rust only, so no webview permission is granted.
+  - **New dependency:** `tauri-plugin-global-shortcut` ~2.3.2 (MIT/Apache-2.0; 2.4 needs tauri 2.12, ahead of the app's `@tauri-apps/api` 2.11, which the build refuses), with `global-hotkey` (MIT/Apache-2.0) and, on Linux, `x11rb` (MIT/Apache-2.0). It's used from Rust only, so no webview permission is granted.
 - **Dates in the `@@` menu** now also accept phrases: `friday`, `next friday`, `last monday`, `in 3 days`, `2 weeks ago`, `next month`, `end of month`, `dec 25` (rolling to next year when past) and `25th of december 2027`. They still write the same daily-note link, or `📅 date` on a task line.
 
 ## 2026-12-09 — Export notes to HTML, and print or save as PDF (T-319)

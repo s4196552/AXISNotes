@@ -141,3 +141,22 @@ describe("PDF view", () => {
     expect(page).toHaveAttribute("data-highlights", "1");
   });
 });
+
+describe("links to PDFs", () => {
+  beforeEach(async () => {
+    h.b = createMemoryBackend({ "Papers/Bio.pdf": "%PDF-1.7", "Note.md": "" });
+    await h.b.openVault("/v");
+    useAppStore.setState({ vault: { root: "/v", name: "v" }, error: null });
+    await useAppStore.getState().refreshTree();
+  });
+
+  it("open the PDF at the page, and never create a note for a missing one", async () => {
+    await useAppStore.getState().openLink("Bio.pdf#page=2|p. 2", "Note.md");
+    expect(useAppStore.getState().activePath).toBe("Papers/Bio.pdf");
+    expect(useAppStore.getState().pendingTarget).toMatchObject({ heading: "page=2" });
+
+    await useAppStore.getState().openLink("Gone.pdf", "Note.md");
+    expect(useAppStore.getState().error).toBe("Couldn't find Gone.pdf");
+    await expect(h.b.readFile("Gone.pdf.md")).rejects.toBeTruthy();
+  });
+});

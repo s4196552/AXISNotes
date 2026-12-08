@@ -34,6 +34,9 @@ import {
   type ViewResult,
   valueOf,
 } from "./base";
+// The shared view header (title chip, toolbar row), as the graph and tasks views use it.
+import "../graph/graph.css";
+import "../tabs/viewHeader.css";
 import "./bases.css";
 
 // A `.base` file shown as a database (T-321): the vault's notes filtered, sorted and grouped

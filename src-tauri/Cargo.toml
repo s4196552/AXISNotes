@@ -48,7 +48,7 @@ tempfile = "3.27.0"
 regex = { version = "1.13.1", default-features = false, features = ["std", "perf", "unicode"] }
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 # Quick capture: a system-wide shortcut that brings up the capture box (T-318).
-tauri-plugin-global-shortcut = "2.4.1"
+tauri-plugin-global-shortcut = "~2.3.2"
 
 [target.'cfg(windows)'.dependencies]
 png = "0.18.1"

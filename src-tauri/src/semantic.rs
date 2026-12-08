@@ -280,15 +280,6 @@ pub fn search(
     out
 }
 
-/// Remove every store of a vault (they are rebuilt on demand).
-pub fn clear(root: &Path) -> AppResult<()> {
-    let dir = root.join(META_DIR).join("embeddings");
-    match std::fs::remove_dir_all(dir) {
-        Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.into()),
-        _ => Ok(()),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -378,9 +369,6 @@ mod tests {
         assert!(err.to_string().contains("offline"));
         // A.md's vector, unchanged, is still there.
         assert_eq!(load(root, "ollama", "nomic").unwrap().chunks.len(), 1);
-
-        clear(root).unwrap();
-        assert!(load(root, "ollama", "nomic").is_none());
     }
 
     #[test]
