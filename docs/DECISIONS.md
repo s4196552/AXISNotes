@@ -1362,3 +1362,18 @@ This is gap 1 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
   - Dragging a card between kanban columns sets the group property.
 - **Not yet.** ```` ```base ```` code blocks inside notes, `file.ctime` and `file.size`, and the `map` view.
 - **No new dependencies.** It uses `yaml`, which is already here.
+
+## 2026-12-09: Search by meaning with a local embedding model (T-322)
+
+- **What.** "Ask your vault" can also find passages by meaning, not only by words. Each section of a note (the same sections "Ask your vault" already sends) is turned into a vector by an embedding model, and a question is matched by cosine similarity. Meaning matches and word matches are merged in turn, without repeats, within the existing 8,000-token passage budget. The answer cites them as `[[note#Heading]]`, as before.
+- **Only on this computer.** Embeddings go only to a local provider (Ollama, LM Studio or a localhost OpenAI-compatible endpoint), checked in Rust (`AiService::embed`). A cloud provider is refused before anything is sent, so note text never leaves the device to build the index.
+- **Privacy rules.**
+  - Notes under "AI: never", or marked never, are not embedded.
+  - Notes whose model allowlist leaves out the embedding model are not embedded either.
+  - A note that can't be read to check its mark is skipped, and rules that can't be read stop the build (fail closed).
+  - Results are checked against the rules as they are at question time: local-only notes come back only with "Include local-only notes" ticked.
+  - The answer request is still held to every passage's rule by the AI layer.
+- **Storage.** The vectors live in `.axisnotes/embeddings/<hash of provider and model>.json`, one file per model, as base64 little-endian f32s. It's a cache: deleting it only means building it again. An update re-embeds only the sections whose text changed. A failed build saves what it finished.
+- **Settings.** Settings → AI → Search by meaning: pick a local provider and an embedding model (for example `nomic-embed-text`), then "Build or update index". The index isn't updated automatically yet; Ask your vault uses it as last built, and words-only matching still finds new text.
+- **Not logged.** Embedding calls aren't in the AI request log. They are local-only and carry no answer.
+- **No new dependencies.** It uses `base64` and `serde_json`, which are already here.

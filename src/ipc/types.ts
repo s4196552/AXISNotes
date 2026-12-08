@@ -608,6 +608,8 @@ export interface Backend {
   exportFile?(fileName: string, content: string): Promise<string | null>;
   /** Earlier versions of notes, grids and canvases (T-320). */
   versionHistory?: VersionHistory;
+  /** Search by meaning with a local embedding model (T-322). */
+  semanticSearch?: SemanticSearch;
   /** Font families installed on this computer, sorted. */
   listFonts(): Promise<string[]>;
 
@@ -740,6 +742,36 @@ export interface Backend {
 
 /** Window materials Windows can draw behind a see-through window (Tauri's names). */
 export type OsWindowEffect = "blur" | "acrylic" | "mica" | "tabbed";
+
+/** What building the search-by-meaning index did. */
+export interface SemanticBuildReport {
+  /** Sections sent to the model this time. */
+  embedded: number;
+  /** Sections whose vectors were kept (their text hadn't changed). */
+  reused: number;
+  notes: number;
+}
+
+export interface SemanticPassages extends VaultPassages {
+  /** Whether an index exists for this model (false: build it first). */
+  indexed: boolean;
+}
+
+/**
+ * Search by meaning (`src-tauri/src/semantic.rs`). Sections of notes are embedded only by a
+ * model on this computer and kept in `.axisnotes/embeddings/` (rebuildable). Notes under
+ * "AI: never" are never embedded; results follow the same rules as `vaultPassages`.
+ */
+export interface SemanticSearch {
+  /** Build or update the index (only changed sections are embedded again). */
+  index(provider: string, model: string): Promise<SemanticBuildReport>;
+  passages(
+    question: string,
+    provider: string,
+    model: string,
+    includeLocal: boolean,
+  ): Promise<SemanticPassages>;
+}
 
 /** One kept version of a file (see `Backend.versionHistory`). */
 export interface NoteVersion {

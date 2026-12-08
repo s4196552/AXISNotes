@@ -21,6 +21,7 @@ import { isPlaintextRemote, PLAIN_HTTP_REMOTE } from "../../lib/aiEndpoint";
 import { KIND_LABELS, RULE_LABELS, TASK_LABELS } from "./labels";
 import "./ai.css";
 import { SubscriptionConnection } from "./SubscriptionConnection";
+import { SemanticSettings } from "./SemanticSettings";
 
 // Settings → AI. Provider settings are per user and saved by the Rust layer (keys go
 // to the OS keychain and are never shown again); folder rules live in the vault config.
@@ -84,6 +85,7 @@ export function AiSettingsPanel() {
       <Fallback view={view} save={save} />
       <Limits settings={view.settings} save={save} />
       <FolderRules />
+      <SemanticSettings view={view} />
       <RequestLog enabled={view.settings.logRequests} save={save} />
     </div>
   );

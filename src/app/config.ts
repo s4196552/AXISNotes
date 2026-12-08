@@ -171,6 +171,8 @@ export interface AxisConfig {
     titleButton?: boolean;
     /** Bundled skill collections left out of the command menu, by id (Settings → AI → Skills). */
     hiddenCollections?: string[];
+    /** Search by meaning (T-322): a local provider's id and its embedding model. */
+    semantic?: { provider: string; model: string };
   };
   /**
    * Claude Desktop / Claude Code access through the MCP connector (Settings → Claude),

@@ -151,7 +151,7 @@ impl AppState {
         Ok(())
     }
 
-    fn with_index<T>(&self, f: impl FnOnce(&mut Index) -> AppResult<T>) -> AppResult<T> {
+    pub(crate) fn with_index<T>(&self, f: impl FnOnce(&mut Index) -> AppResult<T>) -> AppResult<T> {
         let mut guard = lock_index(&self.index)?;
         f(guard.as_mut().ok_or(AppError::NoVault)?)
     }

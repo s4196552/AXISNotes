@@ -938,3 +938,34 @@ async fn a_note_that_cant_be_read_to_check_its_mark_blocks_the_request() {
     let (r, _) = run(&e, ask(&["School/New.md"])).await;
     assert_eq!(r.unwrap().provider_id, "openai");
 }
+
+#[tokio::test]
+async fn embeddings_only_go_to_a_model_on_this_computer() {
+    let body = r#"{"data":[{"index":1,"embedding":[0,1]},{"index":0,"embedding":[1,0.5]}]}"#;
+    let e = env(vec![(200, body)], std_providers(), &["openai"]);
+    // A cloud provider is refused before anything is sent.
+    let err = e
+        .service
+        .embed("openai", "text-embedding-3-small", vec!["a".into()])
+        .await
+        .unwrap_err();
+    assert!(matches!(err, AppError::Blocked(_)), "{err}");
+    assert!(e.fx.requests.lock().unwrap().is_empty());
+
+    let v = e
+        .service
+        .embed("ollama", "nomic-embed-text", vec!["a".into(), "b".into()])
+        .await
+        .unwrap();
+    assert_eq!(v, vec![vec![1.0, 0.5], vec![0.0, 1.0]]);
+    let req = e.fx.requests.lock().unwrap().last().unwrap().clone();
+    assert_eq!(req.url, "http://localhost:11434/v1/embeddings");
+    assert_eq!(last_body(&e)["model"], "nomic-embed-text");
+}
+
+#[test]
+fn embedding_responses_must_match_the_inputs() {
+    assert!(parse_embeddings(br#"{"data":[{"embedding":[1]}]}"#, 2).is_err());
+    assert!(parse_embeddings(br#"{"error":"not an embedding model"}"#, 1).is_err());
+    assert!(parse_embeddings(br#"{"data":[{"embedding":["x"]}]}"#, 1).is_err());
+}

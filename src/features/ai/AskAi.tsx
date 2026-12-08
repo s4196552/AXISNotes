@@ -35,7 +35,7 @@ import { AnswerText } from "./AnswerText";
 import { stricter } from "../../lib/aiAccess";
 import { followLink } from "../commands/actions";
 import { wikilinkLabel } from "../../lib/inlineMarkdown";
-import { citeOf, citesPassage, passageSummary, VAULT_SYSTEM } from "./vaultAsk";
+import { citeOf, citesPassage, mergePassages, passageSummary, VAULT_SYSTEM } from "./vaultAsk";
 import "./ai.css";
 
 // Ask an AI model about the open note (or a selection). Shows where the request goes and
@@ -92,6 +92,14 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
   /** Ask your vault: the passages found for the current question. */
   const [found, setFound] = useState<VaultPassages | null>(null);
   const [searching, setSearching] = useState(false);
+  /** Ask your vault: also find passages by meaning (Settings → AI → Search by meaning). */
+  const semantic = useConfig((s) => s.config.ai.semantic);
+  const meaningReady = Boolean(
+    vault && backend.semanticSearch && semantic?.provider && semantic.model.trim(),
+  );
+  const [byMeaning, setByMeaning] = useState(true);
+  /** Why the last search didn't use meaning, when it should have. */
+  const [meaningNote, setMeaningNote] = useState<string | null>(null);
   // Once a conversation has started, its earlier answers are sent again with each
   // follow-up: what it reads can't change, or a local-only answer could go to the cloud.
   const locked = turns.length > 0;
@@ -202,6 +210,28 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
       let result: VaultPassages;
       try {
         result = await backend.vaultPassages(prompt, includeLocal);
+        setMeaningNote(null);
+        if (meaningReady && byMeaning && semantic) {
+          try {
+            const m = await backend.semanticSearch!.passages(
+              prompt,
+              semantic.provider,
+              semantic.model.trim(),
+              includeLocal,
+            );
+            if (m.indexed)
+              result = {
+                passages: mergePassages(m.passages, result.passages),
+                leftOut: Math.max(result.leftOut, m.leftOut),
+              };
+            else
+              setMeaningNote(
+                "Matched by words only: build the meaning index in Settings → AI first.",
+              );
+          } catch (e) {
+            setMeaningNote(`Matched by words only: ${isBackendError(e) ? e.message : String(e)}`);
+          }
+        }
       } catch (e) {
         setSearching(false);
         setPhase(errorOf(e));
@@ -354,6 +384,17 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
                 Include local-only notes
               </label>
             )}
+            {meaningReady && (
+              <label title="Also find passages that match what the question means, using the local embedding model set in Settings → AI.">
+                <input
+                  type="checkbox"
+                  checked={byMeaning}
+                  disabled={running}
+                  onChange={(e) => setByMeaning(e.target.checked)}
+                />
+                Match by meaning
+              </label>
+            )}
             {scope && (
               <>
                 <label>
@@ -461,6 +502,11 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
             </div>
           )}
           {vault && searching && <p className="muted ask-ai-found">Searching your notes…</p>}
+          {vault && meaningNote && !searching && (
+            <p className="muted ask-ai-found" role="status">
+              {meaningNote}
+            </p>
+          )}
           {vault && found && found.passages.length > 0 && (
             <details className="ask-ai-found" aria-label="Passages sent">
               <summary className="muted">

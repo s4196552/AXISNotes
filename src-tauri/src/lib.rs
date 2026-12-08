@@ -16,6 +16,7 @@ mod mcp;
 mod migrate;
 mod packs;
 mod pages;
+mod semantic;
 mod taskbar_icon;
 mod updates;
 mod updates_commands;
@@ -154,6 +155,8 @@ pub fn run() {
             ai_commands::ai_run,
             ai_commands::ai_cancel,
             ai_commands::ai_log,
+            ai_commands::semantic_index,
+            ai_commands::semantic_passages,
             mcp::claude_connector_info,
             clipper_commands::clipper_status,
             clipper_commands::clipper_set_enabled,

@@ -34,6 +34,7 @@ import type {
   VaultEntry,
   VaultInfo,
   VaultPassage,
+  VaultPassages,
 } from "./types";
 import { HL_END, HL_START } from "./types";
 
@@ -414,6 +415,49 @@ export function createMemoryBackend(
     return true;
   };
 
+  const findPassages = async (question: string, includeLocal: boolean): Promise<VaultPassages> => {
+    requireVault();
+    const terms = [
+      ...new Set(
+        question
+          .toLowerCase()
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter((w) => w.length >= 3),
+      ),
+    ];
+    let folders: Record<string, string> = {};
+    try {
+      const cfg = JSON.parse(nodes.get(".axisnotes/config.json")?.content ?? "{}") as {
+        ai?: { folders?: Record<string, string> };
+      };
+      folders = cfg.ai?.folders ?? {};
+    } catch {
+      folders = {};
+    }
+    const folderRule = (path: string): AiRule => {
+      let p = path;
+      for (;;) {
+        const r = folders[p];
+        if (r === "any" || r === "local" || r === "never") return r;
+        if (r !== undefined) return "never";
+        if (!p) return "any";
+        p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
+      }
+    };
+    let leftOut = 0;
+    const passages: VaultPassage[] = [];
+    for (const n of notes()) {
+      const lower = n.text.toLowerCase();
+      if (!terms.length || !terms.some((t) => lower.includes(t))) continue;
+      const rule = stricter(folderRule(n.path), noteMark(n.path, n.text) ?? "any");
+      if (rule === "any" || (includeLocal && rule === "local"))
+        passages.push({ path: n.path, heading: null, tokens: Math.ceil(n.text.length / 4) });
+      else leftOut++;
+    }
+    return { passages, leftOut };
+  };
+  const indexedModels = new Set<string>();
+
   return {
     ...ai,
     versionHistory: {
@@ -437,46 +481,21 @@ export function createMemoryBackend(
     claudeConnectorInfo: async () => null,
     // A simple stand-in for the Rust passage search: whole notes that mention a word of
     // the question (3+ letters), held to the same rules.
-    async vaultPassages(question, includeLocal) {
-      requireVault();
-      const terms = [
-        ...new Set(
-          question
-            .toLowerCase()
-            .split(/[^\p{L}\p{N}]+/u)
-            .filter((w) => w.length >= 3),
-        ),
-      ];
-      let folders: Record<string, string> = {};
-      try {
-        const cfg = JSON.parse(nodes.get(".axisnotes/config.json")?.content ?? "{}") as {
-          ai?: { folders?: Record<string, string> };
-        };
-        folders = cfg.ai?.folders ?? {};
-      } catch {
-        folders = {};
-      }
-      const folderRule = (path: string): AiRule => {
-        let p = path;
-        for (;;) {
-          const r = folders[p];
-          if (r === "any" || r === "local" || r === "never") return r;
-          if (r !== undefined) return "never";
-          if (!p) return "any";
-          p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
-        }
-      };
-      let leftOut = 0;
-      const passages: VaultPassage[] = [];
-      for (const n of notes()) {
-        const lower = n.text.toLowerCase();
-        if (!terms.length || !terms.some((t) => lower.includes(t))) continue;
-        const rule = stricter(folderRule(n.path), noteMark(n.path, n.text) ?? "any");
-        if (rule === "any" || (includeLocal && rule === "local"))
-          passages.push({ path: n.path, heading: null, tokens: Math.ceil(n.text.length / 4) });
-        else leftOut++;
-      }
-      return { passages, leftOut };
+    vaultPassages: findPassages,
+    // Search by meaning (T-322): word matching stands in for the local embedding model.
+    semanticSearch: {
+      async index(provider, model) {
+        requireVault();
+        indexedModels.add(`${provider}/${model}`);
+        const count = notes().length;
+        return { embedded: count, reused: 0, notes: count };
+      },
+      async passages(question, provider, model, includeLocal) {
+        requireVault();
+        if (!indexedModels.has(`${provider}/${model}`))
+          return { passages: [], leftOut: 0, indexed: false };
+        return { ...(await findPassages(question, includeLocal)), indexed: true };
+      },
     },
     clipperStatus: async () => ({ ...clipper }),
     clipperSetEnabled: async (enabled) => ({ ...clipper, enabled }),

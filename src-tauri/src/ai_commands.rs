@@ -1,6 +1,8 @@
 //! Tauri commands for the AI layer. API keys only ever flow *into* Rust (`ai_set_key`);
 //! no command returns one. Streaming text arrives as `ai://delta` events.
 
+use std::cell::Cell;
+use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -9,12 +11,15 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::ai::keys::{KeyStore, Keychain, MemoryKeys};
 use crate::ai::log::LogEntry;
+use crate::ai::privacy::{self, AiRule};
 use crate::ai::registry::{Registry, BUNDLED};
 use crate::ai::service::{AiService, ModelList, Plan, ProviderStatus, RunRequest, RunResult, Runs};
 use crate::ai::settings::AiSettings;
 use crate::ai::transport::ReqwestTransport;
 use crate::commands::AppState;
 use crate::error::{AppError, AppResult};
+use crate::index::passages::Passage;
+use crate::semantic::{self, BuildReport, NoteText};
 
 pub const DELTA_EVENT: &str = "ai://delta";
 
@@ -199,6 +204,133 @@ pub fn ai_cancel(ai: State<AiState>, run_id: String) {
 pub fn ai_log(ai: State<AiState>, limit: Option<usize>) -> Vec<LogEntry> {
     ai.service.read_log(limit.unwrap_or(200))
 }
+
+/// Build or update the vault's search-by-meaning index with a local embedding model.
+/// Notes under "AI: never" (or marked never), notes whose model allowlist leaves this
+/// model out, and notes that can't be read to check their mark are not embedded.
+#[tauri::command]
+pub async fn semantic_index(
+    ai: State<'_, AiState>,
+    state: State<'_, AppState>,
+    provider: String,
+    model: String,
+) -> AppResult<BuildReport> {
+    let svc = ai.service.clone();
+    let vault = state.current()?;
+    // Rules that can't be read embed nothing (fail closed).
+    let config = privacy::read_config(&vault).map_err(AppError::Blocked)?;
+    let rules =
+        privacy::FolderRules::new(privacy::rules_from(config.as_ref()).map_err(AppError::Blocked)?);
+    let lists = privacy::allowlists_from(config.as_ref()).map_err(AppError::Blocked)?;
+    let paths = note_paths(&state)?;
+    let mut notes = Vec::new();
+    for path in paths {
+        let Ok(file) = vault.read_file(&path) else {
+            continue;
+        };
+        if privacy::rule_for_note(&rules, &path, Some(&file.content)) == AiRule::Never {
+            continue;
+        }
+        if privacy::allowlists_for(&lists, &path)
+            .iter()
+            .any(|(_, list)| !privacy::allows(list, &provider, &model))
+        {
+            continue;
+        }
+        let (_, fm) = crate::index::parse::frontmatter(&file.content);
+        notes.push(NoteText {
+            body: file.content[fm..].to_string(),
+            path,
+        });
+    }
+    let root = vault.root().to_path_buf();
+    semantic::build(&root, &provider, &model, &notes, |inputs| {
+        let (svc, provider, model) = (svc.clone(), provider.clone(), model.clone());
+        async move { svc.embed(&provider, &model, inputs).await }
+    })
+    .await
+}
+
+fn note_paths(state: &AppState) -> AppResult<Vec<String>> {
+    state.with_index(|idx| {
+        Ok(idx
+            .records()?
+            .into_iter()
+            .map(|r| r.path)
+            .filter(|p| p.to_lowercase().ends_with(".md"))
+            .collect())
+    })
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SemanticPassages {
+    passages: Vec<Passage>,
+    left_out: usize,
+    /// Whether an index exists for this model (`false`: build it first).
+    indexed: bool,
+}
+
+/// The sections closest in meaning to `question`, under the same rules as
+/// `vault_passages`: "AI: never" notes are left out, local-only ones come only with
+/// `include_local`. The question is embedded by the same local model.
+#[tauri::command]
+pub async fn semantic_passages(
+    ai: State<'_, AiState>,
+    state: State<'_, AppState>,
+    question: String,
+    provider: String,
+    model: String,
+    include_local: bool,
+) -> AppResult<SemanticPassages> {
+    let svc = ai.service.clone();
+    let vault = state.current()?;
+    let Some(store) = semantic::load(vault.root(), &provider, &model) else {
+        return Ok(SemanticPassages {
+            passages: Vec::new(),
+            left_out: 0,
+            indexed: false,
+        });
+    };
+    let vector = svc
+        .embed(&provider, &model, vec![question])
+        .await?
+        .pop()
+        .unwrap_or_default();
+    let rules = privacy::FolderRules::load(&vault).map_err(AppError::Blocked)?;
+    let marks = state.with_index(|idx| idx.ai_marks())?;
+    let existing: HashSet<String> = note_paths(&state)?.into_iter().collect();
+    let left_out = Cell::new(0usize);
+    let keep = |path: &str| {
+        if !existing.contains(path) {
+            return false;
+        }
+        let rule = rules
+            .rule(path)
+            .max(marks.get(path).copied().unwrap_or(AiRule::Any));
+        let ok = rule == AiRule::Any || (include_local && rule == AiRule::Local);
+        if !ok {
+            left_out.set(left_out.get() + 1);
+        }
+        ok
+    };
+    let passages = semantic::search(&store, vector, SEMANTIC_PASSAGE_TOKENS, &keep)
+        .into_iter()
+        .map(|h| Passage {
+            path: h.path,
+            heading: h.heading,
+            tokens: h.tokens,
+        })
+        .collect();
+    Ok(SemanticPassages {
+        passages,
+        left_out: left_out.get(),
+        indexed: true,
+    })
+}
+
+/// Tokens of passages one question sends, at most (as `vault_passages`).
+const SEMANTIC_PASSAGE_TOKENS: u32 = 8000;
 
 pub fn manage(app: &AppHandle) {
     match AiState::init(app) {

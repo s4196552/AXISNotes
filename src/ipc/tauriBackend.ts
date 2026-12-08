@@ -9,6 +9,8 @@ import { Image } from "@tauri-apps/api/image";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
   NoteVersion,
+  SemanticBuildReport,
+  SemanticPassages,
   AgentMessage,
   AgentView,
   AiRunResult,
@@ -288,6 +290,12 @@ export function createTauriBackend(): Backend {
       list: (path) => invoke<NoteVersion[]>("history_list", { path }),
       read: (path, id) => invoke<string>("history_read", { path, id }),
       snapshot: (path) => invoke<boolean>("history_snapshot", { path }),
+    },
+    semanticSearch: {
+      index: (provider, model) =>
+        invoke<SemanticBuildReport>("semantic_index", { provider, model }),
+      passages: (question, provider, model, includeLocal) =>
+        invoke<SemanticPassages>("semantic_passages", { question, provider, model, includeLocal }),
     },
     exportFile: (fileName, content) => invoke<string | null>("export_file", { fileName, content }),
     // Quick capture's system-wide shortcut (T-318).

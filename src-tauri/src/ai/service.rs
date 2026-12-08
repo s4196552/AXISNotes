@@ -167,6 +167,35 @@ fn is_local(cfg: &ProviderConfig) -> bool {
     !url.is_empty() && is_local_url(url)
 }
 
+/// The vectors of an OpenAI-style `/embeddings` response, in input order.
+fn parse_embeddings(body: &[u8], count: usize) -> Result<Vec<Vec<f32>>, String> {
+    let v: serde_json::Value =
+        serde_json::from_slice(body).map_err(|e| format!("response is not JSON: {e}"))?;
+    let data = v["data"]
+        .as_array()
+        .ok_or("the response has no embeddings (is this an embedding model?)")?;
+    let mut out: Vec<(usize, Vec<f32>)> = Vec::new();
+    for (i, item) in data.iter().enumerate() {
+        let index = item["index"].as_u64().map_or(i, |n| n as usize);
+        let vector = item["embedding"]
+            .as_array()
+            .ok_or("an embedding is not a list of numbers")?
+            .iter()
+            .map(|x| x.as_f64().map(|f| f as f32))
+            .collect::<Option<Vec<f32>>>()
+            .ok_or("an embedding is not a list of numbers")?;
+        out.push((index, vector));
+    }
+    if out.len() != count {
+        return Err(format!(
+            "{} embeddings came back for {count} texts",
+            out.len()
+        ));
+    }
+    out.sort_by_key(|(i, _)| *i);
+    Ok(out.into_iter().map(|(_, v)| v).collect())
+}
+
 fn has_images(messages: &[Message]) -> bool {
     messages
         .iter()
@@ -397,6 +426,59 @@ impl AiService {
             .await
             .map(|m| m.len())
             .map_err(|e| AppError::Ai(format!("{}: {e}", cfg.name)))
+    }
+
+    /// Turn texts into vectors with a provider's embedding model, for search by meaning.
+    /// Only a provider on this computer (Ollama, LM Studio or a localhost endpoint) is
+    /// used, so note text never leaves the device for this; the caller still leaves out
+    /// notes marked "AI: never" and notes whose model allowlist excludes this model.
+    pub async fn embed(
+        &self,
+        provider_id: &str,
+        model: &str,
+        inputs: Vec<String>,
+    ) -> AppResult<Vec<Vec<f32>>> {
+        let cfg = self.provider_cfg(provider_id)?;
+        if !cfg.enabled {
+            return Err(AppError::Ai(format!("{} is turned off.", cfg.name)));
+        }
+        if !is_local(&cfg) {
+            return Err(AppError::Blocked(format!(
+                "Search by meaning only uses a model on this computer (Ollama, LM Studio or a \
+                 localhost endpoint); {} is not one.",
+                cfg.name
+            )));
+        }
+        if cfg.kind.format() != super::ApiFormat::OpenAiChat {
+            return Err(AppError::Ai(format!(
+                "{} has no OpenAI-compatible embeddings endpoint.",
+                cfg.name
+            )));
+        }
+        let base = if cfg.base_url.trim().is_empty() {
+            cfg.kind.default_base_url()
+        } else {
+            cfg.base_url.trim()
+        };
+        let url = format!("{}/embeddings", base.trim_end_matches('/'));
+        let count = inputs.len();
+        let mut http = super::transport::HttpRequest::post(
+            url,
+            serde_json::json!({ "model": model, "input": inputs }),
+        );
+        if let Some(key) = self.keys.get(&cfg.id)?.filter(|k| !k.is_empty()) {
+            http = http.header("Authorization", format!("Bearer {key}"));
+        }
+        let res = self
+            .transport
+            .send(http)
+            .await
+            .map_err(|e| AppError::Ai(format!("{}: {e}", cfg.name)))?;
+        if !(200..300).contains(&res.status) {
+            let e = super::codec::error_from(res.status, &res.body);
+            return Err(AppError::Ai(format!("{}: {e}", cfg.name)));
+        }
+        parse_embeddings(&res.body, count).map_err(|e| AppError::Ai(format!("{}: {e}", cfg.name)))
     }
 
     async fn default_model(&self, cfg: &ProviderConfig, task: Task) -> Option<String> {
