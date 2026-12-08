@@ -1,0 +1,78 @@
+.review-cards {
+  display: flex;
+  flex-direction: column;
+  width: min(640px, 94vw);
+  min-height: min(420px, 80vh);
+  max-height: 86vh;
+  padding: 0;
+  overflow: hidden;
+  outline: none;
+}
+.rc-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.rc-header h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.rc-scope {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rc-empty {
+  padding: 24px 20px;
+  line-height: 1.6;
+}
+.rc-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  overflow: auto;
+}
+.rc-card {
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  font-size: 16px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+}
+.rc-answer {
+  background: var(--bg-sidebar);
+}
+.rc-show {
+  align-self: center;
+  padding: 6px 18px;
+}
+.rc-show .muted,
+.rc-grades .muted {
+  margin-left: 6px;
+  font-size: 12px;
+}
+.rc-grades {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+.rc-grades button {
+  padding: 8px;
+}
+.rc-source {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent);
+  cursor: pointer;
+  margin-top: auto;
+  font-size: 12px;
+}

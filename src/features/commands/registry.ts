@@ -314,6 +314,20 @@ registerCommands([
     },
   },
   {
+    id: "review-flashcards",
+    label: "Review flashcards",
+    run: () => useUi.getState().open({ kind: "review" }),
+  },
+  {
+    id: "review-flashcards-note",
+    label: "Review flashcards in this note",
+    run: () => {
+      const path = useAppStore.getState().activePath;
+      if (path?.toLowerCase().endsWith(".md")) useUi.getState().open({ kind: "review", path });
+      else useAppStore.getState().notify("Open a note tagged #flashcards to review its cards.");
+    },
+  },
+  {
     id: "export-html",
     label: "Export note as HTML…",
     run: () => void import("../export/exportNote").then((m) => m.exportNoteHtml()),

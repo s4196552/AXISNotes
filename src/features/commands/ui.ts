@@ -19,6 +19,7 @@ export type Modal =
   | { kind: "import" }
   | { kind: "capture" }
   | { kind: "history"; path: string }
+  | { kind: "review"; path?: string }
   | { kind: "move"; path: string }
   | { kind: "heatmap-add"; topic: string }
   | { kind: "heatmap-topic"; paths: string[] }

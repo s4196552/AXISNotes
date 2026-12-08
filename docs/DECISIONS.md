@@ -1377,3 +1377,17 @@ This is gap 1 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
 - **Settings.** Settings → AI → Search by meaning: pick a local provider and an embedding model (for example `nomic-embed-text`), then "Build or update index". The index isn't updated automatically yet; Ask your vault uses it as last built, and words-only matching still finds new text.
 - **Not logged.** Embedding calls aren't in the AI request log. They are local-only and carry no answer.
 - **No new dependencies.** It uses `base64` and `serde_json`, which are already here.
+
+## 2026-12-09 — Spaced repetition for flashcards with FSRS (T-323)
+
+- **New dependency: `ts-fsrs` ^6.0.1 (MIT)**, the reference TypeScript FSRS scheduler from the open-spaced-repetition project. It's loaded only with the review dialog.
+- **Cards in notes, in the Obsidian Spaced Repetition plugin's syntax**, so vaults work in both apps. Only notes tagged `#flashcards` (or a nested tag such as `#flashcards/bio`) are read, so ordinary `key:: value` properties elsewhere don't become cards.
+  - `Question::Answer` makes one card.
+  - `Question:::Answer` makes two cards, one each way.
+  - A question, then a line with `?`, then the answer (up to the next blank line) makes a card over several lines; `??` also makes the reverse card.
+  - Code blocks are skipped, and a list item's marker isn't part of the card.
+  - Clozes (`==highlight==`) aren't cards yet.
+- **Review state never goes into notes.** It lives in `.axisnotes/review/cards.json`: per card, the FSRS state and its last 100 reviews (time, grade, state before, next due). The Obsidian plugin's `<!--SR:…-->` comments are neither written nor read.
+- **Identity.** A card is its note path plus a hash of its question, so editing the answer keeps the history. When a note moves, its cards are matched again by question. Cards that are gone keep their history, and the dialog says how many.
+- **Review.** The "Review flashcards" command reviews the whole vault; "Review flashcards in this note" reviews one note. Due cards come first (most overdue first), then up to 20 new ones. Space shows the answer. Keys 1–4 grade it (Again, Hard, Good, Easy), and each button shows when the card would come back. A card due again within 20 minutes returns in the same session. Fuzz is off, so intervals are predictable.
+- **Ownership.** In the suite plan, Deck owns scheduling and review history. This is the Notes-side version the human asked for. The file format is simple so Deck can take it over; nothing about it is final for Deck.

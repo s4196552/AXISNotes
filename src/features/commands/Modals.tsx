@@ -52,6 +52,7 @@ const NoteHandwriting = lazyNamed(
 );
 const NoteDiagram = lazyNamed(() => import("../diagrams/NoteDiagram"), "NoteDiagram");
 const VersionHistory = lazyNamed(() => import("../history/VersionHistory"), "VersionHistory");
+const ReviewCards = lazyNamed(() => import("../review/ReviewCards"), "ReviewCards");
 const QuickCapture = lazyNamed(() => import("../capture/QuickCapture"), "QuickCapture");
 const ImportDialog = lazyNamed(() => import("../import/ImportDialog"), "ImportDialog");
 const GettingStarted = lazyNamed(() => import("../vault/GettingStarted"), "GettingStarted");
@@ -426,6 +427,8 @@ function renderModal(modal: NonNullable<ReturnType<typeof useUi.getState>["modal
       return <ImportDialog onClose={() => useUi.getState().close()} />;
     case "history":
       return <VersionHistory path={modal.path} onClose={() => useUi.getState().close()} />;
+    case "review":
+      return <ReviewCards path={modal.path} onClose={() => useUi.getState().close()} />;
     case "capture":
       return <QuickCapture onClose={() => useUi.getState().close()} />;
     case "move":
