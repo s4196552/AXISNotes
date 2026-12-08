@@ -1363,7 +1363,7 @@ This is gap 1 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
 - **Not yet.** ```` ```base ```` code blocks inside notes, `file.ctime` and `file.size`, and the `map` view.
 - **No new dependencies.** It uses `yaml`, which is already here.
 
-## 2026-12-09: Search by meaning with a local embedding model (T-322)
+## 2026-12-09 — Search by meaning with a local embedding model (T-322)
 
 - **What.** "Ask your vault" can also find passages by meaning, not only by words. Each section of a note (the same sections "Ask your vault" already sends) is turned into a vector by an embedding model, and a question is matched by cosine similarity. Meaning matches and word matches are merged in turn, without repeats, within the existing 8,000-token passage budget. The answer cites them as `[[note#Heading]]`, as before.
 - **Only on this computer.** Embeddings go only to a local provider (Ollama, LM Studio or a localhost OpenAI-compatible endpoint), checked in Rust (`AiService::embed`). A cloud provider is refused before anything is sent, so note text never leaves the device to build the index.
