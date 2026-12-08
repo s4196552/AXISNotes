@@ -70,51 +70,17 @@ function targetBoundary(view: EditorView, x: number, y: number) {
   return { ...target, after };
 }
 
-// ---- How a dragged block looks (T-310) ----
-// Its lines fade where they were, a space eases open where it would land (the lines below
-// slide down to make room, and the old space eases shut), and once dropped it glows briefly.
-
-interface DragGap {
-  id: number;
-  after: number;
-  height: number;
-  closing: boolean;
-}
+// ---- How a dragged block looks (T-310, T-314) ----
+// Its lines fade where they were while a translucent copy follows the pointer and a thin
+// line shows where it would land (dragPreview.ts); once dropped it glows briefly.
 
 interface DragLook {
   source: { first: number; last: number } | null;
-  gaps: DragGap[];
   landed: { first: number; last: number } | null;
 }
 
-const EMPTY_LOOK: DragLook = { source: null, gaps: [], landed: null };
+const EMPTY_LOOK: DragLook = { source: null, landed: null };
 const setDragLook = StateEffect.define<Partial<DragLook>>();
-
-class GapWidget extends WidgetType {
-  constructor(
-    readonly id: number,
-    readonly height: number,
-    readonly closing: boolean,
-  ) {
-    super();
-  }
-  eq(other: GapWidget) {
-    return other.id === this.id && other.closing === this.closing;
-  }
-  toDOM() {
-    const el = document.createElement("div");
-    el.className = this.closing ? "cm-drag-gap closing" : "cm-drag-gap";
-    el.style.setProperty("--gap-h", `${this.height}px`);
-    el.setAttribute("aria-hidden", "true");
-    return el;
-  }
-  get estimatedHeight() {
-    return this.closing ? 0 : this.height;
-  }
-  ignoreEvent() {
-    return true;
-  }
-}
 
 const sourceLine = Decoration.line({ class: "cm-line-drag-source" });
 const landedLine = Decoration.line({ class: "cm-line-landed" });
@@ -142,39 +108,7 @@ function lookDecorations(state: EditorState, look: DragLook) {
   };
   lines(look.source, sourceLine);
   lines(look.landed, landedLine);
-  for (const g of look.gaps) {
-    if (g.after > doc.lines) continue;
-    const widget = new GapWidget(g.id, g.height, g.closing);
-    out.push(
-      g.after < 1
-        ? Decoration.widget({ widget, block: true, side: -1 }).range(0)
-        : Decoration.widget({ widget, block: true, side: 1 }).range(doc.line(g.after).to),
-    );
-  }
   return Decoration.set(out, true);
-}
-
-let gapIds = 0;
-
-/** Open the space for the dragged block after line `after` (null: nowhere), easing any
- *  space opened before shut. */
-function showGap(view: EditorView, after: number | null, height: number) {
-  const look = view.state.field(dragLookField, false);
-  if (!look) return;
-  const gaps = look.gaps
-    .filter((g) => !g.closing)
-    .map((g) => ({ ...g, closing: true }))
-    .concat(after === null ? [] : [{ id: ++gapIds, after, height, closing: false }]);
-  view.dispatch({ effects: setDragLook.of({ gaps }) });
-  const closing = new Set(gaps.filter((g) => g.closing).map((g) => g.id));
-  if (!closing.size) return;
-  view.dom.ownerDocument.defaultView?.setTimeout(() => {
-    const now = view.state.field(dragLookField, false);
-    if (!now?.gaps.some((g) => closing.has(g.id))) return;
-    view.dispatch({
-      effects: setDragLook.of({ gaps: now.gaps.filter((g) => !closing.has(g.id)) }),
-    });
-  }, 200);
 }
 
 class LineToolsWidget extends WidgetType {
@@ -253,7 +187,24 @@ export const blockTools = ViewPlugin.fromClass(
 
     constructor(readonly view: EditorView) {
       this.decorations = decorations(view);
+      view.contentDOM.addEventListener("pointerdown", this.tableGrip);
+      view.contentDOM.addEventListener("dblclick", this.tableGrip);
     }
+
+    /** A table's own six-dot grip (tables.ts) moves or selects the table like a block. */
+    private tableGrip = (e: Event) => {
+      const grip = (e.target as Element | null)?.closest?.(".cm-table-block-grip");
+      const table = grip?.closest<HTMLElement>(".cm-markdown-table");
+      if (!table) return;
+      let n: number;
+      try {
+        n = this.view.state.doc.lineAt(this.view.posAtDOM(table, 0)).number;
+      } catch {
+        return;
+      }
+      if (e.type === "dblclick") selectBlock(this.view, n);
+      else this.start(e as PointerEvent, n);
+    };
 
     update(update: ViewUpdate) {
       if (update.docChanged || update.state.readOnly) this.stopDrag?.();
@@ -268,6 +219,8 @@ export const blockTools = ViewPlugin.fromClass(
 
     destroy() {
       this.stopDrag?.();
+      this.view.contentDOM.removeEventListener("pointerdown", this.tableGrip);
+      this.view.contentDOM.removeEventListener("dblclick", this.tableGrip);
     }
 
     start(event: PointerEvent, n: number) {
@@ -282,40 +235,36 @@ export const blockTools = ViewPlugin.fromClass(
       let x = startX;
       let y = startY;
       let dragging = false;
-      let frame = 0;
       let preview: DragPreview | null = null;
-      /** Where the block would land now (a line boundary), as shown by the open gap. */
-      let shown: number | null = null;
-      let ghostBox: { left: number; width: number; height: number } | null = null;
+      /** Where the block would land now: after line `after`, at `y` on screen. */
+      let shown: { after: number; y: number } | null = null;
+      let ghostBox: { left: number; width: number } | null = null;
+      /** Blocks drawn by a widget (a table): faded here, as lines are by decoration. */
+      let widgets: HTMLElement[] = [];
 
       const boundary = () => {
-        // Over the space opened for the block, it stays where it would land.
-        const gap = view.contentDOM.querySelector(".cm-drag-gap:not(.closing)");
-        const g = gap?.getBoundingClientRect();
-        if (shown !== null && g && y >= g.top - 2 && y <= g.bottom + 2) return { after: shown };
         const hit = targetBoundary(view, x, y);
         return hit && (hit.after < block.first - 1 || hit.after > block.last) ? hit : null;
       };
+      /** Show the drop line where the block would land (it moves with scrolling too). */
       const paint = () => {
-        const after = boundary()?.after ?? null;
-        if (after === shown) return;
-        shown = after;
-        const { doc: text } = view.state;
-        const height =
-          view.lineBlockAt(text.line(block.last).from).bottom -
-          view.lineBlockAt(text.line(block.first).from).top;
-        showGap(view, after, height);
+        if (!dragging) return;
+        const hit = boundary();
+        if (hit?.after === shown?.after && hit?.y === shown?.y) return;
+        shown = hit;
+        preview?.line(
+          hit && ghostBox
+            ? { left: ghostBox.left, top: hit.y, length: ghostBox.width, vertical: false }
+            : null,
+        );
       };
-      const scroll = () => {
-        const rect = view.scrollDOM.getBoundingClientRect();
-        if (x >= rect.left && x <= rect.right && y >= rect.top && y <= rect.bottom) {
-          const step = y < rect.top + 30 ? -12 : y > rect.bottom - 30 ? 12 : 0;
-          if (step) {
-            view.scrollDOM.scrollTop += step;
+      let painting = 0;
+      const scrolled = () => {
+        if (!painting)
+          painting = win.requestAnimationFrame(() => {
+            painting = 0;
             paint();
-          }
-        }
-        frame = win.requestAnimationFrame(scroll);
+          });
       };
       /** The block's rendered lines and widgets, lifted together as the copy. */
       const blockElements = () => {
@@ -323,7 +272,7 @@ export const blockTools = ViewPlugin.fromClass(
         const from = text.line(block.first).from;
         const to = text.line(block.last).to;
         return [...view.contentDOM.children].filter((el): el is HTMLElement => {
-          if (!(el instanceof HTMLElement) || el.classList.contains("cm-drag-gap")) return false;
+          if (!(el instanceof HTMLElement)) return false;
           try {
             const pos = view.posAtDOM(el, 0);
             return pos >= from && pos <= to;
@@ -343,44 +292,37 @@ export const blockTools = ViewPlugin.fromClass(
           const els = blockElements();
           if (els.length) {
             const rects = els.map((el) => el.getBoundingClientRect());
-            const top = Math.min(...rects.map((r) => r.top));
-            ghostBox = {
-              left: Math.min(...rects.map((r) => r.left)),
-              width: Math.max(...rects.map((r) => r.right)) - Math.min(...rects.map((r) => r.left)),
-              height: Math.max(...rects.map((r) => r.bottom)) - top,
-            };
+            const left = Math.min(...rects.map((r) => r.left));
+            ghostBox = { left, width: Math.max(...rects.map((r) => r.right)) - left };
             preview = startDragPreview(els[0]!, startX, startY, {
               ghostOf: els,
               hideSource: false,
               maxWidth: 640,
               maxHeight: 280,
             });
+            widgets = els.filter((el) => !el.classList.contains("cm-line"));
+            for (const el of widgets) el.classList.add("cm-block-drag-source");
           }
           view.dispatch({ effects: setDragLook.of({ source: block }) });
-          frame = win.requestAnimationFrame(scroll);
         }
         e.preventDefault();
         preview?.move(x, y);
         paint();
       };
-      const stop = (dropped?: { first: number }) => {
+      const stop = (dropped = false) => {
         this.stopDrag = undefined;
-        win.cancelAnimationFrame(frame);
+        win.cancelAnimationFrame(painting);
         view.dom.classList.remove("cm-line-dragging");
+        for (const el of widgets) el.classList.remove("cm-block-drag-source");
+        widgets = [];
         win.removeEventListener("pointermove", move);
         win.removeEventListener("pointerup", up);
         win.removeEventListener("pointercancel", cancel);
         win.removeEventListener("blur", blur);
         win.removeEventListener("keydown", key, true);
-        view.scrollDOM.removeEventListener("scroll", paint);
-        if (dropped && ghostBox) {
-          // The block has moved: settle the copy onto its new place.
-          const top = view.coordsAtPos(view.state.doc.line(dropped.first).from)?.top;
-          if (top !== undefined) preview?.end(true, { ...ghostBox, top }, true);
-          else preview?.end(false);
-        } else {
-          preview?.end(false);
-        }
+        win.removeEventListener("scroll", scrolled, true);
+        // Dropped: the block is already in its new place, so the copy goes at once.
+        preview?.end(dropped);
         // Not while the editor is updating (a change to the note ends a drag from there).
         if (view.state.field(dragLookField, false)?.source)
           queueMicrotask(() => view.dispatch({ effects: setDragLook.of(EMPTY_LOOK) }));
@@ -405,7 +347,7 @@ export const blockTools = ViewPlugin.fromClass(
         view.dispatch({ ...spec, effects: setDragLook.of(EMPTY_LOOK), userEvent: "move.drop" });
         const first = view.state.doc.lineAt(view.state.selection.main.anchor).number;
         const landed = { first, last: first + block.last - block.first };
-        stop({ first });
+        stop(true);
         view.dispatch({ effects: setDragLook.of({ landed }) });
         // The moved block glows briefly where it landed.
         win.setTimeout(() => {
@@ -429,7 +371,7 @@ export const blockTools = ViewPlugin.fromClass(
       win.addEventListener("pointercancel", cancel);
       win.addEventListener("blur", blur);
       win.addEventListener("keydown", key, true);
-      view.scrollDOM.addEventListener("scroll", paint);
+      win.addEventListener("scroll", scrolled, { capture: true, passive: true });
     }
   },
   { decorations: (plugin) => plugin.decorations, provide: () => dragLookField },

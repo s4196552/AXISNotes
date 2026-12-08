@@ -1,6 +1,6 @@
-import { ensureSyntaxTree, syntaxTree } from "@codemirror/language";
 import { type EditorState, type Range, StateEffect, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, keymap, WidgetType } from "@codemirror/view";
+import { type DragPreview, startDragPreview } from "../../app/dragPreview";
 import { tokenizeInline } from "../../lib/inlineMarkdown";
 import {
   formatTable,
@@ -25,7 +25,10 @@ import {
 import { linkHost } from "./links";
 import { inlineIconElement, inlineIconTarget } from "./inlineIcons";
 import { toggleMarkInText } from "./inlineMarks";
+import { GripVertical } from "lucide-react";
+import { lucideSvg } from "./lucideSvg";
 import { TableCellMenu } from "./tableCellMenu";
+import { tableSpans } from "./tableSpans";
 import { parseMarkdownEmbed } from "../../lib/attachments";
 
 const controllers = new WeakMap<HTMLElement, TableController>();
@@ -546,42 +549,103 @@ class TableController {
       const movable = kind === "column" || index > 0;
       let dragging = false;
       let target: number | null = null;
-      const mark = (cells: HTMLElement[], value: string | null) =>
-        cells.forEach((c) => (value ? (c.dataset.drop = value) : delete c.dataset.drop));
-      const clear = () => mark([...this.root.querySelectorAll<HTMLElement>("[data-drop]")], null);
+      let x = down.clientX;
+      let y = down.clientY;
+      // Like every drag (app/dragPreview.ts, T-314): the row or column fades in place, a
+      // translucent copy follows the pointer and a line shows where it will land.
+      let preview: DragPreview | null = null;
+      const cellsOf = (at: number) => [
+        ...this.root.querySelectorAll<HTMLElement>(`[data-row][data-${kind}="${at}"]`),
+      ];
+      const fade = (on: boolean) =>
+        cellsOf(index).forEach((c) => c.classList.toggle("cm-table-drag-source", on));
+      const aim = () => {
+        const over = document.elementFromPoint(x, y)?.closest<HTMLElement>("[data-row]");
+        target = null;
+        let at = over && this.root.contains(over) ? Number(over.dataset[kind]) : NaN;
+        if (Number.isNaN(at) || (kind === "row" && at === 0) || at === index) at = NaN;
+        else target = at;
+        const table = this.root.querySelector("table")?.getBoundingClientRect();
+        const cell = target === null ? null : cellsOf(target)[0]?.getBoundingClientRect();
+        if (!table || !cell) {
+          preview?.line(null);
+          return;
+        }
+        // Past the row or column the drop lands on, on the side it moves toward.
+        const after = at > index;
+        preview?.line(
+          kind === "row"
+            ? {
+                left: table.left,
+                top: after ? cell.bottom : cell.top,
+                length: table.width,
+                vertical: false,
+              }
+            : {
+                left: after ? cell.right : cell.left,
+                top: table.top,
+                length: table.height,
+                vertical: true,
+              },
+        );
+      };
+      let frame = 0;
+      const scrolled = () => {
+        if (dragging && !frame)
+          frame = requestAnimationFrame(() => {
+            frame = 0;
+            aim();
+          });
+      };
       const move = (e: PointerEvent) => {
         if (!movable) return;
         if (!dragging && Math.hypot(e.clientX - down.clientX, e.clientY - down.clientY) < 5) return;
-        dragging = true;
-        this.root.classList.add("cm-table-dragging");
-        const over = document
-          .elementFromPoint(e.clientX, e.clientY)
-          ?.closest<HTMLElement>("[data-row]");
-        clear();
-        target = null;
-        if (!over || !this.root.contains(over)) return;
-        const at = Number(over.dataset[kind]);
-        if (kind === "row" && at === 0) return;
-        target = at;
-        const cells = [
-          ...this.root.querySelectorAll<HTMLElement>(`[data-row][data-${kind}="${at}"]`),
-        ];
-        const [lo, hi] = kind === "row" ? ["before", "after"] : ["left", "right"];
-        mark(cells, at < index ? lo! : at > index ? hi! : null);
+        x = e.clientX;
+        y = e.clientY;
+        if (!dragging) {
+          dragging = true;
+          this.root.classList.add("cm-table-dragging");
+          const cells = cellsOf(index);
+          if (cells.length)
+            preview = startDragPreview(cells[0]!, down.clientX, down.clientY, {
+              ghostOf: cells,
+              hideSource: false,
+            });
+          fade(true);
+        }
+        preview?.move(x, y);
+        aim();
       };
-      const up = () => {
+      const finish = (drop: boolean) => {
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", cancel);
+        window.removeEventListener("keydown", key, true);
+        window.removeEventListener("scroll", scrolled, true);
+        cancelAnimationFrame(frame);
         this.root.classList.remove("cm-table-dragging");
-        clear();
-        if (!dragging) open();
-        else if (target !== null && target !== index)
-          this.change((t) =>
-            kind === "row" ? moveRow(t, index, target!) : moveColumn(t, index, target!),
-          );
+        fade(false);
+        const to = drop ? target : null;
+        preview?.end(to !== null);
+        preview = null;
+        if (!dragging) {
+          if (drop) open();
+        } else if (to !== null && to !== index)
+          this.change((t) => (kind === "row" ? moveRow(t, index, to) : moveColumn(t, index, to)));
+      };
+      const up = () => finish(true);
+      const cancel = () => finish(false);
+      const key = (e: KeyboardEvent) => {
+        if (e.key !== "Escape" || !dragging) return;
+        e.preventDefault();
+        e.stopPropagation();
+        finish(false);
       };
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
+      window.addEventListener("keydown", key, true);
+      window.addEventListener("scroll", scrolled, { capture: true, passive: true });
     });
     grip.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") {
@@ -683,7 +747,16 @@ class TableController {
       });
       return button;
     };
-    this.root.replaceChildren(scroll, add("column"), add("row"));
+    // The whole table moves like any block of the note, by a six-dot grip at its top left
+    // (blockTools.ts starts that drag; T-314).
+    const move = document.createElement("button");
+    move.type = "button";
+    move.className = "cm-table-block-grip";
+    move.tabIndex = -1;
+    move.title = "Drag to move the table · Double-click to select it";
+    move.setAttribute("aria-label", "Move table");
+    move.append(lucideSvg(GripVertical, 13));
+    this.root.replaceChildren(scroll, add("column"), add("row"), move);
   }
 }
 
@@ -738,33 +811,21 @@ class SourceTableWidget extends WidgetType {
 }
 
 export function tableDecorations(state: EditorState): DecorationSet {
-  if (!state.doc.toString().includes("|")) return Decoration.none;
-  const tree = ensureSyntaxTree(state, state.doc.length, 100) ?? syntaxTree(state);
   const out: Range<Decoration>[] = [];
-  for (let n = 1; n < state.doc.lines; n++) {
-    const first = state.doc.line(n);
-    if (!first.text.includes("|") || /^ {4}|^\t/.test(first.text)) continue;
-    let excluded = false;
-    for (let node = tree.resolveInner(first.from, 1); node; node = node.parent!) {
-      if (/^(FencedCode|CodeBlock|Frontmatter|HTMLBlock)$/.test(node.name)) excluded = true;
-    }
-    if (excluded) continue;
-    const lines = [first.text, state.doc.line(n + 1).text];
-    if (!parseTable(lines)) continue;
-    let last = n + 1;
-    while (last < state.doc.lines) {
-      const text = state.doc.line(last + 1).text;
-      if (!text.trim() || !text.includes("|") || /^\s*(`{3,}|~{3,}|>)/.test(text)) break;
-      lines.push(text);
-      last++;
-    }
-    const end = state.doc.line(last).to;
+  for (const span of tableSpans(state)) {
+    const first = state.doc.line(span.first);
+    const end = state.doc.line(span.last).to;
     const source = state.field(sourceTable, false);
     if (!source || source.from !== first.from) {
-      const source = state.sliceDoc(first.from, end);
+      const lines: string[] = [];
+      for (let n = span.first; n <= span.last; n++) lines.push(state.doc.line(n).text);
       out.push(
         Decoration.replace({
-          widget: new TableWidget(source, parseTable(lines)!, state.readOnly),
+          widget: new TableWidget(
+            state.sliceDoc(first.from, end),
+            parseTable(lines)!,
+            state.readOnly,
+          ),
           block: true,
         }).range(first.from, end),
       );
@@ -775,7 +836,6 @@ export function tableDecorations(state: EditorState): DecorationSet {
         ),
       );
     }
-    n = last;
   }
   return Decoration.set(out);
 }

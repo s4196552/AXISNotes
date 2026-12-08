@@ -278,12 +278,53 @@ function openMenu(x: number, y: number, items: MenuItem[]) {
 export function dropTarget(view: EditorView, x: number, y: number) {
   const r = view.dom.getBoundingClientRect();
   if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+  const doc = view.state.doc;
+  // Measure the line or block (a table, an embed) under the pointer as drawn: the editor's
+  // height map leaves out a block widget's margins, which put every drop below a table a
+  // little off (T-314).
+  const el = renderedBlockAt(view, y);
+  if (el) {
+    try {
+      const block = view.lineBlockAt(view.posAtDOM(el, 0));
+      const box = el.getBoundingClientRect();
+      return y < box.top + box.height / 2
+        ? { after: doc.lineAt(block.from).number - 1, y: box.top }
+        : { after: doc.lineAt(block.to).number, y: box.bottom };
+    } catch {
+      // Not a block of the note: fall back to the height map.
+    }
+  }
   const top = view.documentTop;
   const block = view.lineBlockAtHeight(y - top);
-  const doc = view.state.doc;
   return y < top + block.top + block.height / 2
     ? { after: doc.lineAt(block.from).number - 1, y: top + block.top }
     : { after: doc.lineAt(block.to).number, y: top + block.bottom };
+}
+
+/** The drawn line or block widget of the note at `y` (the nearer one when `y` is in the
+ *  space between two), found by halving; null where nothing of the note is drawn. */
+function renderedBlockAt(view: EditorView, y: number): HTMLElement | null {
+  const kids = [...view.contentDOM.children].filter(
+    (el): el is HTMLElement => el instanceof HTMLElement && el.getClientRects().length > 0,
+  );
+  let lo = 0;
+  let hi = kids.length - 1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >> 1;
+    const box = kids[mid]!.getBoundingClientRect();
+    if (y < box.top) hi = mid - 1;
+    else if (y >= box.bottom) lo = mid + 1;
+    else return kids[mid]!.classList.contains("cm-gap") ? null : kids[mid]!;
+  }
+  const above = kids[hi];
+  const below = kids[lo];
+  const el =
+    above && below
+      ? y - above.getBoundingClientRect().bottom < below.getBoundingClientRect().top - y
+        ? above
+        : below
+      : (above ?? below);
+  return el && !el.classList.contains("cm-gap") ? el : null;
 }
 
 /** The nearest element that scrolls the note up and down. */

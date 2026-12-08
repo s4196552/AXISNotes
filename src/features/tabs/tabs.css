@@ -108,9 +108,9 @@
   background: var(--bg-active);
   color: var(--fg);
 }
-/* A line where a dragged tab lands, unless the tabs slide apart to show it (T-310). */
-body:not(.drag-shifting) .tab.drop-before::before,
-body:not(.drag-shifting) .tab.drop-after::after {
+/* A line where a dragged tab lands, unless the shared drop line shows it (T-314). */
+body:not(.drag-lined) .tab.drop-before::before,
+body:not(.drag-lined) .tab.drop-after::after {
   content: "";
   position: absolute;
   top: 6px;
@@ -265,7 +265,7 @@ body:not(.drag-shifting) .tab.drop-after::after {
   font-variant-numeric: tabular-nums;
   opacity: 0.85;
 }
-body:not(.drag-shifting) .tab-group-chip.drop-before::before {
+body:not(.drag-lined) .tab-group-chip.drop-before::before {
   content: "";
   position: absolute;
   left: -4px;

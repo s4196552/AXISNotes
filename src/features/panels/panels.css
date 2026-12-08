@@ -459,16 +459,16 @@ mark {
 }
 
 /* Where a dragged panel would land. */
-body:not(.drag-shifting) .sidebar-seg [data-drop="before"] {
+body:not(.drag-lined) .sidebar-seg [data-drop="before"] {
   box-shadow: inset 2px 0 0 var(--accent);
 }
-body:not(.drag-shifting) .sidebar-seg [data-drop="after"] {
+body:not(.drag-lined) .sidebar-seg [data-drop="after"] {
   box-shadow: inset -2px 0 0 var(--accent);
 }
-body:not(.drag-shifting) :is(.side-section, .side-panel)[data-drop="before"] {
+body:not(.drag-lined) :is(.side-section, .side-panel)[data-drop="before"] {
   box-shadow: inset 0 2px 0 var(--accent);
 }
-body:not(.drag-shifting) :is(.side-section, .side-panel)[data-drop="after"] {
+body:not(.drag-lined) :is(.side-section, .side-panel)[data-drop="after"] {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 [data-panel-id][data-dragging] {
@@ -574,10 +574,10 @@ body:not(.drag-shifting) :is(.side-section, .side-panel)[data-drop="after"] {
 .fav-remove:hover {
   color: var(--fg);
 }
-body:not(.drag-shifting) .fav-row[data-drop="before"] {
+body:not(.drag-lined) .fav-row[data-drop="before"] {
   box-shadow: inset 0 2px 0 var(--accent);
 }
-body:not(.drag-shifting) .fav-row[data-drop="after"] {
+body:not(.drag-lined) .fav-row[data-drop="after"] {
   box-shadow: inset 0 -2px 0 var(--accent);
 }
 .fav-row[data-dragging] {

@@ -1,6 +1,7 @@
 import { foldService } from "@codemirror/language";
 import type { EditorState, Line, Text, TransactionSpec } from "@codemirror/state";
 import { calloutBlocks, headingSectionAt, headingTitleAt, structuralLine } from "./headingSections";
+import { tableSpanAt } from "./tableSpans";
 
 // Outliner operations on plain Markdown: list items (with their nested children) and
 // heading sections can be indented, outdented, moved among siblings, folded and dragged.
@@ -95,6 +96,13 @@ export function blockAt(state: EditorState, lineNo: number): Block | null {
 /** The unit selected or moved by a line handle. It shares the folding boundaries. */
 export function handledBlockAt(state: EditorState, lineNo: number) {
   if (!structuralLine(state, lineNo)) return null;
+  // A table moves as one block (its lines show as one table: tables.ts).
+  const table = tableSpanAt(state, lineNo);
+  if (table) {
+    return table.first === lineNo
+      ? { first: table.first, last: table.last, insertAfter: table.last }
+      : null;
+  }
   const line = state.doc.line(lineNo);
   const heading = headingTitleAt(state, lineNo);
   if (heading && heading.first !== lineNo) return null;
@@ -279,6 +287,13 @@ export function moveLinesToBoundary(
   if (after < 0 || after > state.doc.lines || (after >= block.first - 1 && after <= block.last))
     return null;
   const { doc, lineBreak } = state;
+  // A table keeps a blank line between it and the text above or below it where it lands
+  // (a line right under a table would read as one of its rows; T-314).
+  const filled = (n: number) => n >= 1 && n <= doc.lines && doc.line(n).text.trim() !== "";
+  const movingTable = tableSpanAt(state, block.first) !== null;
+  const nextTo = (n: number) => filled(n) && (movingTable || tableSpanAt(state, n) !== null);
+  const before = nextTo(after) ? lineBreak : "";
+  if (before || nextTo(after + 1)) text = before + text + (nextTo(after + 1) ? lineBreak : "");
   const upward = after < block.first;
   const at = upward ? doc.line(after + 1).from : doc.line(after).to;
   const endsDocument = block.last === doc.lines;
@@ -292,7 +307,7 @@ export function moveLinesToBoundary(
   ]);
   return {
     changes,
-    selection: { anchor: changes.mapPos(at, -1) + (upward ? 0 : 1) },
+    selection: { anchor: changes.mapPos(at, -1) + (upward ? 0 : 1) + before.length },
     scrollIntoView: true,
   };
 }
