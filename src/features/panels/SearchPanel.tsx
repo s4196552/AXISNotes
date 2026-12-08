@@ -18,7 +18,7 @@ const OPERATORS: { example: string; meaning: string }[] = [
   { example: "cat OR dog", meaning: "either word" },
   { example: "task-todo:milk", meaning: "an open task (task-done:, task: for any)" },
   { example: "line:(mix flour)", meaning: "words on the same line (section: under one heading)" },
-  { example: "/\d{4}/", meaning: "a regular expression" },
+  { example: String.raw`/\d{4}/`, meaning: "a regular expression" },
   { example: "modified:day-7", meaning: "changed in the last 7 days (or >2026-12-01)" },
 ];
 

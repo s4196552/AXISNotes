@@ -85,10 +85,10 @@ describe("FileTree", () => {
     expect(useUi.getState().modal).toBeNull();
   });
   it("renders nested folders collapsed, notes without .md, other files dimmed", async () => {
-    await setup({ "School/Bio.md": "", "School/Math/Calc.md": "", "Ideas.md": "", "doc.pdf": "" });
+    await setup({ "School/Bio.md": "", "School/Math/Calc.md": "", "Ideas.md": "", "doc.zip": "" });
     expect(row("School")).toHaveAttribute("aria-expanded", "false");
     expect(row("Ideas")).toBeInTheDocument();
-    expect(row("doc.pdf")).toHaveClass("dimmed");
+    expect(row("doc.zip")).toHaveClass("dimmed");
     expect(queryRow("Bio")).toBeNull();
 
     fireEvent.click(row("School"));
@@ -145,8 +145,8 @@ describe("FileTree", () => {
   });
 
   it("opens notes and images on click but not unsupported files", async () => {
-    await setup({ "Ideas.md": "", "pic.png": "", "doc.pdf": "" });
-    fireEvent.click(row("doc.pdf"));
+    await setup({ "Ideas.md": "", "pic.png": "", "doc.zip": "" });
+    fireEvent.click(row("doc.zip"));
     expect(useAppStore.getState().activePath).toBeNull();
     fireEvent.click(row("pic.png"));
     expect(useAppStore.getState().activePath).toBe("pic.png");
