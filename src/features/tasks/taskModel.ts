@@ -3,7 +3,7 @@ import { formatDate } from "../../lib/dates";
 
 // Grouping and filtering for the tasks view.
 
-export type Bucket = "overdue" | "today" | "week" | "later" | "none" | "done";
+export type Bucket = "overdue" | "today" | "week" | "later" | "none" | "waiting" | "done";
 
 export const BUCKETS: { id: Bucket; label: string }[] = [
   { id: "overdue", label: "Overdue" },
@@ -11,6 +11,7 @@ export const BUCKETS: { id: Bucket; label: string }[] = [
   { id: "week", label: "Next 7 days" },
   { id: "later", label: "Later" },
   { id: "none", label: "No date" },
+  { id: "waiting", label: "Not started yet" },
   { id: "done", label: "Done" },
 ];
 
@@ -26,12 +27,21 @@ function addDays(date: string, days: number): string {
   return formatDate(d, "YYYY-MM-DD");
 }
 
-export function bucketOf(task: Pick<TaskRef, "done" | "due">, today: string): Bucket {
+/**
+ * Open tasks go by their due date, else their ⏳ scheduled date. A task whose 🛫 start date
+ * is still ahead waits in "Not started yet".
+ */
+export function bucketOf(
+  task: Pick<TaskRef, "done" | "due"> & { scheduled?: string | null; start?: string | null },
+  today: string,
+): Bucket {
   if (task.done) return "done";
-  if (!task.due) return "none";
-  if (task.due < today) return "overdue";
-  if (task.due === today) return "today";
-  return task.due <= addDays(today, 7) ? "week" : "later";
+  if (task.start && task.start > today) return "waiting";
+  const date = task.due ?? task.scheduled ?? null;
+  if (!date) return "none";
+  if (date < today) return "overdue";
+  if (date === today) return "today";
+  return date <= addDays(today, 7) ? "week" : "later";
 }
 
 /** Filter terms: plain words match text or path; `tag:x` and `path:x` narrow further. */

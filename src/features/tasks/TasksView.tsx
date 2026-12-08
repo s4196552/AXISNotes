@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { CalendarDays, ListChecks } from "lucide-react";
+import { AlarmClock, CalendarClock, CalendarDays, ListChecks, Repeat, Rocket } from "lucide-react";
 import { ViewHeader } from "../tabs/ViewHeader";
 import { backend, isBackendError, type TaskRef } from "../../ipc";
 import { useAppStore } from "../../app/store";
@@ -7,7 +7,8 @@ import { formatDate } from "../../lib/dates";
 import { plainInline } from "../../lib/inlineMarkdown";
 import { InlineText } from "./InlineText";
 import { type Bucket, BUCKETS, bucketOf, matchesFilter, PRIORITY } from "./taskModel";
-import { toggleTask } from "./toggleTask";
+import { setTaskDateIn, toggleTask } from "./toggleTask";
+import { taskMeta } from "../../lib/tasks";
 import { TaskTimerButton } from "../time/TimerControls";
 import "./tasks.css";
 import { openOnClick } from "../../lib/openClick";
@@ -40,7 +41,8 @@ export function TasksView() {
     const out = new Map<Bucket, TaskRef[]>(BUCKETS.map((b) => [b.id, []]));
     for (const t of tasks ?? []) {
       if (query && !matchesFilter(t, query)) continue;
-      out.get(bucketOf(t, today))!.push(t);
+      const meta = taskMeta(t.raw);
+      out.get(bucketOf({ ...t, scheduled: meta.scheduled, start: meta.start }, today))!.push(t);
     }
     return out;
   }, [tasks, query, today]);
@@ -49,14 +51,17 @@ export function TasksView() {
     .filter(([b]) => b !== "done")
     .reduce((n, [, list]) => n + list.length, 0);
 
-  async function toggle(task: TaskRef) {
+  async function run(task: TaskRef, work: () => Promise<void>) {
     setBusy(`${task.path}:${task.line}`);
     try {
-      await toggleTask(task, today);
+      await work();
     } finally {
       setBusy(null);
     }
   }
+  const toggle = (task: TaskRef) => run(task, () => toggleTask(task, today));
+  const setDue = (task: TaskRef, date: string) =>
+    run(task, () => setTaskDateIn(task, "📅", date || null));
 
   return (
     <div className="tasks-view">
@@ -86,7 +91,9 @@ export function TasksView() {
           <p className="muted tasks-empty">
             No tasks yet. Write <code>- [ ] something</code> in any note; add{" "}
             <code>📅 2026-10-01</code> for a due date and <code>⏫</code> / <code>🔼</code> /{" "}
-            <code>🔽</code> for priority.
+            <code>🔽</code> for priority, <code>⏳</code> / <code>🛫</code> for scheduled and start
+            dates, <code>🔁 every week</code> to repeat it and <code>⏰ 2026-10-01 09:00</code> for
+            a reminder.
           </p>
         )}
         {BUCKETS.filter((b) => b.id !== "done" || showDone).map(({ id, label }) => {
@@ -100,13 +107,15 @@ export function TasksView() {
               <ul>
                 {list.map((t) => {
                   const key = `${t.path}:${t.line}`;
+                  const meta = taskMeta(t.raw);
+                  const name = plainInline(t.text);
                   return (
                     <li key={key} className={t.done ? "done" : undefined}>
                       <input
                         type="checkbox"
                         checked={t.done}
                         disabled={busy === key}
-                        aria-label={`${t.done ? "Reopen" : "Complete"}: ${plainInline(t.text)}`}
+                        aria-label={`${t.done ? "Reopen" : "Complete"}: ${name}`}
                         onChange={() => void toggle(t)}
                       />
                       <span className="tasks-text">
@@ -125,10 +134,46 @@ export function TasksView() {
                           {PRIORITY[t.priority]!.mark}
                         </span>
                       )}
-                      {t.due && (
-                        <span className="tasks-due" title="Due date">
-                          <CalendarDays size={12} /> {t.due}
+                      {meta.recurrence && (
+                        <span className="tasks-chip" title={`Repeats ${meta.recurrence}`}>
+                          <Repeat size={12} /> {meta.recurrence}
                         </span>
+                      )}
+                      {meta.reminder && !t.done && (
+                        <span className="tasks-chip" title="Reminder">
+                          <AlarmClock size={12} /> {meta.reminder}
+                        </span>
+                      )}
+                      {meta.start && (
+                        <span className="tasks-chip" title="Start date">
+                          <Rocket size={12} /> {meta.start}
+                        </span>
+                      )}
+                      {meta.scheduled && (
+                        <span className="tasks-chip" title="Scheduled date">
+                          <CalendarClock size={12} /> {meta.scheduled}
+                        </span>
+                      )}
+                      {t.done ? (
+                        t.due && (
+                          <span className="tasks-due" title="Due date">
+                            <CalendarDays size={12} /> {t.due}
+                          </span>
+                        )
+                      ) : (
+                        <label
+                          className={`tasks-due${t.due ? "" : " tasks-due-empty"}`}
+                          title={t.due ? "Due date" : "Set a due date"}
+                        >
+                          <CalendarDays size={12} />
+                          <input
+                            type="date"
+                            aria-label={`Due date: ${name}`}
+                            value={t.due ?? ""}
+                            disabled={busy === key}
+                            onChange={(e) => void setDue(t, e.target.value)}
+                          />
+                        </label>
                       )}
                       {!t.done && <TaskTimerButton path={t.path} task={t.text} />}
                       <button

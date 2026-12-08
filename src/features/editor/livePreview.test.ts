@@ -1,8 +1,8 @@
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
-import type { Decoration } from "@codemirror/view";
+import { type Decoration, EditorView } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
-import { buildDecorations, CheckboxWidget, codeLanguageLabel } from "./livePreview";
+import { buildDecorations, CheckboxWidget, codeLanguageLabel, toggleTask } from "./livePreview";
 
 interface Found {
   text: string;
@@ -190,5 +190,28 @@ describe("live preview decorations", () => {
     const f = decorate("x\n> one\n> two", 1);
     expect(hidden(f)).toEqual(["> ", "> "]);
     expect(f.filter((d) => d.cls === "cm-lp-quote")).toHaveLength(2);
+  });
+});
+
+describe("ticking a task in the editor (T-317)", () => {
+  const view = (doc: string) =>
+    new EditorView({ state: EditorState.create({ doc }), parent: document.body });
+
+  it("flips a plain task's box and nothing else", () => {
+    const v = view("- [ ] Plain 📅 2026-12-08");
+    toggleTask(v, 2, "2026-12-08");
+    expect(v.state.doc.toString()).toBe("- [x] Plain 📅 2026-12-08");
+    toggleTask(v, 2, "2026-12-08");
+    expect(v.state.doc.toString()).toBe("- [ ] Plain 📅 2026-12-08");
+    v.destroy();
+  });
+
+  it("adds the next occurrence above a recurring task", () => {
+    const v = view("intro\n  - [ ] Bins 🔁 every week 📅 2026-12-08");
+    toggleTask(v, v.state.doc.line(2).from + 4, "2026-12-08");
+    expect(v.state.doc.toString()).toBe(
+      "intro\n  - [ ] Bins 🔁 every week 📅 2026-12-15\n  - [x] Bins 🔁 every week 📅 2026-12-08 ✅ 2026-12-08",
+    );
+    v.destroy();
   });
 });

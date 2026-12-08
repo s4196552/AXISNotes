@@ -1273,3 +1273,21 @@ The human asked to implement the top gaps from `docs/research/note-apps-syntax-f
 - **New dependencies:**
   - `regex` 1.x (MIT/Apache-2.0), with default features off except `std`, `perf` and `unicode`.
   - `chrono` 0.4 (MIT/Apache-2.0), with only the `clock` and `std` features, for local-midnight date bounds.
+
+## 2026-12-09 — Task start and scheduled dates, recurrence and reminders (T-317)
+
+This is gap 4 from `docs/research/note-apps-syntax-features-2026-12-08.md`, and it keeps the Obsidian Tasks emoji format so existing vaults work unchanged.
+
+- **🛫 start and ⏳ scheduled dates.** The tasks view files an open task under its due date, or its scheduled date when it has no due date. A task whose start date is still ahead goes under "Not started yet". A date picker on each open task writes or clears `📅 YYYY-MM-DD` in the note.
+- **🔁 recurrence.** It reads Obsidian Tasks rules: `every day`, `every 2 weeks`, `every other month`, `every weekday`, `every monday, friday`, `every week on tuesday and thursday`, `every year`, plus `when done`.
+  - Completing a recurring task, from the tasks view, the editor checkbox, the calendar or the dashboard, writes the next occurrence on the line above, as Obsidian Tasks does by default.
+  - The next occurrence is unticked, with no ✅ date and no block id.
+  - Its dates move on from the due date (else scheduled, else start), or from today for `when done`. Each date moves by the same number of days, and dates are counted as UTC days, so daylight saving never shifts them.
+  - Month and year steps clamp to the last day of the month.
+  - This is the only time AXISNotes adds a line to a note on its own.
+- **⏰ reminders.** The format is `⏰ YYYY-MM-DD HH:mm`, with the time optional (09:00).
+  - While the app is open, the main window shows a reminder card at that time, which opens the task when clicked.
+  - There is no polling: one timer waits for the next reminder and is reset when the vault's tasks change.
+  - A reminder missed by up to an hour still shows once. Nothing runs while the app is closed. Obsidian Tasks has no reminder syntax, so this marker is AXIS's own; other apps keep it as plain text.
+- **Index.** The Rust index leaves rule words and reminders out of task text. Schema version 4 rebuilds older indexes once. The start date, scheduled date, rule and reminder are read from the indexed raw line, so the IPC type is unchanged.
+- **No new dependencies.**

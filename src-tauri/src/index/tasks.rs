@@ -46,6 +46,34 @@ fn is_date(s: &str) -> bool {
             .all(|(i, c)| i == 4 || i == 7 || c.is_ascii_digit())
 }
 
+fn is_time(s: &str) -> bool {
+    match s.split_once(':') {
+        Some((h, m)) => {
+            (1..=2).contains(&h.len())
+                && m.len() == 2
+                && h.bytes().chain(m.bytes()).all(|c| c.is_ascii_digit())
+        }
+        None => false,
+    }
+}
+
+/// A word of an Obsidian Tasks recurrence rule (`every 2 weeks on monday, friday when done`).
+fn is_rule_word(w: &str) -> bool {
+    let w = w.strip_suffix(',').unwrap_or(w).to_ascii_lowercase();
+    const WORDS: [&str; 15] = [
+        "every", "other", "on", "the", "and", "when", "done", "day", "week", "month", "year",
+        "weekday", "weekend", "days", "weeks",
+    ];
+    const MORE: [&str; 4] = ["months", "years", "weekdays", "weekends"];
+    const DAYS: [&str; 7] = ["sun", "mon", "tues", "wednes", "thurs", "fri", "satur"];
+    WORDS.contains(&w.as_str())
+        || MORE.contains(&w.as_str())
+        || (!w.is_empty() && w.bytes().all(|c| c.is_ascii_digit()))
+        || DAYS
+            .iter()
+            .any(|d| w.strip_prefix(d).is_some_and(|r| r == "day" || r == "days"))
+}
+
 /// Parse one line as a task, or None if it isn't a list item with a checkbox.
 pub fn parse_task_line(line: &str, line_no: usize) -> Option<ParsedTask> {
     let t = line.trim_start();
@@ -99,6 +127,19 @@ pub fn parse_task_line(line: &str, line_no: usize) -> Option<ParsedTask> {
                     continue;
                 }
                 words.push(tok);
+            }
+            // `🔁 every week on monday`: the recurrence rule (T-317).
+            "🔁" if tokens.peek().is_some_and(|w| is_rule_word(w)) => {
+                while tokens.peek().is_some_and(|w| is_rule_word(w)) {
+                    tokens.next();
+                }
+            }
+            // `⏰ 2026-12-08 09:00`: a reminder, time optional.
+            "⏰" if tokens.peek().is_some_and(|d| is_date(d)) => {
+                tokens.next();
+                if tokens.peek().is_some_and(|t| is_time(t)) {
+                    tokens.next();
+                }
             }
             "🔺" | "⏫" => priority = 3,
             "🔼" => priority = 2,
@@ -190,6 +231,11 @@ mod tests {
         assert_eq!(t.text, "Pay rent");
         assert_eq!(t.due.as_deref(), Some("2026-09-30"));
         assert_eq!(t.priority, 2);
+
+        let t = task("- [ ] Water plants 🔁 every 2 weeks on monday, friday ⏰ 2026-12-08 9:30 ⏳ 2026-12-07 🛫 2026-12-01 #home").unwrap();
+        assert_eq!(t.text, "Water plants #home");
+        let t = task("- [ ] Gym 🔁 every weekday when done Bring towel").unwrap();
+        assert_eq!(t.text, "Gym Bring towel");
 
         let t = task("- [ ] odd 📅 soon due:notadate").unwrap();
         assert_eq!(t.text, "odd 📅 soon due:notadate");

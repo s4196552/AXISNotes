@@ -59,6 +59,27 @@ describe("TasksView", () => {
     await waitFor(() => expect(h.b.files()["Work.md"]).toContain(`- [ ] Standup 📅 ${today}\n`));
   });
 
+  it("adds the next occurrence of a recurring task and sets due dates", async () => {
+    await h.b.writeFile("Fit.md", `- [ ] Gym 🔁 every day 📅 ${today}\n- [ ] Later 🛫 ${day(5)}\n`);
+    useAppStore.getState().bumpIndex();
+    render(<TasksView />);
+    expect(await screen.findByText("Gym")).toBeInTheDocument();
+    expect(within(group("Not started yet")).getByText("Later")).toBeInTheDocument();
+    expect(screen.getByTitle("Repeats every day")).toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText("Complete: Gym"));
+    await waitFor(() =>
+      expect(h.b.files()["Fit.md"]).toBe(
+        `- [ ] Gym 🔁 every day 📅 ${day(1)}\n- [x] Gym 🔁 every day 📅 ${today} ✅ ${today}\n- [ ] Later 🛫 ${day(5)}\n`,
+      ),
+    );
+    fireEvent.change(await screen.findByLabelText("Due date: Laundry #home"), {
+      target: { value: day(2) },
+    });
+    await waitFor(() =>
+      expect(h.b.files()["Home/Chores.md"]).toContain(`- [ ] Laundry #home 📅 ${day(2)}\n`),
+    );
+  });
+
   it("doesn't edit a line that changed since the list was loaded", async () => {
     render(<TasksView />);
     await screen.findByText("Laundry #home");
@@ -85,6 +106,9 @@ describe("TasksView", () => {
   it("buckets and filters by rule", () => {
     expect(bucketOf({ done: false, due: day(7) }, today)).toBe("week");
     expect(bucketOf({ done: false, due: day(8) }, today)).toBe("later");
+    expect(bucketOf({ done: false, due: null, scheduled: day(-1) }, today)).toBe("overdue");
+    expect(bucketOf({ done: false, due: day(1), start: day(1) }, today)).toBe("waiting");
+    expect(bucketOf({ done: false, due: day(1), start: today }, today)).toBe("week");
     const t = {
       path: "A/B.md",
       line: 1,
