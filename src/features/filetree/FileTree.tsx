@@ -17,6 +17,7 @@ import {
   ClipboardPaste,
   Columns2,
   Copy,
+  BookOpen,
   CopyPlus,
   Cpu,
   File,
@@ -41,6 +42,7 @@ import {
   Scissors,
   Search,
   Shapes,
+  Database,
   Sheet,
   ShieldCheck,
   Smile,
@@ -1517,15 +1519,19 @@ const TreeRow = memo(function TreeRow({
       ? Sheet
       : docKind(entry.name) === "canvas"
         ? Shapes
-        : docKind(entry.name) === "image"
-          ? Image
-          : docKind(entry.name) === "media"
-            ? Film
-            : docKind(entry.name) === "web"
-              ? Globe
-              : openable
-                ? FileText
-                : File;
+        : docKind(entry.name) === "base"
+          ? Database
+          : docKind(entry.name) === "pdf"
+            ? BookOpen
+            : docKind(entry.name) === "image"
+              ? Image
+              : docKind(entry.name) === "media"
+                ? Film
+                : docKind(entry.name) === "web"
+                  ? Globe
+                  : openable
+                    ? FileText
+                    : File;
   const classes = [
     "filetree-row",
     selected && "selected",

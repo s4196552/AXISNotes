@@ -34,6 +34,7 @@ import type {
   VaultEntry,
   VaultInfo,
   VaultPassage,
+  VaultPassages,
 } from "./types";
 import { HL_END, HL_START } from "./types";
 
@@ -401,51 +402,105 @@ export function createMemoryBackend(
     return entry(p);
   };
 
+  // Version history (T-320): every earlier text that differs, newest first.
+  const versions = new Map<string, { id: string; savedMs: number; text: string }[]>();
+  let versionSeq = 0;
+  const keepVersion = (p: string, text: string) => {
+    if (!/\.(md|axgrid|axcanvas)$/i.test(p)) return false;
+    const list = versions.get(p.toLowerCase()) ?? [];
+    if (list[0]?.text === text) return false;
+    const savedMs = Date.now() + versionSeq++;
+    list.unshift({ id: String(savedMs), savedMs, text });
+    versions.set(p.toLowerCase(), list.slice(0, 100));
+    return true;
+  };
+
+  const findPassages = async (question: string, includeLocal: boolean): Promise<VaultPassages> => {
+    requireVault();
+    const terms = [
+      ...new Set(
+        question
+          .toLowerCase()
+          .split(/[^\p{L}\p{N}]+/u)
+          .filter((w) => w.length >= 3),
+      ),
+    ];
+    let folders: Record<string, string> = {};
+    try {
+      const cfg = JSON.parse(nodes.get(".axisnotes/config.json")?.content ?? "{}") as {
+        ai?: { folders?: Record<string, string> };
+      };
+      folders = cfg.ai?.folders ?? {};
+    } catch {
+      folders = {};
+    }
+    const folderRule = (path: string): AiRule => {
+      let p = path;
+      for (;;) {
+        const r = folders[p];
+        if (r === "any" || r === "local" || r === "never") return r;
+        if (r !== undefined) return "never";
+        if (!p) return "any";
+        p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
+      }
+    };
+    let leftOut = 0;
+    const passages: VaultPassage[] = [];
+    for (const n of notes()) {
+      const lower = n.text.toLowerCase();
+      if (!terms.length || !terms.some((t) => lower.includes(t))) continue;
+      const rule = stricter(folderRule(n.path), noteMark(n.path, n.text) ?? "any");
+      if (rule === "any" || (includeLocal && rule === "local"))
+        passages.push({ path: n.path, heading: null, tokens: Math.ceil(n.text.length / 4) });
+      else leftOut++;
+    }
+    return { passages, leftOut };
+  };
+  const indexedModels = new Set<string>();
+
   return {
     ...ai,
+    versionHistory: {
+      async list(path) {
+        return (versions.get(normalize(path).toLowerCase()) ?? []).map(({ id, savedMs, text }) => ({
+          id,
+          savedMs,
+          size: text.length,
+        }));
+      },
+      async read(path, id) {
+        const v = versions.get(normalize(path).toLowerCase())?.find((x) => x.id === id);
+        if (!v) fail("NotFound", `${path} version ${id}`);
+        return v!.text;
+      },
+      async snapshot(path) {
+        const n = nodes.get(normalize(path));
+        return n?.kind === "file" ? keepVersion(normalize(path), n.content) : false;
+      },
+    },
     claudeConnectorInfo: async () => null,
     // A simple stand-in for the Rust passage search: whole notes that mention a word of
     // the question (3+ letters), held to the same rules.
-    async vaultPassages(question, includeLocal) {
-      requireVault();
-      const terms = [
-        ...new Set(
-          question
-            .toLowerCase()
-            .split(/[^\p{L}\p{N}]+/u)
-            .filter((w) => w.length >= 3),
-        ),
-      ];
-      let folders: Record<string, string> = {};
-      try {
-        const cfg = JSON.parse(nodes.get(".axisnotes/config.json")?.content ?? "{}") as {
-          ai?: { folders?: Record<string, string> };
-        };
-        folders = cfg.ai?.folders ?? {};
-      } catch {
-        folders = {};
-      }
-      const folderRule = (path: string): AiRule => {
-        let p = path;
-        for (;;) {
-          const r = folders[p];
-          if (r === "any" || r === "local" || r === "never") return r;
-          if (r !== undefined) return "never";
-          if (!p) return "any";
-          p = p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "";
-        }
-      };
-      let leftOut = 0;
-      const passages: VaultPassage[] = [];
-      for (const n of notes()) {
-        const lower = n.text.toLowerCase();
-        if (!terms.length || !terms.some((t) => lower.includes(t))) continue;
-        const rule = stricter(folderRule(n.path), noteMark(n.path, n.text) ?? "any");
-        if (rule === "any" || (includeLocal && rule === "local"))
-          passages.push({ path: n.path, heading: null, tokens: Math.ceil(n.text.length / 4) });
-        else leftOut++;
-      }
-      return { passages, leftOut };
+    vaultPassages: findPassages,
+    async readFileBytes(path) {
+      const n = nodes.get(normalize(path));
+      if (n?.kind !== "file") fail("NotFound", path);
+      return new TextEncoder().encode(n!.content);
+    },
+    // Search by meaning (T-322): word matching stands in for the local embedding model.
+    semanticSearch: {
+      async index(provider, model) {
+        requireVault();
+        indexedModels.add(`${provider}/${model}`);
+        const count = notes().length;
+        return { embedded: count, reused: 0, notes: count };
+      },
+      async passages(question, provider, model, includeLocal) {
+        requireVault();
+        if (!indexedModels.has(`${provider}/${model}`))
+          return { passages: [], leftOut: 0, indexed: false };
+        return { ...(await findPassages(question, includeLocal)), indexed: true };
+      },
     },
     clipperStatus: async () => ({ ...clipper }),
     clipperSetEnabled: async (enabled) => ({ ...clipper, enabled }),
@@ -692,6 +747,7 @@ export function createMemoryBackend(
         fail("Conflict", path);
       }
       const structureChanged = !n || structureOf(p, n.content) !== structureOf(p, content);
+      if (n?.kind === "file" && n.content !== content) keepVersion(p, n.content);
       const modifiedMs = tick();
       put(p, { kind: "file", content, modifiedMs });
       return { modifiedMs, structureChanged };
@@ -929,6 +985,19 @@ export function createMemoryBackend(
         b.links.push({ line, context, embed: link.embed });
       }
       return out.sort((a, b) => (a.source < b.source ? -1 : 1));
+    },
+    async noteRecords() {
+      requireVault();
+      const uniq = (xs: string[]) => [...new Set(xs)].sort();
+      return notes()
+        .map((n) => ({
+          path: n.path,
+          mtimeMs: nodes.get(n.path)?.modifiedMs ?? 0,
+          props: { ...splitFrontmatter(n.text).props, ...inlineProperties(n.text) },
+          tags: uniq(findTags(n.text).map((t) => t.replace(/^#/, "").toLowerCase())),
+          links: uniq(findWikilinks(n.text).map((l) => l.target)),
+        }))
+        .sort((a, b) => (a.path < b.path ? -1 : 1));
     },
     async listTasks() {
       requireVault();

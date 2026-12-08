@@ -40,9 +40,20 @@ describe("attachments", () => {
   it("recognizes images and Obsidian's size syntax", () => {
     expect(isImagePath("a/b.JPG")).toBe(true);
     expect(isImagePath("a/b.md")).toBe(false);
-    expect(parseImageEmbed("cat.png|300")).toEqual({ target: "cat.png", width: 300 });
-    expect(parseImageEmbed("cat.png|300x200")).toEqual({ target: "cat.png", width: 300 });
-    expect(parseImageEmbed("cat.png|a caption")).toEqual({ target: "cat.png", width: null });
+    const plain = { invert: false };
+    expect(parseImageEmbed("cat.png|300")).toEqual({ target: "cat.png", width: 300, ...plain });
+    expect(parseImageEmbed("cat.png|300x200")).toEqual({ target: "cat.png", width: 300, ...plain });
+    expect(parseImageEmbed("cat.png|a caption")).toEqual({
+      target: "cat.png",
+      width: null,
+      ...plain,
+    });
+    // Obsidian 1.16's #invert keeps black ink readable in dark mode.
+    expect(parseImageEmbed("Drawing.png#invert|200")).toEqual({
+      target: "Drawing.png",
+      width: 200,
+      invert: true,
+    });
   });
 
   it("resolves full paths, then the note's folder, then anywhere", () => {

@@ -188,6 +188,50 @@ fn search_text_phrases_negation_props_and_paths() {
 }
 
 #[test]
+fn search_tasks_lines_sections_regex_or_and_dates() {
+    let (_d, _v, idx) = vault_with(&[
+        (
+            "Shop.md",
+            "# Shop\n- [ ] Buy milk\n- [x] Call Ada\nMix the flour.\n## Later\nwater and sugar",
+        ),
+        (
+            "Trip.md",
+            "---\nstatus: in progress\n---\nDrive 1200 km to the coast, with water.",
+        ),
+        ("Pets.md", "A dog and a cat."),
+    ]);
+    let paths = |q: &str| -> Vec<String> {
+        let mut p: Vec<String> = idx
+            .search(q, 50)
+            .unwrap()
+            .into_iter()
+            .map(|h| h.path)
+            .collect();
+        p.sort();
+        p
+    };
+    assert_eq!(paths("task-todo:milk"), vec!["Shop.md"]);
+    assert!(paths("task-done:milk").is_empty());
+    assert_eq!(paths("task-done:ada"), vec!["Shop.md"]);
+    assert_eq!(paths("task:*"), vec!["Shop.md"]);
+    assert_eq!(paths("line:(mix flour)"), vec!["Shop.md"]);
+    assert!(paths("line:(flour water)").is_empty());
+    assert_eq!(paths("section:(water sugar)"), vec!["Shop.md"]);
+    assert!(paths("section:(flour sugar)").is_empty());
+    assert_eq!(paths(r"/\d{4} km/"), vec!["Trip.md"]);
+    let hit = &idx.search(r"/\d{4} km/", 5).unwrap()[0];
+    assert!(hit.snippet.contains("\u{1}1200 km\u{2}"));
+    assert_eq!(paths("cat OR coast"), vec!["Pets.md", "Trip.md"]);
+    assert_eq!(paths(r#"[status:"in progress"]"#), vec!["Trip.md"]);
+    assert_eq!(paths("content:water"), vec!["Shop.md", "Trip.md"]);
+    // Every note was just written, so all were modified in the last day and none before 2000.
+    assert_eq!(paths("modified:day-1").len(), 3);
+    assert!(paths("modified:<2000-01-01").is_empty());
+    assert!(idx.search("/(unclosed/", 5).is_err());
+    assert!(idx.search("modified:someday", 5).is_err());
+}
+
+#[test]
 fn sync_picks_up_changes_and_deletions() {
     let (_d, v, mut idx) = vault_with(&[("a.md", "#one"), ("b.md", "")]);
     std::thread::sleep(std::time::Duration::from_millis(20));
@@ -608,4 +652,31 @@ fn sync_subtree_walks_only_that_folder() {
     std::fs::remove_dir_all(v.resolve("A").unwrap()).unwrap();
     idx.sync_subtree(&v, "A").unwrap();
     assert!(idx.note_paths_under("A").unwrap().is_empty());
+}
+
+#[test]
+fn records_have_props_tags_and_links() {
+    let (_d, _v, idx) = vault_with(&[
+        (
+            "Books/Dune.md",
+            "---
+status: reading
+rating: 5
+tags: [book]
+---
+By [[Herbert|Frank]] #SciFi ![[cover.png]]
+year:: 1965",
+        ),
+        ("Plain.md", "Nothing."),
+    ]);
+    let recs = idx.records().unwrap();
+    assert_eq!(recs.len(), 2);
+    let dune = &recs[0];
+    assert_eq!(dune.path, "Books/Dune.md");
+    assert_eq!(dune.props["status"], "reading");
+    assert_eq!(dune.props["rating"], 5);
+    assert_eq!(dune.props["year"], "1965");
+    assert_eq!(dune.tags, vec!["book", "scifi"]);
+    assert_eq!(dune.links, vec!["Herbert", "cover.png"]);
+    assert!(recs[1].tags.is_empty() && recs[1].links.is_empty());
 }

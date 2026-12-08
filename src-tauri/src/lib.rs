@@ -1,11 +1,14 @@
 mod ai;
 mod ai_commands;
 mod attachments;
+mod capture;
 mod clipboard;
 mod clipper;
 mod clipper_commands;
 mod commands;
 mod error;
+mod export;
+mod history;
 mod hub;
 mod import;
 mod index;
@@ -13,6 +16,7 @@ mod mcp;
 mod migrate;
 mod packs;
 mod pages;
+mod semantic;
 mod taskbar_icon;
 mod updates;
 mod updates_commands;
@@ -36,6 +40,8 @@ pub fn run() {
     migrate::legacy_app_dirs();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(capture::CaptureShortcut::default())
         .manage(commands::AppState::default())
         .manage(commands::DroppedFiles::default())
         .manage(taskbar_icon::TaskbarIconState::default())
@@ -84,6 +90,13 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_vault,
+            commands::note_records,
+            commands::history_list,
+            commands::history_read,
+            commands::history_snapshot,
+            commands::read_file_bytes,
+            export::export_file,
+            capture::set_capture_shortcut,
             clipboard::read_clipboard_text,
             voice::voice_support,
             voice::voice_listen_start,
@@ -143,6 +156,8 @@ pub fn run() {
             ai_commands::ai_run,
             ai_commands::ai_cancel,
             ai_commands::ai_log,
+            ai_commands::semantic_index,
+            ai_commands::semantic_passages,
             mcp::claude_connector_info,
             clipper_commands::clipper_status,
             clipper_commands::clipper_set_enabled,

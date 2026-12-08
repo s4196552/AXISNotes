@@ -37,6 +37,8 @@ import { useZenEdges } from "./app/zen";
 import { usePresence } from "./features/panels/presence";
 import { Workspace } from "./features/panes/Workspace";
 import { PluginHosts } from "./features/plugins/PluginHosts";
+import { CaptureShortcut } from "./features/capture/CaptureShortcut";
+import { TaskReminders } from "./features/tasks/TaskReminders";
 import { WindowControls } from "./features/window/WindowControls";
 import { applyWindowLogo } from "./app/windowLogo";
 import { applyVaultFonts } from "./app/vaultFonts";
@@ -311,6 +313,8 @@ export default function App() {
       <ConfigProblemBanner />
       {noteWindow === null && <AgentBridge />}
       {noteWindow === null && <PluginHosts />}
+      {noteWindow === null && <CaptureShortcut />}
+      {noteWindow === null && <TaskReminders />}
       <footer className="statusbar">
         <span>{activePath ?? ""}</span>
         {indexing && (

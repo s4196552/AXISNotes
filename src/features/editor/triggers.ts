@@ -3,6 +3,7 @@ import type { EditorView } from "@codemirror/view";
 import { backend, type NoteRef, type PropertyKey } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { formatDate, parseDate } from "../../lib/dates";
+import { naturalDate } from "../../lib/naturalDates";
 import { type BlockChoice, ensureBlockId, listBlocks, newBlockId } from "../../lib/blocks";
 import { isInlinePropertyKey, isNotePath, LIST_PREFIX, noteName } from "../../lib/markdown";
 import { renderTemplate } from "../templates/templates";
@@ -128,8 +129,10 @@ export function mentionCompletions(context: CompletionContext): CompletionResult
       : dailyLink(date, cfg.dailyFormat, cfg.dailyFolder, context.state.facet(linkHost).notes());
   const dates = mentionDates(new Date());
   // A typed date, e.g. @@2026-12-25.
-  const date = typedDate(m.query.trim());
-  if (date) dates.unshift({ label: m.query.trim(), date });
+  const date = typedDate(m.query.trim()) ?? naturalDate(m.query.trim(), new Date());
+  const typed = m.query.trim();
+  if (date && !dates.some((d) => d.label.toLowerCase() === typed.toLowerCase()))
+    dates.unshift({ label: typed, date });
   const options: Completion[] = dates.map(({ label, date }) => ({
     label,
     detail: `${formatDate(date, "ddd D MMM YYYY")}${onTask ? " · due date" : ""}`,

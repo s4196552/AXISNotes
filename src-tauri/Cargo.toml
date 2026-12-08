@@ -44,6 +44,11 @@ fontdb = { version = "0.24.0", default-features = false, features = ["fs", "memm
 semver = "1.0.28"
 zip = { version = "7.3.0", default-features = false, features = ["deflate"] }
 tempfile = "3.27.0"
+# Search: `/regex/` terms and `modified:` dates in local time (T-316).
+regex = { version = "1.13.1", default-features = false, features = ["std", "perf", "unicode"] }
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
+# Quick capture: a system-wide shortcut that brings up the capture box (T-318).
+tauri-plugin-global-shortcut = "~2.3.2"
 
 [target.'cfg(windows)'.dependencies]
 png = "0.18.1"

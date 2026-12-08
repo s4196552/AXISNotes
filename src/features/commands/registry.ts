@@ -5,6 +5,7 @@ import { effectiveMode } from "../../app/appearance";
 import { useTimer } from "../time/timer";
 import {
   copyBlockLink,
+  newBase,
   newCanvas,
   newGrid,
   newNote,
@@ -301,6 +302,47 @@ registerCommands([
   { id: "stop-timer", label: "Stop timer", run: () => void useTimer.getState().stop() },
   { id: "new-grid", label: "New grid (spreadsheet)", run: () => void newGrid() },
   { id: "new-canvas", label: "New canvas (whiteboard)", run: () => void newCanvas() },
+  { id: "new-base", label: "New base (database view)", run: () => void newBase() },
+  {
+    id: "version-history",
+    label: "Show version history",
+    run: () => {
+      const path = useAppStore.getState().activePath;
+      if (path && /\.(md|axgrid|axcanvas)$/i.test(path))
+        useUi.getState().open({ kind: "history", path });
+      else useAppStore.getState().notify("Open a note, grid or canvas to see its history.");
+    },
+  },
+  {
+    id: "review-flashcards",
+    label: "Review flashcards",
+    run: () => useUi.getState().open({ kind: "review" }),
+  },
+  {
+    id: "review-flashcards-note",
+    label: "Review flashcards in this note",
+    run: () => {
+      const path = useAppStore.getState().activePath;
+      if (path?.toLowerCase().endsWith(".md")) useUi.getState().open({ kind: "review", path });
+      else useAppStore.getState().notify("Open a note tagged #flashcards to review its cards.");
+    },
+  },
+  {
+    id: "export-html",
+    label: "Export note as HTML…",
+    run: () => void import("../export/exportNote").then((m) => m.exportNoteHtml()),
+  },
+  {
+    id: "print-note",
+    label: "Print note or save as PDF…",
+    run: () => void import("../export/exportNote").then((m) => m.printNote()),
+  },
+  {
+    id: "quick-capture",
+    label: "Quick capture",
+    shortcut: { key: "n", mod: true, shift: true },
+    run: () => useAppStore.getState().vault && useUi.getState().open({ kind: "capture" }),
+  },
   {
     id: "daily",
     label: "Open today's daily note",

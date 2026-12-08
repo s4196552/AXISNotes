@@ -6,7 +6,8 @@ import type { AiRunRequest } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
 import { AskAi } from "./AskAi";
-import { citeOf, citesPassage, passageSummary } from "./vaultAsk";
+import { citeOf, citesPassage, mergePassages, passageSummary } from "./vaultAsk";
+import { SemanticSettings } from "./SemanticSettings";
 
 const h = vi.hoisted(() => ({ b: null as unknown as MemoryBackend, followLink: vi.fn() }));
 vi.mock("../../ipc", async (orig) => {
@@ -121,5 +122,79 @@ describe("Ask your vault", () => {
       "Only notes the AI may not read (1) match this question.",
     );
     expect(sent).toHaveLength(0);
+  });
+});
+
+describe("search by meaning", () => {
+  const useMeaning = () =>
+    useConfig.getState().update((c) => ({
+      ...c,
+      ai: { ...c.ai, semantic: { provider: "ollama", model: "nomic-embed-text" } },
+    }));
+
+  it("merges meaning and word matches in turn, without repeats, within the budget", () => {
+    const p = (path: string, tokens = 10) => ({ path, heading: null, tokens });
+    expect(
+      mergePassages([p("A.md"), p("B.md")], [p("B.md"), p("C.md"), p("D.md")]).map((x) => x.path),
+    ).toEqual(["A.md", "B.md", "C.md", "D.md"]);
+    expect(
+      mergePassages([p("A.md", 6)], [p("B.md", 6), p("C.md", 3)], 10).map((x) => x.path),
+    ).toEqual(["A.md", "C.md"]);
+  });
+
+  it("adds passages found by meaning once the index is built, and says when it isn't", async () => {
+    await useMeaning();
+    render(<AskAi vault onClose={() => {}} />);
+    ask("mitochondria");
+    await waitFor(() => expect(sent).toHaveLength(1));
+    // Not built yet: words only, and the dialog says so.
+    expect(sent[0]!.passages).toEqual([{ path: "School/Bio.md", heading: null }]);
+    expect(await screen.findByText(/build the meaning index/)).toBeInTheDocument();
+
+    await h.b.semanticSearch!.index("ollama", "nomic-embed-text");
+    const passages = vi.spyOn(h.b.semanticSearch!, "passages").mockResolvedValue({
+      passages: [{ path: "Cooking.md", heading: null, tokens: 3 }],
+      leftOut: 0,
+      indexed: true,
+    });
+    fireEvent.click(await screen.findByRole("button", { name: /New question/ }));
+    ask("what powers cells?");
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(passages).toHaveBeenCalledWith(
+      "what powers cells?",
+      "ollama",
+      "nomic-embed-text",
+      false,
+    );
+    expect(sent[1]!.passages!.map((p) => p.path)).toContain("Cooking.md");
+
+    // Turned off: words only.
+    fireEvent.click(await screen.findByRole("button", { name: /New question/ }));
+    fireEvent.click(screen.getByLabelText("Match by meaning"));
+    ask("mitochondria");
+    await waitFor(() => expect(sent).toHaveLength(3));
+    expect(passages).toHaveBeenCalledTimes(1);
+  });
+
+  it("offers only providers on this computer and builds the index from Settings", async () => {
+    const view = await h.b.aiSettings();
+    const { rerender } = render(<SemanticSettings view={view} />);
+    const select = screen.getByLabelText("Embedding provider");
+    expect(
+      within(select)
+        .getAllByRole("option")
+        .map((o) => o.textContent),
+    ).toEqual(["Off", "Ollama"]);
+    fireEvent.change(select, { target: { value: "ollama" } });
+    fireEvent.change(screen.getByLabelText("Embedding model"), {
+      target: { value: "nomic-embed-text" },
+    });
+    rerender(<SemanticSettings view={view} />);
+    expect(useConfig.getState().config.ai.semantic).toEqual({
+      provider: "ollama",
+      model: "nomic-embed-text",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Build or update index" }));
+    expect(await screen.findByRole("status")).toHaveTextContent("Up to date: 4 notes.");
   });
 });

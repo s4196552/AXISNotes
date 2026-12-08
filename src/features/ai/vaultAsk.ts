@@ -1,4 +1,4 @@
-import type { PassageRef } from "../../ipc";
+import type { PassageRef, VaultPassage } from "../../ipc";
 
 // "Ask your vault": the parts of notes that answer a question are found by the Rust
 // index (`vault_passages`), sent as passages the Rust layer re-reads and checks, and the
@@ -40,4 +40,32 @@ export function passageSummary(passages: PassageRef[]): string {
   const notes = new Set(passages.map((p) => p.path)).size;
   const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
   return `${plural(passages.length, "passage")} from ${plural(notes, "note")}`;
+}
+
+/** Tokens of passages one question sends, at most (`VAULT_PASSAGE_TOKENS` in Rust). */
+export const PASSAGE_BUDGET = 8000;
+
+/**
+ * Passages found by meaning and by words, taken in turn (best of each first), without
+ * repeats, within `budget` tokens.
+ */
+export function mergePassages(
+  byMeaning: VaultPassage[],
+  byWords: VaultPassage[],
+  budget = PASSAGE_BUDGET,
+): VaultPassage[] {
+  const out: VaultPassage[] = [];
+  const seen = new Set<string>();
+  let used = 0;
+  for (let i = 0; i < Math.max(byMeaning.length, byWords.length); i++) {
+    for (const p of [byMeaning[i], byWords[i]]) {
+      if (!p) continue;
+      const key = `${p.path}\n${p.heading ?? ""}`;
+      if (seen.has(key) || used + p.tokens > budget) continue;
+      seen.add(key);
+      used += p.tokens;
+      out.push(p);
+    }
+  }
+  return out;
 }

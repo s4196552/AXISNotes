@@ -4,6 +4,7 @@
 pub mod graph;
 pub mod parse;
 pub mod passages;
+pub mod records;
 pub mod rename;
 pub mod search;
 pub mod tasks;
@@ -20,7 +21,8 @@ use crate::error::{AppError, AppResult};
 use crate::vault::{modified_ms, Vault, Walk, META_DIR};
 
 // 3: inline `key:: value` properties are indexed (rebuilds older indexes once).
-const SCHEMA_VERSION: i32 = 3;
+// 4: task text leaves out 🔁 recurrence rules and ⏰ reminders (T-317).
+const SCHEMA_VERSION: i32 = 4;
 
 const SCHEMA: &str = "
 CREATE TABLE notes(

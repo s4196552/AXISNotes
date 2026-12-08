@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
 import { HL_END, HL_START } from "../../ipc";
 import { useAppStore } from "../../app/store";
+import { DEFAULT_CONFIG, useConfig } from "../../app/config";
 import { cleanSnippet, headingAt } from "../../lib/searchText";
 import { SearchPanel } from "./SearchPanel";
 
@@ -74,5 +75,27 @@ describe("readable search results", () => {
     await waitFor(() =>
       expect(screen.queryByRole("list", { name: "Search operators" })).toBeNull(),
     );
+  });
+
+  it("saves a search, lists it under an empty box, and removes it", async () => {
+    let config = { ...DEFAULT_CONFIG };
+    useConfig.setState({
+      config,
+      update: async (fn) => {
+        config = fn(config);
+        useConfig.setState({ config });
+      },
+    });
+    render(<SearchPanel />);
+    const box = screen.getByRole("searchbox", { name: "Search notes" });
+    fireEvent.change(box, { target: { value: "tag:bio" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save this search" }));
+    expect(useConfig.getState().config.savedSearches).toEqual(["tag:bio"]);
+    expect(screen.getByRole("button", { name: "Remove saved search" })).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "" } });
+    const saved = screen.getByRole("list", { name: "Saved searches" });
+    expect(saved).toHaveTextContent("tag:bio");
+    fireEvent.click(screen.getByRole("button", { name: "Remove saved search tag:bio" }));
+    expect(useConfig.getState().config.savedSearches).toEqual([]);
   });
 });

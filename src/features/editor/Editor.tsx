@@ -69,6 +69,7 @@ import { configuredSpellcheck, recheck, type SpellingFix, spellingAt } from "../
 import { bionicReading } from "./bionic";
 import { headingIndicator } from "./headingIndicator";
 import { mermaidBlocks } from "../diagrams/mermaidBlocks";
+import { queryBlocks } from "./queryBlocks";
 import { heatmapBlocks } from "../comprehension/heatmapBlock";
 import { studyBlocks } from "../studyBlocks/studyBlocks";
 import "../diagrams/diagrams.css";
@@ -463,6 +464,7 @@ export function Editor({ path }: EditorProps) {
             obsidianSyntax,
             toggles,
             mermaidBlocks,
+            queryBlocks,
             heatmapBlocks,
             studyBlocks,
             math,

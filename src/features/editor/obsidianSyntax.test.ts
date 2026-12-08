@@ -2,7 +2,61 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { EditorSelection, EditorState } from "@codemirror/state";
 import type { Decoration } from "@codemirror/view";
 import { describe, expect, it } from "vitest";
-import { buildObsidian, calloutKind } from "./obsidianSyntax";
+import { buildObsidian, calloutKind, footnotes, highlightColor } from "./obsidianSyntax";
+
+function widgets(doc: string, cursor = doc.length) {
+  const state = EditorState.create({
+    doc,
+    selection: EditorSelection.cursor(cursor),
+    extensions: [markdown({ base: markdownLanguage })],
+  });
+  const out: string[] = [];
+  buildObsidian(state, [{ from: 0, to: doc.length }]).between(
+    0,
+    doc.length,
+    (f, t, d: Decoration) => {
+      const w = (d.spec as { widget?: { n?: number; label?: string; tip?: string } }).widget;
+      if (w?.n !== undefined) out.push(`ref ${w.n} "${w.tip}" ${state.sliceDoc(f, t)}`);
+      else if (w?.label !== undefined && w.label.endsWith("."))
+        out.push(`def ${w.label} ${state.sliceDoc(f, t)}`);
+    },
+  );
+  return out;
+}
+
+describe("Obsidian colours and footnotes", () => {
+  it("colours ==🔴text== and hides the emoji with the markers", () => {
+    expect(highlightColor("🔴Important")).toBe("🔴");
+    expect(highlightColor("Important")).toBeNull();
+    expect(decos("a ==🔵note== b\n\nend")).toEqual([
+      "hide:==🔵",
+      "cm-lp-highlight hl-blue:note",
+      "hide:==",
+    ]);
+  });
+
+  it("numbers footnotes in order of reference and finds their text", () => {
+    const doc = "One[^b] two^[inline] three[^a] again[^b]\n\n[^a]: Alpha\n[^b]: Beta";
+    const notes = footnotes(EditorState.create({ doc }).doc);
+    expect([...notes.numbers]).toEqual([
+      ["b", 1],
+      ["a", 3],
+    ]);
+    expect([...notes.inline.values()]).toEqual([2]);
+    expect(notes.text.get("a")).toBe("Alpha");
+    expect(widgets(doc, doc.length)).toEqual([
+      'ref 1 "Beta" [^b]',
+      'ref 2 "inline" ^[inline]',
+      'ref 3 "Alpha" [^a]',
+      'ref 1 "Beta" [^b]',
+      "def 3. [^a]: ",
+    ]);
+  });
+
+  it("leaves footnotes in code alone", () => {
+    expect(widgets("```\nx[^1]\n```\n\nend")).toEqual([]);
+  });
+});
 
 function decos(doc: string, cursor = doc.length) {
   const state = EditorState.create({

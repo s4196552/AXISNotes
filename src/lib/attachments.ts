@@ -28,11 +28,20 @@ export function attachmentFolderFor(path: string): string {
   return dir ? `${dir}/attachments` : "attachments";
 }
 
-/** Split `photo.png|300` into the target and an optional width in pixels. */
-export function parseImageEmbed(inner: string): { target: string; width: number | null } {
-  const [target = "", size = ""] = inner.split("|");
+/**
+ * Split `photo.png|300` into the target and an optional width in pixels. Obsidian's
+ * `photo.png#invert` (black ink kept readable in dark mode) is taken off the target.
+ */
+export function parseImageEmbed(inner: string): {
+  target: string;
+  width: number | null;
+  invert: boolean;
+} {
+  const [raw = "", size = ""] = inner.split("|");
   const w = /^\s*(\d{1,4})(?:x\d{1,4})?\s*$/.exec(size);
-  return { target: target.trim(), width: w ? Number(w[1]) : null };
+  const invert = /#invert\s*$/i.test(raw);
+  const target = (invert ? raw.replace(/#invert\s*$/i, "") : raw).trim();
+  return { target, width: w ? Number(w[1]) : null, invert };
 }
 
 function allFiles(tree: VaultEntry | null): string[] {

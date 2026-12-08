@@ -1,6 +1,8 @@
 import { create } from "zustand";
 import { backend, isBackendError, type NoteRef, type VaultEntry, type VaultInfo } from "../ipc";
 import { parseWikilinkInner } from "../lib/markdown";
+import { docKind } from "../lib/fileKinds";
+import { resolveMedia } from "../lib/attachments";
 import { useConfig } from "./config";
 import { noteWindowPath } from "./windows";
 import { markNewVault, rememberVault } from "./recentVaults";
@@ -466,6 +468,16 @@ export const useAppStore = create<AppState>((set, get) => ({
     if (link.block) target.block = link.block;
     try {
       let path = await backend.resolveLink(link.target, from);
+      // The index knows notes; a PDF, image or other file is found in the tree, like an
+      // embed's target. A missing one is reported, never created as `name.pdf.md`.
+      const kind = docKind(link.target);
+      if (!path && kind && kind !== "markdown") {
+        path = resolveMedia(link.target, from, get().tree);
+        if (!path && kind !== "grid" && kind !== "canvas" && kind !== "base") {
+          set({ error: `Couldn't find ${link.target}` });
+          return;
+        }
+      }
       if (!path) {
         const clean = link.target.replace(/^\/+/, "").replace(/\.md$/i, "");
         path = `${clean}.md`;

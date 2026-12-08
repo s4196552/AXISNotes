@@ -8,6 +8,9 @@ import { LogicalSize } from "@tauri-apps/api/dpi";
 import { Image } from "@tauri-apps/api/image";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
+  NoteVersion,
+  SemanticBuildReport,
+  SemanticPassages,
   AgentMessage,
   AgentView,
   AiRunResult,
@@ -32,6 +35,8 @@ export const VAULT_CHANGED_EVENT = "vault://changed";
 export const INDEX_PROGRESS_EVENT = "index://progress";
 export const AI_DELTA_EVENT = "ai://delta";
 export const CLIPPED_EVENT = "clipper://clipped";
+/** src-tauri/src/capture.rs: the quick-capture shortcut was pressed. */
+export const QUICK_CAPTURE_EVENT = "quick-capture";
 export const FILES_DROPPED_EVENT = "attachments://dropped";
 export const IMPORT_PROGRESS_EVENT = "import://progress";
 export const AGENT_WINDOW = "agent";
@@ -151,6 +156,7 @@ export function createTauriBackend(): Backend {
     listAxisFiles: (subdir) => invoke("list_axis_files", { subdir }),
     graph: () => invoke("graph"),
     listTasks: () => invoke("list_tasks"),
+    noteRecords: () => invoke("note_records"),
     timeEntries: () => invoke("time_entries"),
     aiSettings: () => invoke("ai_settings"),
     aiSubscriptionSignIn: (providerId) => invoke("ai_subscription_sign_in", { providerId }),
@@ -279,6 +285,25 @@ export function createTauriBackend(): Backend {
       isFullscreen: () => getCurrentWindow().isFullscreen(),
       startDragging: () => getCurrentWindow().startDragging(),
       onResized: (cb) => getCurrentWindow().onResized(() => cb()),
+    },
+    versionHistory: {
+      list: (path) => invoke<NoteVersion[]>("history_list", { path }),
+      read: (path, id) => invoke<string>("history_read", { path, id }),
+      snapshot: (path) => invoke<boolean>("history_snapshot", { path }),
+    },
+    readFileBytes: async (path) =>
+      new Uint8Array(await invoke<ArrayBuffer>("read_file_bytes", { path })),
+    semanticSearch: {
+      index: (provider, model) =>
+        invoke<SemanticBuildReport>("semantic_index", { provider, model }),
+      passages: (question, provider, model, includeLocal) =>
+        invoke<SemanticPassages>("semantic_passages", { question, provider, model, includeLocal }),
+    },
+    exportFile: (fileName, content) => invoke<string | null>("export_file", { fileName, content }),
+    // Quick capture's system-wide shortcut (T-318).
+    quickCapture: {
+      setShortcut: (accelerator) => invoke<void>("set_capture_shortcut", { accelerator }),
+      onRequested: (cb) => listen(QUICK_CAPTURE_EVENT, () => cb()),
     },
     // "Open in new window" (T-287): this same app with `?note=<path>`, framed like the main
     // window. Its capability is the main window's (capabilities/default.json, "note-*").

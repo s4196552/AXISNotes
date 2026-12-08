@@ -760,6 +760,9 @@ function Daily({ config, set }: SectionProps) {
     set((c) => ({ ...c, dailyNotes: { ...c.dailyNotes, ...patch } }));
   const setHome = (patch: Partial<AxisConfig["home"]>) =>
     set((c) => ({ ...c, home: { ...c.home, ...patch } }));
+  const cap = config.capture;
+  const setCapture = (patch: Partial<AxisConfig["capture"]>) =>
+    set((c) => ({ ...c, capture: { ...c.capture, ...patch } }));
   return (
     <>
       <Field label="Folder">
@@ -812,6 +815,48 @@ function Daily({ config, set }: SectionProps) {
           aria-label="Show Home when the last tab closes"
           checked={config.home.onLastTabClose}
           onChange={(e) => setHome({ onLastTabClose: e.target.checked })}
+        />
+      </Field>
+      <h3>Quick capture</h3>
+      <Field label="Capture to" hint="Ctrl+Shift+N opens the capture box in the app.">
+        <select
+          aria-label="Capture to"
+          value={cap.destination}
+          onChange={(e) =>
+            setCapture({ destination: e.target.value === "note" ? "note" : "daily" })
+          }
+        >
+          <option value="daily">Today&apos;s daily note</option>
+          <option value="note">An inbox note</option>
+        </select>
+      </Field>
+      {cap.destination === "note" && (
+        <Field label="Inbox note" hint="Made when it doesn't exist yet.">
+          <input
+            aria-label="Inbox note"
+            placeholder="Inbox.md"
+            defaultValue={cap.note}
+            onBlur={(e) => setCapture({ note: e.target.value.trim() || "Inbox.md" })}
+          />
+        </Field>
+      )}
+      <Field label="Under heading" hint="Empty adds to the end of the note.">
+        <input
+          aria-label="Capture heading"
+          placeholder="## Inbox"
+          defaultValue={cap.heading}
+          onBlur={(e) => setCapture({ heading: e.target.value.trim() })}
+        />
+      </Field>
+      <Field
+        label="System-wide shortcut"
+        hint="Works from any app while AXISNotes runs, e.g. Ctrl+Alt+N. Empty turns it off."
+      >
+        <input
+          aria-label="Quick capture system-wide shortcut"
+          placeholder="Ctrl+Alt+N"
+          defaultValue={cap.globalShortcut}
+          onBlur={(e) => setCapture({ globalShortcut: e.target.value.trim() })}
         />
       </Field>
     </>

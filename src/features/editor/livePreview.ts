@@ -1,3 +1,4 @@
+import { nextOccurrence, setTaskDone } from "../../lib/tasks";
 import { ensureSyntaxTree, LanguageDescription, syntaxTree } from "@codemirror/language";
 import { codeColor, codeColorClass } from "./codeColors";
 import { languages } from "@codemirror/language-data";
@@ -166,11 +167,29 @@ export class CheckboxWidget extends WidgetType {
   }
 }
 
-/** Flip `[ ]` <-> `[x]` for the task marker starting at `markerFrom`. */
-export function toggleTask(view: EditorView, markerFrom: number) {
+/**
+ * Flip `[ ]` <-> `[x]` for the task marker starting at `markerFrom`. Ticking a recurring (🔁)
+ * task also stamps ✅ today and puts its next occurrence on the line above (Obsidian Tasks).
+ */
+export function toggleTask(view: EditorView, markerFrom: number, today = todayIso()) {
   const inner = view.state.sliceDoc(markerFrom + 1, markerFrom + 2);
   const next = inner === " " ? "x" : " ";
+  const line = view.state.doc.lineAt(markerFrom);
+  const following = next === "x" ? nextOccurrence(line.text, today) : null;
+  if (following) {
+    const done = setTaskDone(line.text, true, today);
+    view.dispatch({
+      changes: { from: line.from, to: line.to, insert: `${following}\n${done}` },
+    });
+    return;
+  }
   view.dispatch({ changes: { from: markerFrom + 1, to: markerFrom + 2, insert: next } });
+}
+
+function todayIso(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
 const hide = Decoration.replace({});

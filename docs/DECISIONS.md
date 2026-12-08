@@ -1262,3 +1262,145 @@ The human asked for an optional AXISLibrary plugin for movies, shows and books, 
 - **Renaming:** a new title in the Edit dialog renames the note through `renameEntry`, so links to it follow.
 - **Off by default** like the other T-309 plugins. While off, the view shows a "turned off" message and reads nothing, and the ribbon button and commands are unavailable. Turning it off keeps the notes and settings.
 - **No new dependencies.**
+
+## 2026-12-08 — Search operators like Obsidian's, and saved searches (T-316)
+
+The human asked to implement the top gaps from `docs/research/note-apps-syntax-features-2026-12-08.md`. This is gap 6, search upgrades.
+
+- **The added operators use Obsidian's syntax:** `content:`, `task:`/`task-todo:`/`task-done:`, `line:(…)`, `section:(…)`, `[property]`/`[property:value]`, `OR`, `/regex/`, and `modified:` with Logseq/Joplin-style relative dates (`day-7`, `week-1`, `month-1`, `year-1`, `YYYY-MM-DD`, `YYYYMMDD`).
+- **FTS5 narrows first.** Line, section and regex terms are checked on the candidate bodies afterwards. A regex term is limited in size, and an invalid pattern returns an error instead of an empty list.
+- **Saved searches** are kept in `.axis/config.json` as `savedSearches`, up to 50 of them.
+- **New dependencies:**
+  - `regex` 1.x (MIT/Apache-2.0), with default features off except `std`, `perf` and `unicode`.
+  - `chrono` 0.4 (MIT/Apache-2.0), with only the `clock` and `std` features, for local-midnight date bounds.
+
+## 2026-12-09 — Task start and scheduled dates, recurrence and reminders (T-317)
+
+This is gap 4 from `docs/research/note-apps-syntax-features-2026-12-08.md`, and it keeps the Obsidian Tasks emoji format so existing vaults work unchanged.
+
+- **🛫 start and ⏳ scheduled dates.** The tasks view files an open task under its due date, or its scheduled date when it has no due date. A task whose start date is still ahead goes under "Not started yet". A date picker on each open task writes or clears `📅 YYYY-MM-DD` in the note.
+- **🔁 recurrence.** It reads Obsidian Tasks rules: `every day`, `every 2 weeks`, `every other month`, `every weekday`, `every monday, friday`, `every week on tuesday and thursday`, `every year`, plus `when done`.
+  - Completing a recurring task, from the tasks view, the editor checkbox, the calendar or the dashboard, writes the next occurrence on the line above, as Obsidian Tasks does by default.
+  - The next occurrence is unticked, with no ✅ date and no block id.
+  - Its dates move on from the due date (else scheduled, else start), or from today for `when done`. Each date moves by the same number of days, and dates are counted as UTC days, so daylight saving never shifts them.
+  - Month and year steps clamp to the last day of the month.
+  - This is the only time AXISNotes adds a line to a note on its own.
+- **⏰ reminders.** The format is `⏰ YYYY-MM-DD HH:mm`, with the time optional (09:00).
+  - While the app is open, the main window shows a reminder card at that time, which opens the task when clicked.
+  - There is no polling: one timer waits for the next reminder and is reset when the vault's tasks change.
+  - A reminder missed by up to an hour still shows once. Nothing runs while the app is closed. Obsidian Tasks has no reminder syntax, so this marker is AXIS's own; other apps keep it as plain text.
+- **Index.** The Rust index leaves rule words and reminders out of task text. Schema version 4 rebuilds older indexes once. The start date, scheduled date, rule and reminder are read from the indexed raw line, so the IPC type is unchanged.
+- **No new dependencies.**
+
+## 2026-12-09 — Quick capture and natural-language dates (T-318)
+
+This is gap 10 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **Quick capture** opens with Ctrl+Shift+N in the app, or the "Quick capture" command.
+  - Enter saves; Shift+Enter adds a line.
+  - The capture goes to today's daily note (the default; it's created from the daily template when missing) or to an inbox note (created when missing). It goes under a chosen heading if one is set (the heading is made when missing), otherwise at the end of the note.
+  - It's written as a `- 14:05 text` bullet or a `- [ ] text` task, with further lines indented. It's plain Markdown, and existing lines are never changed.
+  - The settings live in Settings → Home & daily notes and are saved in `.axis/config.json` as `capture`.
+- **System-wide shortcut.**
+  - **Off by default.** The user can set one such as `Ctrl+Alt+N`.
+  - The main window registers it through `set_capture_shortcut` and replaces it when it changes. Pressing it brings the window forward and opens the capture box.
+  - Nothing is registered while it's empty. If another app has the shortcut, the error is shown.
+  - **New dependency:** `tauri-plugin-global-shortcut` ~2.3.2 (MIT/Apache-2.0; 2.4 needs tauri 2.12, ahead of the app's `@tauri-apps/api` 2.11, which the build refuses), with `global-hotkey` (MIT/Apache-2.0) and, on Linux, `x11rb` (MIT/Apache-2.0). It's used from Rust only, so no webview permission is granted.
+- **Dates in the `@@` menu** now also accept phrases: `friday`, `next friday`, `last monday`, `in 3 days`, `2 weeks ago`, `next month`, `end of month`, `dec 25` (rolling to next year when past) and `25th of december 2027`. They still write the same daily-note link, or `📅 date` on a task line.
+
+## 2026-12-09 — Export notes to HTML, and print or save as PDF (T-319)
+
+This is gap 2 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **Commands:** "Export note as HTML…" and "Print note or save as PDF…".
+  - Both render the note to one self-contained page: Markdown plus wikilinks (shown as link text) and `![[embeds]]`.
+    - Images are inlined as data URLs.
+    - Notes, headings and blocks are embedded up to two levels deep, with no loops.
+  - They also render `==highlights==` (including the coloured ones), math (KaTeX as MathML, so no fonts or stylesheet are needed), `> [!callouts]`, footnotes (`[^a]` and `^[inline]`), tags, mermaid diagrams (as SVG, light theme), and drop `%%comments%%` and frontmatter.
+  - A light, print-friendly stylesheet is built in.
+- **Safety.** The page has no scripts. Scripts, frames, event handlers and `javascript:` URLs from raw HTML in a note are removed. Printing happens in a hidden frame that doesn't allow scripts.
+- **HTML export** asks where to save with the system Save dialog, run from Rust (`export_file`). The page never names a path, so it can't write anywhere the user didn't choose.
+- **PDF** goes through the system print dialog's Save as PDF. Writing a PDF directly would need a second hidden webview driven over WebView2's PrintToPdf, which is a possible follow-up.
+- **New dependency:** `marked` 16 (MIT), the version mermaid already installs, so nothing new is downloaded. It loads only when exporting.
+
+## 2026-12-09 — Version history with changes and restore (T-320)
+
+This is gap 3 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **Kept outside the notes**, in `<vault>/.axisnotes/history/<hash of path>/`, which holds `path.txt` plus one `<unix ms>.txt` per version. The folder is hidden, so it isn't indexed or watched. Notes stay plain files, and other apps never see the history.
+- **When versions are kept.** Before the app saves over a note, grid or canvas, Rust keeps the text on disk.
+  - This happens only if the newest kept version is at least 5 minutes old and differs, so an editing session keeps one version every few minutes rather than one per keystroke.
+  - Each file keeps at most 100 versions, and files over 4 MB are skipped.
+  - Keeping a version never stops a save.
+  - Edits made by other apps aren't captured (only the app's own saves are).
+- **History follows renames** of files and folders.
+- **"Show version history"** lists the versions. It shows the line changes from a version to the note now, or the version itself.
+  - "Restore this version" first keeps the current text as a version. It then replaces the note through the editor when it's open, so Ctrl+Z undoes it.
+  - The history isn't deleted when a note is deleted (the system trash restores the note, and its history is still there).
+- **No new dependencies.** It uses FNV-1a for folder names, because it's stable across Rust versions.
+
+## 2026-12-09 — Database views in the Obsidian Bases format (T-321)
+
+This is gap 1 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **File format.** A `.base` file is YAML in Obsidian's Bases format: global `filters` (an expression, or nested `and`/`or`/`not` lists), `formulas`, `properties.<id>.displayName`, and `views` with `type`, `name`, `filters`, `order`, `sort`, `groupBy` and `limit`.
+  - Obsidian opens the same files.
+  - `kanban` and `calendar` are AXIS's own view types (with `groupBy` and an optional `date:`). Obsidian shows them as unsupported. AXIS shows unknown types (such as Obsidian's `map`) as a table.
+  - Cards take an optional `image:` property.
+- **Expressions.** A small parser and evaluator, with no dependency, covers the language:
+  - `file.*` fields, plus `hasTag` (nested tags count), `inFolder`, `hasLink` and `hasProperty`.
+  - `note.x`, `note["x"]` and bare names; `formula.x`, computed once per row and with cycles stopped.
+  - Arithmetic, comparisons and logic.
+  - Dates and durations (`date + "1 week"`, `today() - date`).
+  - Text and list methods, and `if()`.
+  - A bad expression is shown as a banner and skipped, never thrown.
+- **Data.** A new Rust query, `note_records`, returns every indexed file's path, modified time, properties (frontmatter plus inline `key::`), tags and links in one call, from the index. Rows refresh when the index's structure changes, which includes property edits.
+- **Editing.**
+  - Sorting by a header, switching the view type, and adding or removing views all edit the `.base` file through `yaml`'s document API, so comments and key order stay. The edits autosave like grids, with the same conflict banner.
+  - The raw YAML can be edited in place.
+  - Editing a property cell writes that note's frontmatter. Numbers, true/false and lists (when the property was a list) keep their types, and an empty value removes the property. Checkboxes toggle boolean properties.
+  - Dragging a card between kanban columns sets the group property.
+- **Not yet.** ```` ```base ```` code blocks inside notes, `file.ctime` and `file.size`, and the `map` view.
+- **No new dependencies.** It uses `yaml`, which is already here.
+
+## 2026-12-09 — Search by meaning with a local embedding model (T-322)
+
+- **What.** "Ask your vault" can also find passages by meaning, not only by words. Each section of a note (the same sections "Ask your vault" already sends) is turned into a vector by an embedding model, and a question is matched by cosine similarity. Meaning matches and word matches are merged in turn, without repeats, within the existing 8,000-token passage budget. The answer cites them as `[[note#Heading]]`, as before.
+- **Only on this computer.** Embeddings go only to a local provider (Ollama, LM Studio or a localhost OpenAI-compatible endpoint), checked in Rust (`AiService::embed`). A cloud provider is refused before anything is sent, so note text never leaves the device to build the index.
+- **Privacy rules.**
+  - Notes under "AI: never", or marked never, are not embedded.
+  - Notes whose model allowlist leaves out the embedding model are not embedded either.
+  - A note that can't be read to check its mark is skipped, and rules that can't be read stop the build (fail closed).
+  - Results are checked against the rules as they are at question time: local-only notes come back only with "Include local-only notes" ticked.
+  - The answer request is still held to every passage's rule by the AI layer.
+- **Storage.** The vectors live in `.axisnotes/embeddings/<hash of provider and model>.json`, one file per model, as base64 little-endian f32s. It's a cache: deleting it only means building it again. An update re-embeds only the sections whose text changed. A failed build saves what it finished.
+- **Settings.** Settings → AI → Search by meaning: pick a local provider and an embedding model (for example `nomic-embed-text`), then "Build or update index". The index isn't updated automatically yet; Ask your vault uses it as last built, and words-only matching still finds new text.
+- **Not logged.** Embedding calls aren't in the AI request log. They are local-only and carry no answer.
+- **No new dependencies.** It uses `base64` and `serde_json`, which are already here.
+
+## 2026-12-09 — Spaced repetition for flashcards with FSRS (T-323)
+
+- **New dependency: `ts-fsrs` ^6.0.1 (MIT)**, the reference TypeScript FSRS scheduler from the open-spaced-repetition project. It's loaded only with the review dialog.
+- **Cards in notes, in the Obsidian Spaced Repetition plugin's syntax**, so vaults work in both apps. Only notes tagged `#flashcards` (or a nested tag such as `#flashcards/bio`) are read, so ordinary `key:: value` properties elsewhere don't become cards.
+  - `Question::Answer` makes one card.
+  - `Question:::Answer` makes two cards, one each way.
+  - A question, then a line with `?`, then the answer (up to the next blank line) makes a card over several lines; `??` also makes the reverse card.
+  - Code blocks are skipped, and a list item's marker isn't part of the card.
+  - Clozes (`==highlight==`) aren't cards yet.
+- **Review state never goes into notes.** It lives in `.axisnotes/review/cards.json`: per card, the FSRS state and its last 100 reviews (time, grade, state before, next due). The Obsidian plugin's `<!--SR:…-->` comments are neither written nor read.
+- **Identity.** A card is its note path plus a hash of its question, so editing the answer keeps the history. When a note moves, its cards are matched again by question. Cards that are gone keep their history, and the dialog says how many.
+- **Review.** The "Review flashcards" command reviews the whole vault; "Review flashcards in this note" reviews one note. Due cards come first (most overdue first), then up to 20 new ones. Space shows the answer. Keys 1–4 grade it (Again, Hard, Good, Easy), and each button shows when the card would come back. A card due again within 20 minutes returns in the same session. Fuzz is off, so intervals are predictable.
+- **Ownership.** In the suite plan, Deck owns scheduling and review history. This is the Notes-side version the human asked for. The file format is simple so Deck can take it over; nothing about it is final for Deck.
+
+## 2026-12-09 — PDF reader with highlights kept in a Markdown note (T-324)
+
+- **New dependency: `pdfjs-dist` ^6.5 (Apache-2.0)**, Mozilla's pdf.js. It's loaded only when a PDF opens. Parsing runs in pdf.js's worker, bundled by Vite as a same-origin file, so the CSP needs no change.
+- **Reading.** `.pdf` files now open in the app instead of the "can't open" view. Pages are drawn on canvases, and only near the screen. pdf.js's transparent text layer sits over each page so text can be selected and copied. The toolbar has a page box and zoom.
+- **Loading.** The webview gets a PDF's bytes through a new command, `read_file_bytes` (a raw IPC response; vault paths only; 512 MB cap). It doesn't fetch the asset URL, so `connect-src` stays closed to vault files.
+- **Highlights are an ordinary note.** "Highlight" adds the selected text to `<name> (highlights).md` beside the PDF, creating the note on first use with `source: "[[file.pdf]]"`. Each highlight is a quote ending in a link back:
+  `> — [[Papers/Bio.pdf#page=3&selection=4,0,6,12|Bio, p. 3]]`.
+- **Link format.** The link uses the PDF++ plugin's `#page=N&selection=a,b,c,d` form (text item and character, from and to). Obsidian opens the page, and PDF++ shows the selection.
+- **Drawing highlights.** AXISNotes reads the note back, also after it's edited by hand, and draws each highlight with a selection over its text. Following such a link in AXISNotes opens the PDF at that page.
+- **Not yet.**
+  - `![[file.pdf#page=N]]` embeds in notes still show as links rather than the page.
+  - Highlight colours, PDF annotations stored inside the file, and search within the PDF.

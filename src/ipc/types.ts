@@ -595,10 +595,23 @@ export interface Backend {
    * browser, where the Agent floats inside the page instead.
    */
   agentHost?: AgentWindowHost;
+  /** Quick capture's system-wide shortcut (T-318). Absent in a browser. */
+  quickCapture?: QuickCaptureHost;
   /** Another app window on one note ("Open in new window", T-287). Absent in a browser. */
   appWindows?: AppWindows;
   /** For the code running inside the Agent's window. */
   agentSide?: AgentWindowSide;
+  /**
+   * Save an export (T-319): the system's Save dialog asks where, suggesting `fileName`.
+   * Resolves to the path written, or null if cancelled. Absent in a browser.
+   */
+  exportFile?(fileName: string, content: string): Promise<string | null>;
+  /** Earlier versions of notes, grids and canvases (T-320). */
+  versionHistory?: VersionHistory;
+  /** A vault file's bytes (the PDF reader, T-324). Absent in a browser. */
+  readFileBytes?(path: string): Promise<Uint8Array>;
+  /** Search by meaning with a local embedding model (T-322). */
+  semanticSearch?: SemanticSearch;
   /** Font families installed on this computer, sorted. */
   listFonts(): Promise<string[]>;
 
@@ -618,6 +631,8 @@ export interface Backend {
   graph(): Promise<GraphData>;
   /** Every task in the vault, sorted: open first, then due date, priority, path, line. */
   listTasks(): Promise<TaskRef[]>;
+  /** Every indexed file with its properties, tags and links (database views, T-321). */
+  noteRecords(): Promise<NoteRecord[]>;
   /** Every `time_log` entry in the vault, oldest first. */
   timeEntries(): Promise<TimeEntry[]>;
 
@@ -729,6 +744,77 @@ export interface Backend {
 
 /** Window materials Windows can draw behind a see-through window (Tauri's names). */
 export type OsWindowEffect = "blur" | "acrylic" | "mica" | "tabbed";
+
+/** What building the search-by-meaning index did. */
+export interface SemanticBuildReport {
+  /** Sections sent to the model this time. */
+  embedded: number;
+  /** Sections whose vectors were kept (their text hadn't changed). */
+  reused: number;
+  notes: number;
+}
+
+export interface SemanticPassages extends VaultPassages {
+  /** Whether an index exists for this model (false: build it first). */
+  indexed: boolean;
+}
+
+/**
+ * Search by meaning (`src-tauri/src/semantic.rs`). Sections of notes are embedded only by a
+ * model on this computer and kept in `.axisnotes/embeddings/` (rebuildable). Notes under
+ * "AI: never" are never embedded; results follow the same rules as `vaultPassages`.
+ */
+export interface SemanticSearch {
+  /** Build or update the index (only changed sections are embedded again). */
+  index(provider: string, model: string): Promise<SemanticBuildReport>;
+  passages(
+    question: string,
+    provider: string,
+    model: string,
+    includeLocal: boolean,
+  ): Promise<SemanticPassages>;
+}
+
+/** One kept version of a file (see `Backend.versionHistory`). */
+export interface NoteVersion {
+  id: string;
+  /** When it was kept (Unix ms). */
+  savedMs: number;
+  /** Bytes. */
+  size: number;
+}
+
+/**
+ * Versions kept outside the notes (`.axisnotes/history/`): before a save, the version on
+ * disk is kept if the newest kept one is a few minutes old. History follows renames.
+ */
+export interface VersionHistory {
+  /** Newest first. */
+  list(path: string): Promise<NoteVersion[]>;
+  read(path: string, id: string): Promise<string>;
+  /** Keep the version on disk now (before a restore). Resolves to whether one was kept. */
+  snapshot(path: string): Promise<boolean>;
+}
+
+/** One file for database views (see `Backend.noteRecords`). */
+export interface NoteRecord {
+  path: string;
+  mtimeMs: number;
+  /** Frontmatter and inline `key:: value` properties. */
+  props: Record<string, unknown>;
+  /** Lower-case, without `#`. */
+  tags: string[];
+  /** Link targets as written, embeds included. */
+  links: string[];
+}
+
+/** See `Backend.quickCapture`. */
+export interface QuickCaptureHost {
+  /** Register `accelerator` (e.g. `Ctrl+Alt+N`) system-wide, replacing the last; "" = none. */
+  setShortcut(accelerator: string): Promise<void>;
+  /** The shortcut was pressed (the main window has been brought forward). */
+  onRequested(cb: () => void): Promise<() => void>;
+}
 
 /** The window's own controls (see `Backend.windowFrame`). */
 export interface WindowFrame {

@@ -17,6 +17,9 @@ export type Modal =
   | { kind: "ask"; path?: string; selection?: string; folder?: string; vault?: boolean }
   | { kind: "handwriting"; path: string }
   | { kind: "import" }
+  | { kind: "capture" }
+  | { kind: "history"; path: string }
+  | { kind: "review"; path?: string }
   | { kind: "move"; path: string }
   | { kind: "heatmap-add"; topic: string }
   | { kind: "heatmap-topic"; paths: string[] }

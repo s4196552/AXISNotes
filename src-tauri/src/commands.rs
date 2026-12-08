@@ -151,7 +151,7 @@ impl AppState {
         Ok(())
     }
 
-    fn with_index<T>(&self, f: impl FnOnce(&mut Index) -> AppResult<T>) -> AppResult<T> {
+    pub(crate) fn with_index<T>(&self, f: impl FnOnce(&mut Index) -> AppResult<T>) -> AppResult<T> {
         let mut guard = lock_index(&self.index)?;
         f(guard.as_mut().ok_or(AppError::NoVault)?)
     }
@@ -458,6 +458,8 @@ pub fn write_file(
 ) -> AppResult<WriteOutcome> {
     let v = state.vault_at(vault_root.as_deref())?;
     state.touch(&v, &path)?;
+    // Keep the version on disk first (T-320); never let that stop the save.
+    let _ = crate::history::before_write(&v, &path, false);
     let WriteResult { modified_ms } = v.write_file(&path, &content, expected_modified_ms)?;
     state
         .self_writes
@@ -696,7 +698,53 @@ pub async fn rename_entry(
         }];
         let _ = app.emit(VAULT_CHANGED_EVENT, VaultChangedPayload { changes });
     }
+    crate::history::renamed(v.root(), &from, &to);
     Ok(outcome.entry)
+}
+
+/// The kept versions of a note, grid or canvas, newest first (T-320).
+#[tauri::command(async)]
+pub fn history_list(
+    state: State<AppState>,
+    path: String,
+) -> AppResult<Vec<crate::history::Version>> {
+    let v = state.vault()?;
+    v.resolve(&path)?; // inside the vault
+    crate::history::list(v.root(), &path)
+}
+
+/// The text of one kept version.
+#[tauri::command(async)]
+pub fn history_read(state: State<AppState>, path: String, id: String) -> AppResult<String> {
+    let v = state.vault()?;
+    v.resolve(&path)?; // inside the vault
+    crate::history::read(v.root(), &path, &id)
+}
+
+/// Keep the version on disk now (before restoring an older one, so it can be undone).
+#[tauri::command(async)]
+pub fn history_snapshot(state: State<AppState>, path: String) -> AppResult<bool> {
+    let v = state.vault()?;
+    v.resolve(&path)?; // inside the vault
+    crate::history::before_write(&v, &path, true)
+}
+
+/// Largest file `read_file_bytes` returns.
+const MAX_READ_BYTES: u64 = 512 * 1024 * 1024;
+
+/// A vault file's bytes, as a raw IPC response (an ArrayBuffer in the webview): the PDF
+/// reader loads documents this way, so the page needs no network access to vault files.
+#[tauri::command(async)]
+pub fn read_file_bytes(state: State<AppState>, path: String) -> AppResult<tauri::ipc::Response> {
+    let abs = state.vault()?.resolve(&path)?;
+    let meta = std::fs::metadata(&abs).map_err(|_| AppError::NotFound(path.clone()))?;
+    if !meta.is_file() {
+        return Err(AppError::NotFound(path));
+    }
+    if meta.len() > MAX_READ_BYTES {
+        return Err(AppError::Io(format!("{path} is too large to open here")));
+    }
+    Ok(tauri::ipc::Response::new(std::fs::read(&abs)?))
 }
 
 /// Undo of a delete: put `paths` back from the system trash (each the newest item deleted
@@ -902,6 +950,14 @@ pub fn list_property_keys(state: State<AppState>) -> AppResult<Vec<crate::index:
 #[tauri::command(async)]
 pub fn list_tasks(state: State<AppState>) -> AppResult<Vec<TaskRef>> {
     state.with_index(|idx| idx.tasks())
+}
+
+/// Every indexed file with its properties, tags and links (database views, T-321).
+#[tauri::command(async)]
+pub fn note_records(
+    state: State<AppState>,
+) -> AppResult<Vec<crate::index::records::NoteRecord>> {
+    state.with_index(|idx| idx.records())
 }
 
 #[tauri::command(async)]

@@ -171,6 +171,8 @@ export interface AxisConfig {
     titleButton?: boolean;
     /** Bundled skill collections left out of the command menu, by id (Settings → AI → Skills). */
     hiddenCollections?: string[];
+    /** Search by meaning (T-322): a local provider's id and its embedding model. */
+    semantic?: { provider: string; model: string };
   };
   /**
    * Claude Desktop / Claude Code access through the MCP connector (Settings → Claude),
@@ -181,6 +183,8 @@ export interface AxisConfig {
   theme: string;
   /** Enabled CSS snippets from `.axisnotes/snippets/<name>.css`. */
   snippets: string[];
+  /** Searches the user saved in the Search panel, newest first (T-316). */
+  savedSearches: string[];
   /** Text and layout. Fonts are family names ("" = the built-in default). */
   appearance: {
     /** Bundled logo reference or a vault image path; empty restores AXIS Original. */
@@ -250,6 +254,19 @@ export interface AxisConfig {
     template: string;
     openOnStartup: boolean;
   };
+  /** Quick capture (T-318): jot a line into the daily note or an inbox note. */
+  capture: {
+    /** Where captures go: today's daily note, or the note at `note`. */
+    destination: "daily" | "note";
+    /** Inbox note path, created when missing (destination "note"). */
+    note: string;
+    /** Add under this heading (e.g. `## Inbox`), made when missing; "" = the note's end. */
+    heading: string;
+    /** Capture as a `- [ ]` task rather than a timestamped `- 14:05` bullet. */
+    asTask: boolean;
+    /** System-wide shortcut, e.g. `Ctrl+Alt+N`; "" = off (the in-app shortcut still works). */
+    globalShortcut: string;
+  };
   /** The vault's Home dashboard as a start page. */
   home: {
     /** Show Home when the vault opens (restored tabs stay). */
@@ -305,6 +322,7 @@ export const DEFAULT_CONFIG: AxisConfig = {
   claude: { enabled: false, allowChanges: false },
   theme: "system",
   snippets: [],
+  savedSearches: [],
   appearance: {
     logo: "",
     noteFontSize: 15,
@@ -382,6 +400,13 @@ export const DEFAULT_CONFIG: AxisConfig = {
   styles: [],
   ribbon: { enabled: true, order: [], hidden: [] },
   dailyNotes: { folder: "Daily", format: "YYYY-MM-DD", template: "", openOnStartup: false },
+  capture: {
+    destination: "daily",
+    note: "Inbox.md",
+    heading: "",
+    asTask: false,
+    globalShortcut: "",
+  },
   home: { openOnStartup: false, onLastTabClose: false },
   templatesFolder: "Templates",
   attachments: { folder: "Attachments" },
@@ -464,6 +489,10 @@ export function mergeConfig(raw: unknown): AxisConfig & Record<string, unknown> 
   const out = merge(DEFAULT_CONFIG, raw) as AxisConfig & Record<string, unknown>;
   // Favorites are vault paths; anything else (a hand edit) is dropped (T-276).
   out.favorites = out.favorites.filter((p): p is string => typeof p === "string" && p !== "");
+  out.savedSearches = out.savedSearches
+    .filter((q): q is string => typeof q === "string" && q.trim() !== "")
+    .slice(0, 50);
+  if (out.capture.destination !== "note") out.capture.destination = "daily";
   // Saved Styles are hand-editable too: only safe values reach the page (T-277).
   out.styles = sanitizeStyles(out.styles);
   return out;
