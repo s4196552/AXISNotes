@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   CalendarRange,
   Library,
   Globe,
@@ -52,6 +53,8 @@ export function kindIcon(loc: Loc): LucideIcon | null {
       return PenTool;
     case "image":
       return Image;
+    case "pdf":
+      return BookOpen;
     case "web":
       return Globe;
     case "other":

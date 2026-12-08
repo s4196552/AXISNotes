@@ -94,6 +94,7 @@ pub fn run() {
             commands::history_list,
             commands::history_read,
             commands::history_snapshot,
+            commands::read_file_bytes,
             export::export_file,
             capture::set_capture_shortcut,
             clipboard::read_clipboard_text,

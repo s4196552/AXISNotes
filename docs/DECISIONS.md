@@ -1391,3 +1391,16 @@ This is gap 1 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
 - **Identity.** A card is its note path plus a hash of its question, so editing the answer keeps the history. When a note moves, its cards are matched again by question. Cards that are gone keep their history, and the dialog says how many.
 - **Review.** The "Review flashcards" command reviews the whole vault; "Review flashcards in this note" reviews one note. Due cards come first (most overdue first), then up to 20 new ones. Space shows the answer. Keys 1–4 grade it (Again, Hard, Good, Easy), and each button shows when the card would come back. A card due again within 20 minutes returns in the same session. Fuzz is off, so intervals are predictable.
 - **Ownership.** In the suite plan, Deck owns scheduling and review history. This is the Notes-side version the human asked for. The file format is simple so Deck can take it over; nothing about it is final for Deck.
+
+## 2026-12-09 — PDF reader with highlights kept in a Markdown note (T-324)
+
+- **New dependency: `pdfjs-dist` ^6.5 (Apache-2.0)**, Mozilla's pdf.js. It's loaded only when a PDF opens. Parsing runs in pdf.js's worker, bundled by Vite as a same-origin file, so the CSP needs no change.
+- **Reading.** `.pdf` files now open in the app instead of the "can't open" view. Pages are drawn on canvases, and only near the screen. pdf.js's transparent text layer sits over each page so text can be selected and copied. The toolbar has a page box and zoom.
+- **Loading.** The webview gets a PDF's bytes through a new command, `read_file_bytes` (a raw IPC response; vault paths only; 512 MB cap). It doesn't fetch the asset URL, so `connect-src` stays closed to vault files.
+- **Highlights are an ordinary note.** "Highlight" adds the selected text to `<name> (highlights).md` beside the PDF, creating the note on first use with `source: "[[file.pdf]]"`. Each highlight is a quote ending in a link back:
+  `> — [[Papers/Bio.pdf#page=3&selection=4,0,6,12|Bio, p. 3]]`.
+- **Link format.** The link uses the PDF++ plugin's `#page=N&selection=a,b,c,d` form (text item and character, from and to). Obsidian opens the page, and PDF++ shows the selection.
+- **Drawing highlights.** AXISNotes reads the note back, also after it's edited by hand, and draws each highlight with a selection over its text. Following such a link in AXISNotes opens the PDF at that page.
+- **Not yet.**
+  - `![[file.pdf#page=N]]` embeds in notes still show as links rather than the page.
+  - Highlight colours, PDF annotations stored inside the file, and search within the PDF.

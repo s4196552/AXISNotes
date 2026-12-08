@@ -608,6 +608,8 @@ export interface Backend {
   exportFile?(fileName: string, content: string): Promise<string | null>;
   /** Earlier versions of notes, grids and canvases (T-320). */
   versionHistory?: VersionHistory;
+  /** A vault file's bytes (the PDF reader, T-324). Absent in a browser. */
+  readFileBytes?(path: string): Promise<Uint8Array>;
   /** Search by meaning with a local embedding model (T-322). */
   semanticSearch?: SemanticSearch;
   /** Font families installed on this computer, sorted. */

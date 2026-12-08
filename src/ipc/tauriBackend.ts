@@ -291,6 +291,8 @@ export function createTauriBackend(): Backend {
       read: (path, id) => invoke<string>("history_read", { path, id }),
       snapshot: (path) => invoke<boolean>("history_snapshot", { path }),
     },
+    readFileBytes: async (path) =>
+      new Uint8Array(await invoke<ArrayBuffer>("read_file_bytes", { path })),
     semanticSearch: {
       index: (provider, model) =>
         invoke<SemanticBuildReport>("semantic_index", { provider, model }),

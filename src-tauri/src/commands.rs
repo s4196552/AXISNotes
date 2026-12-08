@@ -729,6 +729,24 @@ pub fn history_snapshot(state: State<AppState>, path: String) -> AppResult<bool>
     crate::history::before_write(&v, &path, true)
 }
 
+/// Largest file `read_file_bytes` returns.
+const MAX_READ_BYTES: u64 = 512 * 1024 * 1024;
+
+/// A vault file's bytes, as a raw IPC response (an ArrayBuffer in the webview): the PDF
+/// reader loads documents this way, so the page needs no network access to vault files.
+#[tauri::command(async)]
+pub fn read_file_bytes(state: State<AppState>, path: String) -> AppResult<tauri::ipc::Response> {
+    let abs = state.vault()?.resolve(&path)?;
+    let meta = std::fs::metadata(&abs).map_err(|_| AppError::NotFound(path.clone()))?;
+    if !meta.is_file() {
+        return Err(AppError::NotFound(path));
+    }
+    if meta.len() > MAX_READ_BYTES {
+        return Err(AppError::Io(format!("{path} is too large to open here")));
+    }
+    Ok(tauri::ipc::Response::new(std::fs::read(&abs)?))
+}
+
 /// Undo of a delete: put `paths` back from the system trash (each the newest item deleted
 /// from there at or after `since_ms`). See `Vault::restore_from_trash`.
 #[tauri::command]

@@ -482,6 +482,11 @@ export function createMemoryBackend(
     // A simple stand-in for the Rust passage search: whole notes that mention a word of
     // the question (3+ letters), held to the same rules.
     vaultPassages: findPassages,
+    async readFileBytes(path) {
+      const n = nodes.get(normalize(path));
+      if (n?.kind !== "file") fail("NotFound", path);
+      return new TextEncoder().encode(n!.content);
+    },
     // Search by meaning (T-322): word matching stands in for the local embedding model.
     semanticSearch: {
       async index(provider, model) {

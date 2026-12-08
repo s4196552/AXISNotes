@@ -29,6 +29,7 @@ const Grid = lazyNamed(
 );
 const Canvas = lazyNamed(() => import("../canvas/Canvas"), "Canvas");
 const BaseView = lazyNamed(() => import("../bases/BaseView"), "BaseView");
+const PdfView = lazyNamed(() => import("../pdf/PdfView"), "PdfView");
 const GraphView = lazyNamed(() => import("../graph/GraphView"), "GraphView");
 const TasksView = lazyNamed(() => import("../tasks/TasksView"), "TasksView");
 const TimeReport = lazyNamed(() => import("../time/TimeReport"), "TimeReport");
@@ -137,6 +138,7 @@ function View({
   if (kind === "grid") return <Grid key={path} path={path} />;
   if (kind === "canvas") return <Canvas key={path} path={path} />;
   if (kind === "base") return <BaseView key={path} path={path} />;
+  if (kind === "pdf") return <PdfView key={path} path={path} />;
   if (kind === "image" || kind === "media") return <ImageView key={path} path={path} />;
   if (kind === "web") return <WebFileView key={path} path={path} />;
   if (kind === "other") return <UnsupportedView key={path} path={path} />;
