@@ -595,6 +595,8 @@ export interface Backend {
    * browser, where the Agent floats inside the page instead.
    */
   agentHost?: AgentWindowHost;
+  /** Quick capture's system-wide shortcut (T-318). Absent in a browser. */
+  quickCapture?: QuickCaptureHost;
   /** Another app window on one note ("Open in new window", T-287). Absent in a browser. */
   appWindows?: AppWindows;
   /** For the code running inside the Agent's window. */
@@ -729,6 +731,14 @@ export interface Backend {
 
 /** Window materials Windows can draw behind a see-through window (Tauri's names). */
 export type OsWindowEffect = "blur" | "acrylic" | "mica" | "tabbed";
+
+/** See `Backend.quickCapture`. */
+export interface QuickCaptureHost {
+  /** Register `accelerator` (e.g. `Ctrl+Alt+N`) system-wide, replacing the last; "" = none. */
+  setShortcut(accelerator: string): Promise<void>;
+  /** The shortcut was pressed (the main window has been brought forward). */
+  onRequested(cb: () => void): Promise<() => void>;
+}
 
 /** The window's own controls (see `Backend.windowFrame`). */
 export interface WindowFrame {

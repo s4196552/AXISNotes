@@ -183,6 +183,15 @@ describe("@@ dates and notes", () => {
     expect(await pick(view, mentionCompletions(ctx(view)), "Tomorrow")).toBe(`Meet [[${t}]]`);
     view = viewWith("See @@bio");
     expect(await pick(view, mentionCompletions(ctx(view)), "Biology")).toBe("See [[Biology]]");
+    const in3 = new Date();
+    const three = formatDate(
+      new Date(in3.getFullYear(), in3.getMonth(), in3.getDate() + 3),
+      "YYYY-MM-DD",
+    );
+    view = viewWith("Due @@in 3 days");
+    expect(await pick(view, mentionCompletions(ctx(view)), "in 3 days")).toBe(
+      `Due [[Daily/${three}|${three}]]`,
+    );
     view = viewWith("On @@2026-12-25");
     expect(await pick(view, mentionCompletions(ctx(view)), "2026-12-25")).toBe(
       "On [[Daily/2026-12-25|2026-12-25]]",

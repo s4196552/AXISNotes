@@ -1291,3 +1291,19 @@ This is gap 4 from `docs/research/note-apps-syntax-features-2026-12-08.md`, and 
   - A reminder missed by up to an hour still shows once. Nothing runs while the app is closed. Obsidian Tasks has no reminder syntax, so this marker is AXIS's own; other apps keep it as plain text.
 - **Index.** The Rust index leaves rule words and reminders out of task text. Schema version 4 rebuilds older indexes once. The start date, scheduled date, rule and reminder are read from the indexed raw line, so the IPC type is unchanged.
 - **No new dependencies.**
+
+## 2026-12-09 — Quick capture and natural-language dates (T-318)
+
+This is gap 10 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **Quick capture** opens with Ctrl+Shift+N in the app, or the "Quick capture" command.
+  - Enter saves; Shift+Enter adds a line.
+  - The capture goes to today's daily note (the default; it's created from the daily template when missing) or to an inbox note (created when missing). It goes under a chosen heading if one is set (the heading is made when missing), otherwise at the end of the note.
+  - It's written as a `- 14:05 text` bullet or a `- [ ] text` task, with further lines indented. It's plain Markdown, and existing lines are never changed.
+  - The settings live in Settings → Home & daily notes and are saved in `.axis/config.json` as `capture`.
+- **System-wide shortcut.**
+  - **Off by default.** The user can set one such as `Ctrl+Alt+N`.
+  - The main window registers it through `set_capture_shortcut` and replaces it when it changes. Pressing it brings the window forward and opens the capture box.
+  - Nothing is registered while it's empty. If another app has the shortcut, the error is shown.
+  - **New dependency:** `tauri-plugin-global-shortcut` 2.4 (MIT/Apache-2.0), with `global-hotkey` (MIT/Apache-2.0) and, on Linux, `x11rb` (MIT/Apache-2.0). It's used from Rust only, so no webview permission is granted.
+- **Dates in the `@@` menu** now also accept phrases: `friday`, `next friday`, `last monday`, `in 3 days`, `2 weeks ago`, `next month`, `end of month`, `dec 25` (rolling to next year when past) and `25th of december 2027`. They still write the same daily-note link, or `📅 date` on a task line.

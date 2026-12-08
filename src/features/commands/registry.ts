@@ -302,6 +302,12 @@ registerCommands([
   { id: "new-grid", label: "New grid (spreadsheet)", run: () => void newGrid() },
   { id: "new-canvas", label: "New canvas (whiteboard)", run: () => void newCanvas() },
   {
+    id: "quick-capture",
+    label: "Quick capture",
+    shortcut: { key: "n", mod: true, shift: true },
+    run: () => useAppStore.getState().vault && useUi.getState().open({ kind: "capture" }),
+  },
+  {
     id: "daily",
     label: "Open today's daily note",
     shortcut: { key: "d", mod: true, shift: true },

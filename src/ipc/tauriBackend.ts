@@ -32,6 +32,8 @@ export const VAULT_CHANGED_EVENT = "vault://changed";
 export const INDEX_PROGRESS_EVENT = "index://progress";
 export const AI_DELTA_EVENT = "ai://delta";
 export const CLIPPED_EVENT = "clipper://clipped";
+/** src-tauri/src/capture.rs: the quick-capture shortcut was pressed. */
+export const QUICK_CAPTURE_EVENT = "quick-capture";
 export const FILES_DROPPED_EVENT = "attachments://dropped";
 export const IMPORT_PROGRESS_EVENT = "import://progress";
 export const AGENT_WINDOW = "agent";
@@ -279,6 +281,11 @@ export function createTauriBackend(): Backend {
       isFullscreen: () => getCurrentWindow().isFullscreen(),
       startDragging: () => getCurrentWindow().startDragging(),
       onResized: (cb) => getCurrentWindow().onResized(() => cb()),
+    },
+    // Quick capture's system-wide shortcut (T-318).
+    quickCapture: {
+      setShortcut: (accelerator) => invoke<void>("set_capture_shortcut", { accelerator }),
+      onRequested: (cb) => listen(QUICK_CAPTURE_EVENT, () => cb()),
     },
     // "Open in new window" (T-287): this same app with `?note=<path>`, framed like the main
     // window. Its capability is the main window's (capabilities/default.json, "note-*").

@@ -1,6 +1,7 @@
 mod ai;
 mod ai_commands;
 mod attachments;
+mod capture;
 mod clipboard;
 mod clipper;
 mod clipper_commands;
@@ -36,6 +37,8 @@ pub fn run() {
     migrate::legacy_app_dirs();
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
+        .manage(capture::CaptureShortcut::default())
         .manage(commands::AppState::default())
         .manage(commands::DroppedFiles::default())
         .manage(taskbar_icon::TaskbarIconState::default())
@@ -84,6 +87,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::open_vault,
+            capture::set_capture_shortcut,
             clipboard::read_clipboard_text,
             voice::voice_support,
             voice::voice_listen_start,

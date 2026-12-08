@@ -51,6 +51,7 @@ const NoteHandwriting = lazyNamed(
   "NoteHandwriting",
 );
 const NoteDiagram = lazyNamed(() => import("../diagrams/NoteDiagram"), "NoteDiagram");
+const QuickCapture = lazyNamed(() => import("../capture/QuickCapture"), "QuickCapture");
 const ImportDialog = lazyNamed(() => import("../import/ImportDialog"), "ImportDialog");
 const GettingStarted = lazyNamed(() => import("../vault/GettingStarted"), "GettingStarted");
 
@@ -422,6 +423,8 @@ function renderModal(modal: NonNullable<ReturnType<typeof useUi.getState>["modal
       return <NoteHandwriting path={modal.path} onClose={() => useUi.getState().close()} />;
     case "import":
       return <ImportDialog onClose={() => useUi.getState().close()} />;
+    case "capture":
+      return <QuickCapture onClose={() => useUi.getState().close()} />;
     case "move":
       return <MovePicker path={modal.path} />;
     case "heatmap-add":

@@ -1,0 +1,23 @@
+.quick-capture {
+  width: min(520px, 92vw);
+}
+.quick-capture textarea {
+  width: 100%;
+  min-height: 72px;
+  resize: vertical;
+  font: inherit;
+}
+.quick-capture-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+.quick-capture-row label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
