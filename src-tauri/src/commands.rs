@@ -458,6 +458,8 @@ pub fn write_file(
 ) -> AppResult<WriteOutcome> {
     let v = state.vault_at(vault_root.as_deref())?;
     state.touch(&v, &path)?;
+    // Keep the version on disk first (T-320); never let that stop the save.
+    let _ = crate::history::before_write(&v, &path, false);
     let WriteResult { modified_ms } = v.write_file(&path, &content, expected_modified_ms)?;
     state
         .self_writes
@@ -696,7 +698,35 @@ pub async fn rename_entry(
         }];
         let _ = app.emit(VAULT_CHANGED_EVENT, VaultChangedPayload { changes });
     }
+    crate::history::renamed(v.root(), &from, &to);
     Ok(outcome.entry)
+}
+
+/// The kept versions of a note, grid or canvas, newest first (T-320).
+#[tauri::command(async)]
+pub fn history_list(
+    state: State<AppState>,
+    path: String,
+) -> AppResult<Vec<crate::history::Version>> {
+    let v = state.vault()?;
+    v.resolve(&path)?; // inside the vault
+    crate::history::list(v.root(), &path)
+}
+
+/// The text of one kept version.
+#[tauri::command(async)]
+pub fn history_read(state: State<AppState>, path: String, id: String) -> AppResult<String> {
+    let v = state.vault()?;
+    v.resolve(&path)?; // inside the vault
+    crate::history::read(v.root(), &path, &id)
+}
+
+/// Keep the version on disk now (before restoring an older one, so it can be undone).
+#[tauri::command(async)]
+pub fn history_snapshot(state: State<AppState>, path: String) -> AppResult<bool> {
+    let v = state.vault()?;
+    v.resolve(&path)?; // inside the vault
+    crate::history::before_write(&v, &path, true)
 }
 
 /// Undo of a delete: put `paths` back from the system trash (each the newest item deleted

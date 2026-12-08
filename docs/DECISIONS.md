@@ -1322,3 +1322,19 @@ This is gap 2 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
 - **HTML export** asks where to save with the system Save dialog, run from Rust (`export_file`). The page never names a path, so it can't write anywhere the user didn't choose.
 - **PDF** goes through the system print dialog's Save as PDF. Writing a PDF directly would need a second hidden webview driven over WebView2's PrintToPdf, which is a possible follow-up.
 - **New dependency:** `marked` 16 (MIT), the version mermaid already installs, so nothing new is downloaded. It loads only when exporting.
+
+## 2026-12-09 — Version history with changes and restore (T-320)
+
+This is gap 3 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
+
+- **Kept outside the notes**, in `<vault>/.axisnotes/history/<hash of path>/`, which holds `path.txt` plus one `<unix ms>.txt` per version. The folder is hidden, so it isn't indexed or watched. Notes stay plain files, and other apps never see the history.
+- **When versions are kept.** Before the app saves over a note, grid or canvas, Rust keeps the text on disk.
+  - This happens only if the newest kept version is at least 5 minutes old and differs, so an editing session keeps one version every few minutes rather than one per keystroke.
+  - Each file keeps at most 100 versions, and files over 4 MB are skipped.
+  - Keeping a version never stops a save.
+  - Edits made by other apps aren't captured (only the app's own saves are).
+- **History follows renames** of files and folders.
+- **"Show version history"** lists the versions. It shows the line changes from a version to the note now, or the version itself.
+  - "Restore this version" first keeps the current text as a version. It then replaces the note through the editor when it's open, so Ctrl+Z undoes it.
+  - The history isn't deleted when a note is deleted (the system trash restores the note, and its history is still there).
+- **No new dependencies.** It uses FNV-1a for folder names, because it's stable across Rust versions.

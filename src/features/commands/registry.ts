@@ -302,6 +302,16 @@ registerCommands([
   { id: "new-grid", label: "New grid (spreadsheet)", run: () => void newGrid() },
   { id: "new-canvas", label: "New canvas (whiteboard)", run: () => void newCanvas() },
   {
+    id: "version-history",
+    label: "Show version history",
+    run: () => {
+      const path = useAppStore.getState().activePath;
+      if (path && /\.(md|axgrid|axcanvas)$/i.test(path))
+        useUi.getState().open({ kind: "history", path });
+      else useAppStore.getState().notify("Open a note, grid or canvas to see its history.");
+    },
+  },
+  {
     id: "export-html",
     label: "Export note as HTML…",
     run: () => void import("../export/exportNote").then((m) => m.exportNoteHtml()),

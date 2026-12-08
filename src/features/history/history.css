@@ -1,0 +1,123 @@
+.version-history {
+  display: flex;
+  flex-direction: column;
+  width: min(980px, 94vw);
+  height: min(680px, 86vh);
+  padding: 0;
+  overflow: hidden;
+}
+.vh-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+.vh-header h2 {
+  margin: 0;
+  font-size: 15px;
+}
+.vh-file {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vh-empty {
+  padding: 24px 20px;
+  line-height: 1.6;
+}
+.vh-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+}
+.vh-list {
+  width: 220px;
+  margin: 0;
+  padding: 8px;
+  overflow: auto;
+  border-right: 1px solid var(--border);
+  list-style: none;
+}
+.vh-list button {
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+}
+.vh-list button:hover {
+  background: var(--bg-hover);
+}
+.vh-list button[aria-pressed="true"] {
+  background: var(--accent-soft, var(--bg-hover));
+  color: var(--accent);
+  font-weight: 600;
+}
+.vh-view {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.vh-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+.vh-toolbar .primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.vh-modes {
+  display: inline-flex;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.vh-modes button {
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12px;
+}
+.vh-modes button[aria-pressed="true"] {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+.vh-view > p {
+  padding: 16px;
+}
+.vh-text {
+  flex: 1;
+  margin: 0;
+  padding: 12px 16px;
+  overflow: auto;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.vh-diff del {
+  background: color-mix(in srgb, var(--danger) 18%, transparent);
+  color: var(--fg);
+  text-decoration: line-through;
+}
+.vh-diff ins {
+  background: color-mix(in srgb, #2da44e 20%, transparent);
+  color: var(--fg);
+  text-decoration: none;
+}

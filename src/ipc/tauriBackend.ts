@@ -8,6 +8,7 @@ import { LogicalSize } from "@tauri-apps/api/dpi";
 import { Image } from "@tauri-apps/api/image";
 import { open } from "@tauri-apps/plugin-dialog";
 import type {
+  NoteVersion,
   AgentMessage,
   AgentView,
   AiRunResult,
@@ -281,6 +282,11 @@ export function createTauriBackend(): Backend {
       isFullscreen: () => getCurrentWindow().isFullscreen(),
       startDragging: () => getCurrentWindow().startDragging(),
       onResized: (cb) => getCurrentWindow().onResized(() => cb()),
+    },
+    versionHistory: {
+      list: (path) => invoke<NoteVersion[]>("history_list", { path }),
+      read: (path, id) => invoke<string>("history_read", { path, id }),
+      snapshot: (path) => invoke<boolean>("history_snapshot", { path }),
     },
     exportFile: (fileName, content) => invoke<string | null>("export_file", { fileName, content }),
     // Quick capture's system-wide shortcut (T-318).

@@ -401,8 +401,39 @@ export function createMemoryBackend(
     return entry(p);
   };
 
+  // Version history (T-320): every earlier text that differs, newest first.
+  const versions = new Map<string, { id: string; savedMs: number; text: string }[]>();
+  let versionSeq = 0;
+  const keepVersion = (p: string, text: string) => {
+    if (!/\.(md|axgrid|axcanvas)$/i.test(p)) return false;
+    const list = versions.get(p.toLowerCase()) ?? [];
+    if (list[0]?.text === text) return false;
+    const savedMs = Date.now() + versionSeq++;
+    list.unshift({ id: String(savedMs), savedMs, text });
+    versions.set(p.toLowerCase(), list.slice(0, 100));
+    return true;
+  };
+
   return {
     ...ai,
+    versionHistory: {
+      async list(path) {
+        return (versions.get(normalize(path).toLowerCase()) ?? []).map(({ id, savedMs, text }) => ({
+          id,
+          savedMs,
+          size: text.length,
+        }));
+      },
+      async read(path, id) {
+        const v = versions.get(normalize(path).toLowerCase())?.find((x) => x.id === id);
+        if (!v) fail("NotFound", `${path} version ${id}`);
+        return v!.text;
+      },
+      async snapshot(path) {
+        const n = nodes.get(normalize(path));
+        return n?.kind === "file" ? keepVersion(normalize(path), n.content) : false;
+      },
+    },
     claudeConnectorInfo: async () => null,
     // A simple stand-in for the Rust passage search: whole notes that mention a word of
     // the question (3+ letters), held to the same rules.
@@ -692,6 +723,7 @@ export function createMemoryBackend(
         fail("Conflict", path);
       }
       const structureChanged = !n || structureOf(p, n.content) !== structureOf(p, content);
+      if (n?.kind === "file" && n.content !== content) keepVersion(p, n.content);
       const modifiedMs = tick();
       put(p, { kind: "file", content, modifiedMs });
       return { modifiedMs, structureChanged };

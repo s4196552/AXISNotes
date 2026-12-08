@@ -18,6 +18,7 @@ export type Modal =
   | { kind: "handwriting"; path: string }
   | { kind: "import" }
   | { kind: "capture" }
+  | { kind: "history"; path: string }
   | { kind: "move"; path: string }
   | { kind: "heatmap-add"; topic: string }
   | { kind: "heatmap-topic"; paths: string[] }

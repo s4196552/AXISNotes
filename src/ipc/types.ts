@@ -606,6 +606,8 @@ export interface Backend {
    * Resolves to the path written, or null if cancelled. Absent in a browser.
    */
   exportFile?(fileName: string, content: string): Promise<string | null>;
+  /** Earlier versions of notes, grids and canvases (T-320). */
+  versionHistory?: VersionHistory;
   /** Font families installed on this computer, sorted. */
   listFonts(): Promise<string[]>;
 
@@ -736,6 +738,27 @@ export interface Backend {
 
 /** Window materials Windows can draw behind a see-through window (Tauri's names). */
 export type OsWindowEffect = "blur" | "acrylic" | "mica" | "tabbed";
+
+/** One kept version of a file (see `Backend.versionHistory`). */
+export interface NoteVersion {
+  id: string;
+  /** When it was kept (Unix ms). */
+  savedMs: number;
+  /** Bytes. */
+  size: number;
+}
+
+/**
+ * Versions kept outside the notes (`.axisnotes/history/`): before a save, the version on
+ * disk is kept if the newest kept one is a few minutes old. History follows renames.
+ */
+export interface VersionHistory {
+  /** Newest first. */
+  list(path: string): Promise<NoteVersion[]>;
+  read(path: string, id: string): Promise<string>;
+  /** Keep the version on disk now (before a restore). Resolves to whether one was kept. */
+  snapshot(path: string): Promise<boolean>;
+}
 
 /** See `Backend.quickCapture`. */
 export interface QuickCaptureHost {
