@@ -185,8 +185,68 @@ describe("Grid", () => {
     expect(out.merges).toEqual(["A1:B1"]);
   });
 
+  it("shows sheet tabs for a grid with several sheets and edits the one shown (T-342)", async () => {
+    const file = {
+      version: 2,
+      sheets: [
+        { name: "Income", cells: { A1: "2", A2: "3", A3: "=A1*A2" } },
+        { name: "Costs", cells: { A1: "10", A2: "=A1*2" }, charts: ["kept"] },
+      ],
+      names: { Rate: "Income!$A$1" },
+    };
+    h.b = createMemoryBackend({ "Budget.axgrid": JSON.stringify(file) });
+    await open();
+    const tabs = screen.getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent)).toEqual(["Income", "Costs"]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+
+    fireEvent.click(screen.getByRole("tab", { name: "Costs" }));
+    await waitFor(() => expect(cell("A2")).toHaveTextContent("20"));
+    typeInto("A1", "5");
+    expect(cell("A2")).toHaveTextContent("10");
+    await flushSave();
+    const out = JSON.parse(h.b.files()["Budget.axgrid"]!) as typeof file;
+    expect(out.version).toBe(2);
+    expect(out.sheets[0]).toMatchObject(file.sheets[0]!);
+    expect(out.sheets[1]).toMatchObject({ name: "Costs", cells: { A1: "5" }, charts: ["kept"] });
+    expect(out.names).toEqual(file.names);
+
+    // Switching back shows the first sheet as it was.
+    fireEvent.click(screen.getByRole("tab", { name: "Income" }));
+    expect(cell("A3")).toHaveTextContent("6");
+  });
+
+  it("draws named, row and column formats, and turning bold off overrides a style", async () => {
+    const file = {
+      version: 1,
+      rows: 20,
+      cols: 5,
+      cells: { A1: "2", A2: "3", A3: "=A1*A2", B1: "x" },
+      styles: { head: { bold: true } },
+      formats: { A1: { s: "head" } },
+      colFormats: { B: { align: "center" } },
+    };
+    h.b = createMemoryBackend({ "Budget.axgrid": JSON.stringify(file) });
+    await open();
+    expect(cell("A1")).toHaveClass("bold");
+    expect(cell("B1")).toHaveClass("align-center");
+    expect(cell("A2")).not.toHaveClass("bold");
+    fireEvent.mouseDown(cell("A1"));
+    fireEvent.mouseUp(document);
+    expect(screen.getByRole("button", { name: "Bold (Ctrl+B)" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Bold (Ctrl+B)" }));
+    expect(cell("A1")).not.toHaveClass("bold");
+    await flushSave();
+    const out = JSON.parse(h.b.files()["Budget.axgrid"]!) as typeof file;
+    expect(out.formats).toEqual({ A1: { s: "head", bold: false } });
+    expect(out.styles).toEqual(file.styles);
+  });
+
   it("opens grids from a newer AXISNotes read-only and never saves over them", async () => {
-    const text = JSON.stringify({ version: 2, sheets: [{ name: "Budget", cells: { A1: "1" } }] });
+    const text = JSON.stringify({ version: 3, books: [{ name: "Budget", cells: { A1: "1" } }] });
     h.b = createMemoryBackend({ "Budget.axgrid": text });
     render(<Grid path="Budget.axgrid" />);
     expect(await screen.findByText(/saved by a newer version of AXISNotes/)).toBeInTheDocument();

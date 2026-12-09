@@ -3,8 +3,7 @@
 Human request: give the AXISNotes grid more Excel features (formulas, cell colours, formatting)
 and let users bring Excel workbooks into an AXISNotes grid seamlessly.
 
-Status: **plan for approval. Nothing is built.** Task numbers below are proposed (T-331 onward;
-renumber if another session has taken them).
+Status: **approved 2026-12-09 with the recommended choices.** T-331 is done (0.3.144). T-332, T-333 and T-341 went to other work, so the rest are T-342–T-350.
 
 ## 1. Where the grid is today
 
@@ -56,70 +55,69 @@ Excel's clipboard also puts **HTML with inline styles** next to the plain text, 
 4. **The original `.xlsx` is never changed** (per the suite rules). Import writes `Name.axgrid` beside it. Confirm whether opening an `.xlsx` in the app should show a read-only preview with a **Convert to grid** button (recommended).
 5. Is **export back to `.xlsx`** wanted in this round, or later? (Planned as the last task.)
 
-## 4. File format: `.axgrid` v2
+## 4. File format (built in T-342)
 
-Backward compatible: v1 files open unchanged; v2 is written only once a v2-only feature is used.
+Two layouts, chosen when saving:
+
+- **One sheet: the version 1 layout**, as today. Formatting, merges and the rest are extra top-level keys, which every build from 0.3.144 keeps when it saves, so these grids stay editable on older devices.
+- **Several sheets, or defined names: `version: 2`** with a `sheets` array (each entry is the version 1 sheet object without `version`). Builds before T-342 open these read-only.
+
+```jsonc
+{
+  "version": 1,
+  "name": "Budget", // tab label (optional)
+  "rows": 200,
+  "cols": 12,
+  "cells": { "A1": "Item", "C5": "=SUM(C2:C4)", "D2": "45992" },
+  "widths": { "A": 160 },
+  // A cell's format: an optional named style (`s`) plus its own properties, which win.
+  // Still an object, so builds from 0.3.144 keep it.
+  "formats": { "A1": { "s": "head", "fill": "#FFF2CC" }, "C5": { "numFmt": "#,##0.00" } },
+  "styles": { "head": { "bold": true, "color": "#7F6000", "border": { "b": "thin #999999" } } },
+  "colFormats": { "C": { "numFmt": "#,##0.00" } }, // whole columns, by letter
+  "rowFormats": { "1": { "bold": true } }, // whole rows, by number; row beats column, cell beats both
+  "heights": { "1": 28 },
+  "merges": ["A1:C1"],
+  "freeze": { "rows": 1, "cols": 0 },
+  "hidden": { "rows": [4], "cols": ["F"] },
+}
+```
 
 ```jsonc
 {
   "version": 2,
   "sheets": [
-    {
-      "name": "Budget",
-      "rows": 200,
-      "cols": 12,
-      "cells": { "A1": "Item", "C5": "=SUM(C2:C4)", "D2": "45992" },
-      "styles": {
-        "s1": {
-          "bold": true,
-          "fill": "#FFF2CC",
-          "color": "#7F6000",
-          "numFmt": "#,##0.00",
-          "border": { "b": "thin #999" },
-        },
-      },
-      "formats": { "A1": "s1", "C5": "s1" }, // style id per cell (v1 inline objects still accepted)
-      "colStyles": { "C": "s1" },
-      "rowStyles": {}, // whole-column/row styles, no per-cell explosion
-      "widths": { "A": 160 },
-      "heights": { "1": 28 },
-      "merges": ["A1:C1"],
-      "freeze": { "rows": 1, "cols": 0 },
-      "hidden": { "cols": [], "rows": [] },
-      "conditional": [],
-      "validation": [],
-      "notes": {},
-      "links": {},
-      "cached": { "F9": { "v": 1234, "why": "XLOOKUP not supported" } }, // decision 3
-    },
+    { "name": "Income", "cells": {} },
+    { "name": "Costs", "cells": {} },
   ],
-  "names": { "TaxRate": "Budget!$B$1" },
+  "names": { "TaxRate": "Income!$B$1" },
 }
 ```
 
-- Styles are a per-sheet table referenced by id: compact for big imports, diff-friendly.
-- Dates stay Excel serial numbers with a date `numFmt`, so they round-trip.
-- Unknown keys are preserved on load and written back (fixes the data-loss risk).
-- Excel theme colours are resolved to RGB at import time.
+- Style properties: `bold`, `italic`, `underline`, `strike`, `color`, `fill`, `fontSize`, `font`, `align`, `valign`, `wrap`, `numFmt`, `border` (`t`/`r`/`b`/`l`).
+- Dates stay Excel serial numbers with a date `numFmt`, so they round-trip (T-344).
+- Unknown keys are kept at file, sheet and format level.
+- Excel theme colours are resolved to RGB at import time (T-348).
+- Later tasks add `conditional`, `validation`, `notes`, `links` and `cached` (decision 3) as further keys.
 
 ## 5. Task plan
 
-Each task is one branch/worktree, verified and reviewed per `AGENTS.md`. Order matters for T-331 and T-332; after that several can run in parallel (file ownership noted).
+Each task is one branch/worktree, verified and reviewed per `AGENTS.md`. Order matters for T-331 and T-342; after that several can run in parallel (file ownership noted).
 
 | ID        | Task                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Depends                                   | Main files                                                                        |
 | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------- | --------------------------------------------------------------------------------- |
 | **T-331** | **Format safety first.** Preserve unknown keys and unknown format properties on load/save; stop `formatSelection` from dropping other properties. Grids from a newer format version open read-only. Ship before anything writes new keys, so older installs stop erasing them.                                                                                                                                                                                                                                                                                                                   | —                                         | `lib/formula/sheet.ts`, `features/grid/Grid.tsx`                                  |
-| **T-332** | **`.axgrid` v2 model**: sheets, style table, col/row styles, merges, heights, freeze, hidden, names; v1 → v2 upgrade in memory; Rust index and history read v2; serializer stays stable and sorted. Decision log entry.                                                                                                                                                                                                                                                                                                                                                                          | T-331                                     | `lib/formula/sheet.ts`, `src-tauri/src/index/parse.rs`, `docs/DECISIONS.md`       |
-| **T-333** | **Formatting UI**: italic/underline/strike, font colour, fill colour (theme palette + custom), font size, borders menu, wrap, vertical align, merge/unmerge, clear formatting, format painter, right-click cell menu, row-height resize. Styles render via CSS classes per style id.                                                                                                                                                                                                                                                                                                             | T-332                                     | `features/grid/**` (toolbar split into `GridToolbar.tsx`)                         |
-| **T-334** | **Number formats**: add `numfmt` (license check + DECISIONS line); General/Number/Currency/Accounting/%/Date/Time/Text/Custom; ± decimals buttons; dates as serials; typing `12/05/2026` or `$1,200` sets value + format like Excel.                                                                                                                                                                                                                                                                                                                                                             | T-332                                     | `lib/formula/format.ts` (new), grid toolbar                                       |
-| **T-335** | **Formula engine, part 1**: cross-sheet refs, `A:A`/`3:3` ranges, defined names, Excel date serials; native `XLOOKUP`, `XMATCH`, `FILTER`, `SEQUENCE`, `LET`, `IFERROR` paths; volatile `TODAY/NOW/RAND`; structural edits shift cross-sheet refs.                                                                                                                                                                                                                                                                                                                                               | T-332                                     | `lib/formula/{parser,evaluate,sheet}.ts`                                          |
-| **T-336** | **Engine performance**: dependency graph + incremental recalc (dirty cells only), column virtualization, recalc off the UI thread for big sheets; benchmark 100k cells (open, edit, scroll) recorded with baseline per `AGENTS.md` rules.                                                                                                                                                                                                                                                                                                                                                        | T-335                                     | `lib/formula/recalc.ts` (new), `features/grid/Grid.tsx`                           |
-| **T-337** | **Formula UX**: function autocomplete with argument hints, coloured reference highlighting, click/drag to insert refs while typing, fill handle (series + formula fill), AutoSum, `Ctrl+;` date, F4 to toggle `$`. Sheet tabs bar (add/rename/reorder/delete).                                                                                                                                                                                                                                                                                                                                   | T-335                                     | `features/grid/**`                                                                |
-| **T-338** | **Excel import** (Rust, umya-spreadsheet): `.xlsx`/`.xlsm` → `.axgrid` v2 with values, formulas, styles, number formats, merges, widths/heights, freeze, hidden, sheets, names. Import report note listing anything not brought over (charts, pivots, macros, images, unsupported functions, conditional rules) with cell addresses. Entry points: drag an `.xlsx` into the app or file tree, **Import Excel…** command, and opening an `.xlsx` shows a preview with **Convert to grid**. Original untouched. Fixture workbooks + golden-file tests; 20 MB / 1M-cell guard with a clear message. | T-332, T-334 (T-335 for formula fidelity) | `src-tauri/src/import/xlsx.rs` (new), `Cargo.toml`, `lib/fileKinds.ts`, import UI |
-| **T-339** | **Paste from Excel / Google Sheets with formatting**: read clipboard `text/html`, map inline styles and `mso-number-format` to grid styles; copy out of the grid as HTML + TSV so pasting into Excel keeps formatting.                                                                                                                                                                                                                                                                                                                                                                           | T-333, T-334                              | `features/grid/model.ts`, `features/grid/clipboardHtml.ts` (new)                  |
-| **T-340** | **Later tier**: conditional formatting (colour scales, data bars, rules), data validation dropdowns, cell notes, hyperlinks, **Export to .xlsx and CSV** (round-trip test: import → export → import is identical), optional `.xls`/`.ods` value import via calamine.                                                                                                                                                                                                                                                                                                                             | T-338                                     | split when started                                                                |
+| **T-342** | **`.axgrid` v2 model**: sheets, style table, col/row styles, merges, heights, freeze, hidden, names; v1 → v2 upgrade in memory; Rust index and history read v2; serializer stays stable and sorted. Decision log entry.                                                                                                                                                                                                                                                                                                                                                                          | T-331                                     | `lib/formula/sheet.ts`, `src-tauri/src/index/parse.rs`, `docs/DECISIONS.md`       |
+| **T-343** | **Formatting UI**: italic/underline/strike, font colour, fill colour (theme palette + custom), font size, borders menu, wrap, vertical align, merge/unmerge, clear formatting, format painter, right-click cell menu, row-height resize. Styles render via CSS classes per style id.                                                                                                                                                                                                                                                                                                             | T-342                                     | `features/grid/**` (toolbar split into `GridToolbar.tsx`)                         |
+| **T-344** | **Number formats**: add `numfmt` (license check + DECISIONS line); General/Number/Currency/Accounting/%/Date/Time/Text/Custom; ± decimals buttons; dates as serials; typing `12/05/2026` or `$1,200` sets value + format like Excel.                                                                                                                                                                                                                                                                                                                                                             | T-342                                     | `lib/formula/format.ts` (new), grid toolbar                                       |
+| **T-345** | **Formula engine, part 1**: cross-sheet refs, `A:A`/`3:3` ranges, defined names, Excel date serials; native `XLOOKUP`, `XMATCH`, `FILTER`, `SEQUENCE`, `LET`, `IFERROR` paths; volatile `TODAY/NOW/RAND`; structural edits shift cross-sheet refs.                                                                                                                                                                                                                                                                                                                                               | T-342                                     | `lib/formula/{parser,evaluate,sheet}.ts`                                          |
+| **T-346** | **Engine performance**: dependency graph + incremental recalc (dirty cells only), column virtualization, recalc off the UI thread for big sheets; benchmark 100k cells (open, edit, scroll) recorded with baseline per `AGENTS.md` rules.                                                                                                                                                                                                                                                                                                                                                        | T-345                                     | `lib/formula/recalc.ts` (new), `features/grid/Grid.tsx`                           |
+| **T-347** | **Formula UX**: function autocomplete with argument hints, coloured reference highlighting, click/drag to insert refs while typing, fill handle (series + formula fill), AutoSum, `Ctrl+;` date, F4 to toggle `$`. Sheet tabs bar (add/rename/reorder/delete).                                                                                                                                                                                                                                                                                                                                   | T-345                                     | `features/grid/**`                                                                |
+| **T-348** | **Excel import** (Rust, umya-spreadsheet): `.xlsx`/`.xlsm` → `.axgrid` v2 with values, formulas, styles, number formats, merges, widths/heights, freeze, hidden, sheets, names. Import report note listing anything not brought over (charts, pivots, macros, images, unsupported functions, conditional rules) with cell addresses. Entry points: drag an `.xlsx` into the app or file tree, **Import Excel…** command, and opening an `.xlsx` shows a preview with **Convert to grid**. Original untouched. Fixture workbooks + golden-file tests; 20 MB / 1M-cell guard with a clear message. | T-342, T-344 (T-345 for formula fidelity) | `src-tauri/src/import/xlsx.rs` (new), `Cargo.toml`, `lib/fileKinds.ts`, import UI |
+| **T-349** | **Paste from Excel / Google Sheets with formatting**: read clipboard `text/html`, map inline styles and `mso-number-format` to grid styles; copy out of the grid as HTML + TSV so pasting into Excel keeps formatting.                                                                                                                                                                                                                                                                                                                                                                           | T-343, T-344                              | `features/grid/model.ts`, `features/grid/clipboardHtml.ts` (new)                  |
+| **T-350** | **Later tier**: conditional formatting (colour scales, data bars, rules), data validation dropdowns, cell notes, hyperlinks, **Export to .xlsx and CSV** (round-trip test: import → export → import is identical), optional `.xls`/`.ods` value import via calamine.                                                                                                                                                                                                                                                                                                                             | T-348                                     | split when started                                                                |
 
-Suggested release grouping: **Release A** = T-331 alone (safety, ships immediately). **Release B** = T-332 + T-333 + T-334 (colours and formatting). **Release C** = T-335 + T-338 + T-339 (Excel import and paste). **Release D** = T-336 + T-337. T-340 after feedback.
+Suggested release grouping: **Release A** = T-331 alone (safety, ships immediately). **Release B** = T-342 + T-343 + T-344 (colours and formatting). **Release C** = T-345 + T-348 + T-349 (Excel import and paste). **Release D** = T-346 + T-347. T-350 after feedback.
 
 ## 6. Acceptance scenarios
 
@@ -135,7 +133,7 @@ Suggested release grouping: **Release A** = T-331 alone (safety, ships immediate
 - **Older installs on another device** can erase v2 keys until they update past T-331. Mitigation: T-331 ships first. From T-331 on, a build opens a grid with a higher `version` than it knows read-only and never saves over it, so additive keys can stay in version 1 and only a layout change (cells moved into `sheets`) needs version 2.
 - **Formula fidelity**: some Excel functions will remain unsupported. The import report and the cached-value marker (decision 3) make this visible instead of silently wrong.
 - **umya-spreadsheet** pulls a sizeable crate tree; check compile time and its `zip` version against our `zip` 7.3. rust_xlsxwriter is the export fallback.
-- **Grid.tsx is already 788 lines**; T-333 should split the toolbar, cell renderer and menus into separate files before adding features.
+- **Grid.tsx is already 788 lines**; T-343 should split the toolbar, cell renderer and menus into separate files before adding features.
 
 ## Sources
 

@@ -1458,3 +1458,15 @@ First step of the grid Excel plan (`docs/research/grid-excel-2026-12-09.md`). Co
 - **Unknown cell-format properties are kept.** A format is removed only when it is empty, not when it has neither bold nor alignment.
 - **`version` is checked.** A file whose `version` is higher than this build's (`SHEET_VERSION`, 1) throws `NewerGridError`: the grid opens read-only with "saved by a newer version of AXISNotes" and is never autosaved. JSON that isn't an object opens read-only as unreadable. Version 1 files with extra keys still open and edit normally, so additive features can stay in version 1; only a layout change (such as moving cells into `sheets`) needs version 2.
 - **This ships alone, first**, so every device updates before any build writes the new keys. Builds before 0.3.144 still drop unknown keys.
+
+## 2026-12-09 — Grid workbooks, styles and layout (T-342)
+
+Second step of the grid Excel plan. The `.axgrid` model can now hold what Excel workbooks have; drawing most of it (colours, borders, merged cells, frozen panes) is T-343.
+
+- **Two layouts, picked on save.** A grid with one sheet stays in the version 1 layout, and everything new is an extra top-level key that 0.3.144 and later keep. Only several sheets, defined names or unknown file-level keys write `version: 2` with a `sheets` array, which builds before this one open read-only. `SHEET_VERSION` is now 2. A version 2 file that is down to one sheet goes back to the version 1 layout.
+- **Formats stay objects.** A cell's format may refer to a named style in the sheet's `styles` with `s`; its own properties win. A plain style id string would have been smaller, but 0.3.144 would drop it. Whole-column (`colFormats`) and whole-row (`rowFormats`) formats avoid one entry per cell. Precedence is column, then row, then named style, then the cell's own (Excel's order).
+- **Turning a property off on a styled cell writes an override** (`bold: false`); matching what the cell inherits removes its own property, so cells keep following their style.
+- **Row and column edits move everything**: merges (inserting inside one widens it, deleting shrinks it, a one-cell leftover is dropped), heights, widths (column widths didn't move before), row and column formats, hidden rows and columns, and frozen panes.
+- **Malformed values of known keys are dropped** (a merge that isn't a range, a height of 0). Unknown keys are kept at file, sheet and format level.
+- **The grid shows sheet tabs** when there is more than one sheet. Undo covers the whole workbook; which tab is open isn't saved, so viewing never changes the file.
+- **Search indexes every sheet's cells** (`index/parse.rs`).
