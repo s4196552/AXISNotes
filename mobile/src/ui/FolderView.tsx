@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
-import { Stack } from "expo-router";
+import { Stack, router } from "expo-router";
 import type { Entry } from "../core/fs";
 import { basename, isHidden, isNote, safeName, stem } from "../core/paths";
 import { useDialogs } from "./useDialogs";
@@ -135,7 +135,7 @@ export function FolderView({ dir }: { dir: string }) {
               title: `Rename ${e.dir ? "folder" : "note"}`,
               initial: e.dir || !isNote(e.path) ? e.name : stem(e.path),
               confirm: "Rename",
-              message: e.dir ? undefined : "Links to it are not updated yet on the phone.",
+              message: "Links to it in other notes are updated.",
               onSubmit: async (name) => {
                 await vault.rename(e.path, name);
               },
@@ -181,6 +181,13 @@ export function FolderView({ dir }: { dir: string }) {
           headerRight: () => (
             <View style={s.headerButtons}>
               {!dir && <HeaderButton label="Today" onPress={today} />}
+              {!dir && (
+                <HeaderButton
+                  label="⚙"
+                  accessibilityLabel="Settings"
+                  onPress={() => router.push("/settings")}
+                />
+              )}
               <HeaderButton
                 label="＋"
                 accessibilityLabel="New"

@@ -4,7 +4,7 @@ import { completeTaskLines } from "@axis/lib/tasks";
 import { BUILTIN_TEMPLATES, renderTemplate } from "@axis/features/templates/templates";
 import { trash, type VaultFs } from "./fs";
 import { basename, dirname, freePath, isNote, join, normalize, safeName, stem } from "./paths";
-import { loadConfig, type MobileVaultConfig } from "./vaultConfig";
+import { dailyNotePath, loadConfig, type MobileVaultConfig } from "./vaultConfig";
 import { VaultIndex } from "./vaultIndex";
 import type { ParsedLink } from "@axis/lib/markdown";
 
@@ -226,8 +226,7 @@ export class Vault {
   }
 
   dailyPath(date = this.now()): string {
-    const { folder, format } = this.config.dailyNotes;
-    return join(normalize(folder), `${formatDate(date, format)}.md`);
+    return dailyNotePath(this.config, date);
   }
 
   /** Today's (or `date`'s) daily note, made from the daily template when missing. */
