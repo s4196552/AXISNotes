@@ -16,6 +16,11 @@ export default tseslint.config(
       // Task checkouts and local test vaults (T-283): each holds a whole copy of the app.
       ".worktrees",
       "test-vaults",
+      // The phone app (T-328): its own packages and Expo output.
+      "mobile/node_modules",
+      "mobile/.expo",
+      "mobile/dist",
+      "mobile/metro.config.js",
     ],
   },
   {
