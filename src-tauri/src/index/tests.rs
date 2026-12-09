@@ -357,6 +357,19 @@ fn grids_are_searchable_by_cell_text_but_not_formulas() {
 }
 
 #[test]
+fn grids_with_several_sheets_are_searchable_in_every_sheet() {
+    let grid = r#"{"version":2,"sheets":[
+        {"name":"Income","cells":{"A1":"Salary","B1":"=A2"}},
+        {"name":"Costs","cells":{"A1":"Rent","B1":900}}
+    ]}"#;
+    let (_d, _vault, idx) = vault_with(&[("Money.axgrid", grid)]);
+    assert_eq!(idx.search("salary", 10).unwrap().len(), 1);
+    assert_eq!(idx.search("rent", 10).unwrap().len(), 1);
+    assert_eq!(idx.search("900", 10).unwrap().len(), 1);
+    assert!(idx.search("A2", 10).unwrap().is_empty());
+}
+
+#[test]
 fn unlinked_mentions_ignore_grids() {
     let grid = r#"{"cells":{"A1":"Alpha plan"}}"#;
     let (_d, vault, idx) = vault_with(&[

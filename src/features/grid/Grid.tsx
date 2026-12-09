@@ -16,15 +16,19 @@ import {
 import { formatNumber, isErr } from "../../lib/formula/evaluate";
 import { colName, refName } from "../../lib/formula/parser";
 import {
-  type CellFormat,
+  type CellStyle,
   computeSheet,
   displayValue,
-  emptySheet,
+  effectiveFormat,
+  emptyWorkbook,
   NewerGridError,
-  parseSheet,
-  serializeSheet,
+  parseWorkbook,
+  serializeWorkbook,
   type SheetData,
+  sheetLabel,
   shiftSheet,
+  withFormat,
+  type Workbook,
 } from "../../lib/formula/sheet";
 import { DocBanner } from "../files/DocBanner";
 import { STATUS_TEXT, useFileDocument } from "../files/useFileDocument";
@@ -64,9 +68,9 @@ interface Edit {
 }
 
 interface Doc {
-  sheet: SheetData;
-  undo: SheetData[];
-  redo: SheetData[];
+  book: Workbook;
+  undo: Workbook[];
+  redo: Workbook[];
 }
 
 function titleOf(path: string) {
@@ -76,14 +80,18 @@ function titleOf(path: string) {
 
 export function Grid({ path }: { path: string }) {
   const [docState, setDocState] = useState<Doc>(() => ({
-    sheet: emptySheet(),
+    book: emptyWorkbook(),
     undo: [],
     redo: [],
   }));
-  const { sheet } = docState;
+  const { book } = docState;
+  // The sheet being shown and edited; the others are kept as they are.
+  const [active, setActive] = useState(0);
+  const sheetIndex = Math.min(active, book.sheets.length - 1);
+  const sheet = book.sheets[sheetIndex]!;
   const [parseError, setParseError] = useState<string | null>(null);
   const [newerFormat, setNewerFormat] = useState(false);
-  const file = useFileDocument(path, () => serializeSheet(sheet), parseError === null);
+  const file = useFileDocument(path, () => serializeWorkbook(book), parseError === null);
   const { markDirty } = file;
 
   // Take in the file whenever it is (re)loaded from disk.
@@ -91,7 +99,7 @@ export function Grid({ path }: { path: string }) {
   if (file.loadVersion !== seenVersion && file.text !== null) {
     setSeenVersion(file.loadVersion);
     try {
-      setDocState({ sheet: parseSheet(file.text), undo: [], redo: [] });
+      setDocState({ book: parseWorkbook(file.text), undo: [], redo: [] });
       setParseError(null);
       setNewerFormat(false);
     } catch (e) {
@@ -127,28 +135,32 @@ export function Grid({ path }: { path: string }) {
 
   const apply = (fn: (s: SheetData) => SheetData) => {
     if (readOnly) return;
-    const next = fn(docState.sheet);
-    if (next === docState.sheet) return;
+    const nextSheet = fn(sheet);
+    if (nextSheet === sheet) return;
+    const next: Workbook = {
+      ...book,
+      sheets: book.sheets.map((s, i) => (i === sheetIndex ? nextSheet : s)),
+    };
     setDocState({
-      sheet: next,
-      undo: [...docState.undo.slice(-HISTORY + 1), docState.sheet],
+      book: next,
+      undo: [...docState.undo.slice(-HISTORY + 1), book],
       redo: [],
     });
-    markDirty(() => serializeSheet(next));
+    markDirty(() => serializeWorkbook(next));
   };
 
   const undo = () => {
     const prev = docState.undo.at(-1);
     if (!prev || readOnly) return;
-    setDocState({ sheet: prev, undo: docState.undo.slice(0, -1), redo: [...docState.redo, sheet] });
-    markDirty(() => serializeSheet(prev));
+    setDocState({ book: prev, undo: docState.undo.slice(0, -1), redo: [...docState.redo, book] });
+    markDirty(() => serializeWorkbook(prev));
   };
 
   const redo = () => {
     const next = docState.redo.at(-1);
     if (!next || readOnly) return;
-    setDocState({ sheet: next, undo: [...docState.undo, sheet], redo: docState.redo.slice(0, -1) });
-    markDirty(() => serializeSheet(next));
+    setDocState({ book: next, undo: [...docState.undo, book], redo: docState.redo.slice(0, -1) });
+    markDirty(() => serializeWorkbook(next));
   };
 
   const setCell = (at: Pos, value: string) =>
@@ -161,13 +173,14 @@ export function Grid({ path }: { path: string }) {
       return { ...s, cells };
     });
 
-  const formatSelection = (fn: (f: CellFormat) => CellFormat) =>
+  /** Make every selected cell show `value` for `key` (undefined: follow what it inherits). */
+  const formatSelection = <K extends keyof CellStyle>(key: K, value: CellStyle[K] | undefined) =>
     apply((s) => {
       const formats = { ...s.formats };
       for (let r = rect.r1; r <= rect.r2; r++)
         for (let c = rect.c1; c <= rect.c2; c++) {
           const addr = refName(c, r);
-          const f = fn(formats[addr] ?? {});
+          const f = withFormat(s, c, r, key, value);
           // Drop a format only when nothing is left in it: it may hold properties this
           // version doesn't know about (written by a newer AXISNotes).
           if (Object.keys(f).length === 0) delete formats[addr];
@@ -176,25 +189,19 @@ export function Grid({ path }: { path: string }) {
       return { ...s, formats };
     });
 
-  const toggleBold = () => {
-    const f = sheet.formats[refName(sel.focus.c, sel.focus.r)];
-    const bold = !f?.bold;
-    formatSelection((x) => {
-      const next = { ...x };
-      if (bold) next.bold = true;
-      else delete next.bold;
-      return next;
-    });
-  };
+  const focusFormat = effectiveFormat(sheet, sel.focus.c, sel.focus.r);
 
-  const setAlign = (align: CellFormat["align"]) => {
-    const current = sheet.formats[refName(sel.focus.c, sel.focus.r)]?.align;
-    formatSelection((x) => {
-      const next = { ...x };
-      if (current === align) delete next.align;
-      else next.align = align;
-      return next;
-    });
+  const toggleBold = () => formatSelection("bold", !focusFormat.bold);
+
+  const setAlign = (align: CellStyle["align"]) =>
+    formatSelection("align", focusFormat.align === align ? undefined : align);
+
+  const switchSheet = (i: number) => {
+    if (i === sheetIndex) return;
+    if (edit) commitEdit(undefined, false);
+    setActive(i);
+    setSel({ anchor: { c: 0, r: 0 }, focus: { c: 0, r: 0 } });
+    bodyRef.current?.scrollTo?.({ top: 0, left: 0 });
   };
 
   const insert = (axis: "row" | "col", after: boolean) => {
@@ -543,18 +550,18 @@ export function Grid({ path }: { path: string }) {
         {cols.map((c) => {
           const addr = refName(c, r);
           const v = computed.get(addr);
-          const fmt = sheet.formats[addr];
+          const fmt = effectiveFormat(sheet, c, r);
           const isFocus = sel.focus.c === c && sel.focus.r === r;
           const editingHere = edit?.from === "cell" && edit.at.c === c && edit.at.r === r;
           const selected = multi && inRect(rect, c, r);
           const align =
-            fmt?.align ??
+            fmt.align ??
             (typeof v === "number" ? "right" : v !== undefined && isErr(v) ? "center" : undefined);
           const classes = [
             "grid-cell",
             isFocus && "focus",
             selected && "selected",
-            fmt?.bold && "bold",
+            fmt.bold && "bold",
             align && `align-${align}`,
             v !== undefined && isErr(v) && "error",
           ]
@@ -627,31 +634,27 @@ export function Grid({ path }: { path: string }) {
           <Redo2 size={15} />
         </ToolButton>
         <span className="grid-sep" />
-        <ToolButton
-          label="Bold (Ctrl+B)"
-          onClick={toggleBold}
-          pressed={!!sheet.formats[focusAddr]?.bold}
-        >
+        <ToolButton label="Bold (Ctrl+B)" onClick={toggleBold} pressed={!!focusFormat.bold}>
           <Bold size={15} />
         </ToolButton>
         <ToolButton
           label="Align left"
           onClick={() => setAlign("left")}
-          pressed={sheet.formats[focusAddr]?.align === "left"}
+          pressed={focusFormat.align === "left"}
         >
           <TextAlignStart size={15} />
         </ToolButton>
         <ToolButton
           label="Align center"
           onClick={() => setAlign("center")}
-          pressed={sheet.formats[focusAddr]?.align === "center"}
+          pressed={focusFormat.align === "center"}
         >
           <TextAlignCenter size={15} />
         </ToolButton>
         <ToolButton
           label="Align right"
           onClick={() => setAlign("right")}
-          pressed={sheet.formats[focusAddr]?.align === "right"}
+          pressed={focusFormat.align === "right"}
         >
           <TextAlignEnd size={15} />
         </ToolButton>
@@ -758,6 +761,22 @@ export function Grid({ path }: { path: string }) {
       </div>
 
       <footer className="grid-footer">
+        {book.sheets.length > 1 && (
+          <div className="grid-sheets" role="tablist" aria-label="Sheets">
+            {book.sheets.map((s, i) => (
+              <button
+                key={i}
+                role="tab"
+                className={`grid-sheet${i === sheetIndex ? " active" : ""}`}
+                aria-selected={i === sheetIndex}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => switchSheet(i)}
+              >
+                {sheetLabel(s, i)}
+              </button>
+            ))}
+          </div>
+        )}
         <span>
           {sheet.rows} × {sheet.cols}
         </span>

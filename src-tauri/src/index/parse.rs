@@ -37,15 +37,19 @@ pub struct ParsedNote {
     pub body: String,
 }
 
-/// A `.axgrid` file: the body is the text of its non-formula cells, one per line.
+/// A `.axgrid` file: the body is the text of its non-formula cells, one per line. A grid
+/// with several sheets (`version: 2`, a `sheets` array) contributes every sheet's cells.
 /// Invalid JSON indexes as empty rather than failing the whole sync.
 pub fn parse_grid(text: &str) -> ParsedNote {
     let mut note = ParsedNote::default();
     let Ok(json) = serde_json::from_str::<Value>(text) else {
         return note;
     };
-    if let Some(cells) = json.get("cells").and_then(Value::as_object) {
-        let mut lines: Vec<String> = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
+    let mut add_cells = |sheet: &Value| {
+        let Some(cells) = sheet.get("cells").and_then(Value::as_object) else {
+            return;
+        };
         for v in cells.values() {
             let s = match v {
                 Value::String(s) => s.clone(),
@@ -56,8 +60,13 @@ pub fn parse_grid(text: &str) -> ParsedNote {
                 lines.push(s);
             }
         }
-        note.body = lines.join("\n");
+    };
+    match json.get("sheets").and_then(Value::as_array) {
+        Some(sheets) => sheets.iter().for_each(&mut add_cells),
+        None => add_cells(&json),
     }
+    note.body = lines.join("
+");
     note
 }
 
