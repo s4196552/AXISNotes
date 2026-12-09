@@ -1,46 +1,46 @@
 import { useState } from "react";
-import { Check, Pencil, Trash2, Undo2 } from "lucide-react";
-import { fontStack, HEADING_COLORS, isBuiltinTheme, THEME_INFO } from "../../app/appearance";
-import { normalHex } from "../../app/appColors";
+import { Check, Copy, ImagePlus, Pencil, Plus, Trash2, Undo2, X } from "lucide-react";
+import { fontStack } from "../../app/appearance";
+import { backend } from "../../ipc";
+import { useAppStore } from "../../app/store";
 import {
   activeStyle,
   applyStyle,
   BUILTIN_STYLES,
   captureStyle,
+  copyName,
+  findStyle,
+  freeStyleName,
   fullLook,
+  renameInPageStyles,
+  setPageStyle,
   type Style,
+  styleColors,
 } from "../../app/styles";
+import { extractPalette, loadImagePixels, type Palette, styleFromPalette } from "../../app/palette";
+import { errorMessage } from "../ai/runAi";
 import { Field, type SectionProps } from "./parts";
+import { StyleEditor, STYLE_IMAGES_FOLDER } from "./StyleEditor";
 
-// Settings → Appearance → Styles (T-277): a whole look (theme, fonts, typography, heading
-// colors, text colors and app colors) in one click, and the user's own saved looks.
+// Settings → Appearance → Styles: a whole look (theme, fonts, typography, heading and text
+// colors, app colors and the page background) in one click (T-277), the user's own looks,
+// and (T-326) editing them, making one from an image, and the notes and folders that have
+// a Style of their own.
 
-/** Roughly how a theme looks with no colors of its own, for a card's preview. */
-const THEME_SWATCH: Record<"light" | "dark", { bg: string; fg: string }> = {
-  light: { bg: "#ffffff", fg: "#1f1f1f" },
-  dark: { bg: "#1e1e1e", fg: "#d4d4d4" },
-};
-const THEME_OVERRIDES: Record<string, { bg: string; fg: string }> = {
-  "axis:darker": { bg: "#0b0b0c", fg: "#d4d4d4" },
-  "axis:hc-dark": { bg: "#000000", fg: "#ffffff" },
-  "axis:hc-light": { bg: "#ffffff", fg: "#000000" },
-  "axis:eink": { bg: "#f4f3ee", fg: "#111111" },
-};
+const darkNow = () => window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
 
 function preview(style: Style) {
   const look = fullLook(style);
-  const mode =
-    isBuiltinTheme(style.theme) && THEME_INFO[style.theme].mode === "dark" ? "dark" : "light";
-  const base = THEME_OVERRIDES[style.theme] ?? THEME_SWATCH[mode];
-  const bg = normalHex(look.appColors.mainBg) || base.bg;
-  const main = look.textColors.main;
-  const ownText = main?.on ? normalHex(mode === "dark" ? main.dark : main.light) : "";
-  const fg = ownText || normalHex(look.appColors.mainFg) || base.fg;
-  const shades = (HEADING_COLORS[look.headingColors] ?? HEADING_COLORS.theme).shades;
-  const headings = shades
-    ? shades.slice(0, 3).map(([light, dark]) => (mode === "dark" ? dark : light))
-    : ["var(--accent)", "var(--accent)", "var(--accent)"];
-  return { bg, fg, headings, font: fontStack(look.noteFont, "var(--font-ui)") };
+  const c = styleColors(style, darkNow());
+  return {
+    bg: c.bg,
+    fg: c.fg,
+    headings: c.headings.slice(0, 3),
+    font: fontStack(look.noteFont, "var(--font-ui)"),
+    headingFont: fontStack(look.headingFont || look.noteFont, "var(--font-ui)"),
+    chalk: look.pageBackground.texture === "chalk",
+    image: look.pageBackground.image ? backend.fileUrl(look.pageBackground.image) : null,
+  };
 }
 
 function StyleCard(p: { style: Style; note?: string; active: boolean; onApply(): void }) {
@@ -54,11 +54,20 @@ function StyleCard(p: { style: Style; note?: string; active: boolean; onApply():
       onClick={p.onApply}
     >
       <span
-        className="style-card-preview"
+        className={v.chalk ? "style-card-preview page-chalk" : "style-card-preview"}
         aria-hidden="true"
-        style={{ background: v.bg, color: v.fg, fontFamily: v.font }}
+        style={{
+          background: v.image
+            ? `linear-gradient(${v.bg}b3, ${v.bg}b3), url("${v.image.replace(/["\\\n\r]/g, "")}") center / cover`
+            : v.bg,
+          color: v.fg,
+          fontFamily: v.font,
+        }}
       >
-        <span className="style-card-heading" style={{ color: v.headings[0] }}>
+        <span
+          className="style-card-heading"
+          style={{ color: v.headings[0], fontFamily: v.headingFont }}
+        >
           Aa
         </span>
         <span className="style-card-dots">
@@ -77,21 +86,21 @@ function StyleCard(p: { style: Style; note?: string; active: boolean; onApply():
   );
 }
 
+type Editing = { initial: Style; editing?: string; palette?: Palette | null };
+
 export function StylesSettings({ config, set }: SectionProps) {
   const own = config.styles;
   const current = activeStyle(config, [...BUILTIN_STYLES, ...own]);
   // The look before the last Style was applied, for Undo (this visit to Settings only).
   const [before, setBefore] = useState<Style | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [name, setName] = useState("");
-  const [renaming, setRenaming] = useState<string | null>(null);
-  const [newName, setNewName] = useState("");
+  const [editor, setEditor] = useState<Editing | null>(null);
+  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
 
   const apply = (style: Style) => {
     setBefore(captureStyle(config, "Before"));
     set((c) => applyStyle(c, style));
-    setStatus(`Applied ${style.name}.`);
+    setStatus(`Applied ${style.name} to the whole app.`);
   };
   const undo = () => {
     if (!before) return;
@@ -99,62 +108,108 @@ export function StylesSettings({ config, set }: SectionProps) {
     setBefore(null);
     setStatus("Went back to the look before.");
   };
-  const taken = (n: string, except?: string) =>
-    own.find((s) => s.name.toLowerCase() === n.trim().toLowerCase() && s.name !== except);
 
-  const save = () => {
-    const n = name.trim();
-    if (!n) return;
-    const existing = taken(n);
-    if (existing && !window.confirm(`Replace your style “${existing.name}” with the current look?`))
-      return;
-    const style = captureStyle(config, n);
-    set((c) => ({
-      ...c,
-      styles: existing
-        ? c.styles.map((s) => (s.name === existing.name ? style : s))
-        : [...c.styles, style],
-    }));
-    setSaving(false);
-    setName("");
-    setStatus(`Saved ${n}.`);
-  };
-  const rename = (from: string) => {
-    const n = newName.trim();
-    if (!n || n === from) return setRenaming(null);
-    if (taken(n, from)) {
-      setStatus(`You already have a style called ${n}.`);
-      return;
-    }
-    set((c) => ({
-      ...c,
-      styles: c.styles.map((s) => (s.name === from ? { ...s, name: n } : s)),
-    }));
-    setRenaming(null);
-    setStatus(`Renamed ${from} to ${n}.`);
+  const save = (style: Style) => {
+    const from = editor?.editing;
+    set((c) => {
+      const styles = from
+        ? c.styles.map((s) => (s.name === from ? style : s))
+        : [...c.styles, style];
+      // Notes and folders that use it follow a new name.
+      const pageStyles =
+        from && from !== style.name
+          ? renameInPageStyles(c.pageStyles, from, style.name)
+          : c.pageStyles;
+      // If it's the look of the whole app, the app gets the edited look too.
+      const inUse = from && current?.name === from;
+      const next = { ...c, styles, pageStyles };
+      return inUse ? applyStyle(next, style) : next;
+    });
+    setEditor(null);
+    setStatus(from ? `Saved ${style.name}.` : `Added ${style.name}.`);
   };
   const remove = (style: Style) => {
-    if (!window.confirm(`Delete your style “${style.name}”? Your current look doesn't change.`))
+    const using = Object.values(config.pageStyles).filter(
+      (n) => n.toLowerCase() === style.name.toLowerCase(),
+    ).length;
+    const also = using
+      ? ` ${using} note${using === 1 ? "" : "s"} or folder${using === 1 ? "" : "s"} using it go back to the app's look.`
+      : "";
+    if (
+      !window.confirm(`Delete your style “${style.name}”? Your current look doesn't change.${also}`)
+    )
       return;
-    set((c) => ({ ...c, styles: c.styles.filter((s) => s.name !== style.name) }));
+    set((c) => ({
+      ...c,
+      styles: c.styles.filter((s) => s.name !== style.name),
+      pageStyles: renameInPageStyles(c.pageStyles, style.name, null),
+    }));
     setStatus(`Deleted ${style.name}.`);
   };
+  const duplicate = (style: Style) =>
+    setEditor({
+      initial: structuredClone({
+        name: copyName(style.name, own),
+        theme: style.theme,
+        look: style.look,
+      }),
+    });
 
+  const fromImage = async () => {
+    setStatus("");
+    setBusy(true);
+    try {
+      const source = await backend.pickImage();
+      if (!source) return;
+      const entry = await backend.importImage(source, STYLE_IMAGES_FOLDER);
+      await useAppStore.getState().refreshTree();
+      const url = backend.fileUrl(entry.path);
+      if (!url) throw new Error("Couldn't open the image.");
+      const palette = extractPalette(await loadImagePixels(url));
+      const name = freeStyleName(entry.name.replace(/\.[^.]+$/, ""), own);
+      setEditor({ initial: styleFromPalette(name, palette, undefined, entry.path), palette });
+    } catch (e) {
+      setStatus(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (editor)
+    return (
+      <StyleEditor
+        key={editor.editing ?? editor.initial.name}
+        initial={editor.initial}
+        editing={editor.editing}
+        palette={editor.palette}
+        own={own}
+        onSave={save}
+        onCancel={() => setEditor(null)}
+      />
+    );
+
+  const assigned = Object.entries(config.pageStyles).sort(([a], [b]) => a.localeCompare(b));
   return (
     <>
       <Field
         label="Styles"
-        hint="A whole look in one click: the theme, fonts, text size and spacing, heading colors, text colors and app colors. You can still change any of them afterwards."
+        hint="A whole look in one click: the theme, fonts, text size and spacing, heading and text colors, app colors and what's behind the page. Click one to use it everywhere; to use one for a single note or folder, right-click it in the file tree → Style."
       >
         <div className="style-grid">
           {BUILTIN_STYLES.map((s) => (
-            <StyleCard
-              key={s.id}
-              style={s}
-              note={s.note}
-              active={current === s}
-              onApply={() => apply(s)}
-            />
+            <div key={s.id} className="style-own-item">
+              <StyleCard style={s} note={s.note} active={current === s} onApply={() => apply(s)} />
+              <span className="style-own-actions">
+                <button
+                  type="button"
+                  aria-label={`Duplicate ${s.name}`}
+                  title="Duplicate and edit"
+                  onClick={() => duplicate(s)}
+                >
+                  <Copy size={13} aria-hidden="true" />
+                </button>
+              </span>
+            </div>
           ))}
         </div>
         {before && (
@@ -165,7 +220,7 @@ export function StylesSettings({ config, set }: SectionProps) {
       </Field>
       <Field
         label="Your styles"
-        hint="Save how AXISNotes looks now (theme, fonts, typography and colors) to come back to it. Styles are kept with this vault."
+        hint="Make your own: start from how AXISNotes looks now, from a copy of a style, or from a picture (its colors are worked out on this computer). Styles are kept with this vault."
       >
         <div className="style-own">
           {own.length > 0 && (
@@ -173,84 +228,86 @@ export function StylesSettings({ config, set }: SectionProps) {
               {own.map((s) => (
                 <div key={s.name} className="style-own-item">
                   <StyleCard style={s} active={current === s} onApply={() => apply(s)} />
-                  {renaming === s.name ? (
-                    <form
-                      className="style-name-form"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        rename(s.name);
-                      }}
+                  <span className="style-own-actions">
+                    <button
+                      type="button"
+                      aria-label={`Edit ${s.name}`}
+                      title="Edit"
+                      onClick={() => setEditor({ initial: structuredClone(s), editing: s.name })}
                     >
-                      <input
-                        aria-label={`New name for ${s.name}`}
-                        value={newName}
-                        autoFocus
-                        onChange={(e) => setNewName(e.target.value)}
-                        onKeyDown={(e) => e.key === "Escape" && setRenaming(null)}
-                      />
-                      <button type="submit">Rename</button>
-                    </form>
-                  ) : (
-                    <span className="style-own-actions">
-                      <button
-                        type="button"
-                        aria-label={`Rename ${s.name}`}
-                        title="Rename"
-                        onClick={() => {
-                          setRenaming(s.name);
-                          setNewName(s.name);
-                        }}
-                      >
-                        <Pencil size={13} aria-hidden="true" />
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${s.name}`}
-                        title="Delete"
-                        onClick={() => remove(s)}
-                      >
-                        <Trash2 size={13} aria-hidden="true" />
-                      </button>
-                    </span>
-                  )}
+                      <Pencil size={13} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Duplicate ${s.name}`}
+                      title="Duplicate"
+                      onClick={() => duplicate(s)}
+                    >
+                      <Copy size={13} aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete ${s.name}`}
+                      title="Delete"
+                      onClick={() => remove(s)}
+                    >
+                      <Trash2 size={13} aria-hidden="true" />
+                    </button>
+                  </span>
                 </div>
               ))}
             </div>
           )}
-          {saving ? (
-            <form
-              className="style-name-form"
-              onSubmit={(e) => {
-                e.preventDefault();
-                save();
-              }}
+          <span className="style-own-buttons">
+            <button
+              type="button"
+              onClick={() =>
+                setEditor({ initial: captureStyle(config, freeStyleName("My style", own)) })
+              }
             >
-              <input
-                aria-label="Style name"
-                placeholder="Name"
-                value={name}
-                autoFocus
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Escape" && setSaving(false)}
-              />
-              <button type="submit" disabled={!name.trim()}>
-                Save
-              </button>
-              <button type="button" onClick={() => setSaving(false)}>
-                Cancel
-              </button>
-            </form>
-          ) : (
-            <button type="button" onClick={() => setSaving(true)}>
-              Save current look as a style…
+              <Plus size={13} aria-hidden="true" /> New style from the current look…
             </button>
-          )}
+            <button type="button" disabled={busy} onClick={() => void fromImage()}>
+              <ImagePlus size={13} aria-hidden="true" />{" "}
+              {busy ? "Reading…" : "New style from an image…"}
+            </button>
+          </span>
           {status && (
             <p className="settings-hint muted" role="status">
               {status}
             </p>
           )}
         </div>
+      </Field>
+      <Field
+        label="Notes and folders with their own style"
+        hint="A note's own style comes first, then its folder's (the nearest one), then the look of the whole app. Kept in this vault's settings; your Markdown files don't change."
+      >
+        {assigned.length === 0 ? (
+          <p className="settings-hint muted">None yet.</p>
+        ) : (
+          <ul className="style-assigned">
+            {assigned.map(([path, name]) => (
+              <li key={path}>
+                <span className="style-assigned-path">{path}</span>
+                <span className={findStyle(name, own) ? "muted" : "style-missing"}>
+                  {name}
+                  {!findStyle(name, own) && " (missing)"}
+                </span>
+                <button
+                  type="button"
+                  aria-label={`Stop using ${name} for ${path}`}
+                  title="Use the app's look"
+                  onClick={() =>
+                    set((c) => ({ ...c, pageStyles: setPageStyle(c.pageStyles, path, null) }))
+                  }
+                >
+                  <X size={13} aria-hidden="true" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
       </Field>
     </>
   );

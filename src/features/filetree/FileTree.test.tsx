@@ -823,7 +823,7 @@ describe("FileTree menus (T-287)", () => {
       ["New Note", "New Grid", "New Canvas", "New Folder"],
       ["Copy", "Move file", "Favorite"],
       ["AI"],
-      ["Change Icon", "Change Colors"],
+      ["Change Icon", "Change Colors", "Style"],
       ["Rename", "Copy", "Cut", "Delete"],
     ]);
     fireEvent.click(menuItem("AI"));
@@ -849,7 +849,7 @@ describe("FileTree menus (T-287)", () => {
       ["New Note", "New Grid", "New Canvas", "New Folder"],
       ["Copy", "Move folder", "Search in folder", "Favorite"],
       ["AI"],
-      ["Change Icon", "Change Colors"],
+      ["Change Icon", "Change Colors", "Style"],
       ["Add dashboard"],
       ["Rename", "Copy", "Cut", "Delete"],
     ]);
@@ -941,8 +941,8 @@ describe("FileTree menus (T-287)", () => {
     expect(menuItem("Open in new tab")).toHaveFocus();
     press("End");
     expect(menuItem("Delete")).toHaveFocus();
-    // Up from Delete to AI: Cut, Copy, Rename, Change Colors, Change Icon, AI.
-    for (let i = 0; i < 6; i++) press("ArrowUp");
+    // Up from Delete to AI: Cut, Copy, Rename, Style, Change Colors, Change Icon, AI.
+    for (let i = 0; i < 7; i++) press("ArrowUp");
     expect(menuItem("AI")).toHaveFocus();
     press("ArrowRight");
     expect(menuItem("Send to AI Chat")).toHaveFocus();

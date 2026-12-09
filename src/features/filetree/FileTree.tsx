@@ -54,6 +54,7 @@ import {
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
 import { ContextMenu, MenuGroup, MenuItem, SubMenu } from "./ContextMenu";
+import { StyleMenu } from "./StyleMenu";
 import { type AiRule, backend, isBackendError, type VaultEntry } from "../../ipc";
 import { CANVAS_EXT, docKind, GRID_EXT } from "../../lib/fileKinds";
 import { emptySheet, serializeSheet } from "../../lib/formula/sheet";
@@ -1298,6 +1299,7 @@ function EntryMenu(props: {
           icon={Palette}
           onClick={() => open({ kind: "colors", path: entry.path })}
         />
+        <StyleMenu path={entry.path} dir={dir} />
       </MenuGroup>
       {dir && (
         <MenuGroup>

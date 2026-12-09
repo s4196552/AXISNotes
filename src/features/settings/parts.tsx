@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { AxisConfig } from "../../app/config";
 import { fontStack } from "../../app/appearance";
+import { BUNDLED_FONTS } from "../../app/styles";
 
 // Building blocks shared by the Settings pages.
 
@@ -35,8 +36,10 @@ export function FontSelect(p: {
   onChange(font: string): void;
 }) {
   const vault = p.vaultFonts ?? [];
+  const bundled: readonly string[] = BUNDLED_FONTS;
   // A font chosen on another computer stays listed even if it isn't installed here.
-  const missing = p.value && !p.fonts.includes(p.value) && !vault.includes(p.value);
+  const missing =
+    p.value && !p.fonts.includes(p.value) && !vault.includes(p.value) && !bundled.includes(p.value);
   const option = (f: string) => (
     <option key={f} value={f} style={{ fontFamily: fontStack(f, "inherit") }}>
       {f}
@@ -46,14 +49,12 @@ export function FontSelect(p: {
     <select aria-label={p.label} value={p.value} onChange={(e) => p.onChange(e.target.value)}>
       <option value="">{p.defaultLabel}</option>
       {missing && <option value={p.value}>{p.value} (not installed)</option>}
-      {vault.length > 0 ? (
-        <>
-          <optgroup label="In this vault">{vault.map(option)}</optgroup>
-          <optgroup label="Installed">{p.fonts.map(option)}</optgroup>
-        </>
-      ) : (
-        p.fonts.map(option)
-      )}
+      {vault.length > 0 && <optgroup label="In this vault">{vault.map(option)}</optgroup>}
+      {/* Fonts that come with AXISNotes (T-326), on every computer. */}
+      <optgroup label="Comes with AXISNotes">{bundled.map(option)}</optgroup>
+      <optgroup label="Installed">
+        {p.fonts.filter((f) => !bundled.includes(f)).map(option)}
+      </optgroup>
     </select>
   );
 }

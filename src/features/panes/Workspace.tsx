@@ -19,6 +19,7 @@ import { TabBar } from "../tabs/TabBar";
 import { TAB_PANEL_ID } from "../tabs/tabInfo";
 import { NewTab } from "../tabs/NewTab";
 import { useTabDrop } from "../tabs/tabDrop";
+import { usePageStyle } from "./pageStyle";
 import "./panes.css";
 
 // Views other than the note editor load on first use (grids also need the formula
@@ -75,6 +76,10 @@ function Pane({ box, single }: { box: PaneBox; single: boolean }) {
   const focusedPath = useAppStore((s) => s.activePath);
   const focusedView = useAppStore((s) => s.mainView);
   const zoomProps = useAreaZoomProps("main");
+  // The note's Style, if it or its folder has one (T-326). Hooks run before the early return.
+  const shownPath = tabs ? (focused ? focusedPath : activeTab(tabs).path) : null;
+  const shownView = tabs ? (focused ? focusedView : activeTab(tabs).view) : "";
+  const page = usePageStyle(shownView === "note" ? shownPath : null);
   if (!tabs) return null;
   const tab = activeTab(tabs);
   const view = focused ? focusedView : tab.view;
@@ -103,7 +108,14 @@ function Pane({ box, single }: { box: PaneBox; single: boolean }) {
       onFocusCapture={focus}
     >
       <TabBar paneId={id} tabs={tabs} focused={focused} titleBar={edges.top} />
-      <div className="tab-panel" id={panelId} role="tabpanel" {...zoomProps}>
+      <div
+        id={panelId}
+        role="tabpanel"
+        {...zoomProps}
+        className={page.className ? `tab-panel ${page.className}` : "tab-panel"}
+        style={page.style || zoomProps.style ? { ...page.style, ...zoomProps.style } : undefined}
+        data-page-style={page["data-page-style"]}
+      >
         <PaneContext.Provider value={{ id, focused }}>
           <Suspense fallback={<div className="empty muted">Loading…</div>}>
             <View view={view} path={path} tabPath={tab.path} />

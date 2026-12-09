@@ -15,6 +15,7 @@ import {
   onTransparencyEffectsChange,
 } from "./app/appearance";
 import { applyAppColors } from "./app/appColors";
+import { registerBundledFonts } from "./app/styles";
 import { installZoom, useAreaZoomProps } from "./app/zoom";
 import { installFileDrops } from "./features/editor/media";
 import { Modals } from "./features/commands/Modals";
@@ -174,16 +175,18 @@ export default function App() {
   // (A string, so the effect reruns only when the font files change.)
   const fontFiles = useAppStore((s) => JSON.stringify(vaultFonts(s.tree)));
   useEffect(() => applyVaultFonts(JSON.parse(fontFiles) as VaultFont[]), [fontFiles, vault?.root]);
+  // Fonts that come with AXISNotes (Virgil, for the Chalkboard style; T-326).
+  useEffect(() => registerBundledFonts(), []);
   const { windowOpacity, windowEffect } = typography;
   useEffect(() => {
     const apply = () => void applyTranslucency(theme, { windowOpacity, windowEffect });
     apply();
     return onTransparencyEffectsChange(apply);
   }, [theme, windowOpacity, windowEffect]);
-  const { appColors, headingColors, boxy } = typography;
+  const { appColors, headingColors, headingColor, boxy } = typography;
   useEffect(
-    () => applyAppColors(theme, appColors, headingColors),
-    [theme, appColors, headingColors],
+    () => applyAppColors(theme, appColors, headingColors, headingColor),
+    [theme, appColors, headingColors, headingColor],
   );
   // Boxy layout: on the root too, so panel width limits and dialogs can follow it.
   const pane = paneLayout(boxy);

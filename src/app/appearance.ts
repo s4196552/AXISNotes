@@ -408,7 +408,8 @@ export function applyTypography(
     | "headingColors"
     | "letterSpacing"
     | "lineHeight"
-  >,
+  > &
+    Partial<Pick<AxisConfig["appearance"], "headingFont" | "headingScale" | "headingColor">>,
 ) {
   const style = document.documentElement.style;
   const size = Math.min(
@@ -425,16 +426,44 @@ export function applyTypography(
   style.setProperty("--editor-width", (EDITOR_WIDTHS[a.editorWidth] ?? EDITOR_WIDTHS.medium).css);
   for (const [name, value] of Object.entries(foldArrowVars(a.foldArrow)))
     style.setProperty(name, value);
-  const headings = headingColorVars(a.headingColors);
+  const headings =
+    singleHeadingColorVars(a.headingColor ?? "") ?? headingColorVars(a.headingColors);
+  const sizes = headingSizeVars(a.headingScale ?? 1);
   for (let n = 1; n <= 6; n++) {
     const value = headings?.[`--heading-${n}`];
     if (value) style.setProperty(`--heading-${n}`, value);
     else style.removeProperty(`--heading-${n}`);
+    const size = sizes?.[`--h${n}-size`];
+    if (size) style.setProperty(`--h${n}-size`, size);
+    else style.removeProperty(`--h${n}-size`);
   }
   if (a.uiFont) style.setProperty("--font-ui", fontStack(a.uiFont, UI_FONT_FALLBACK));
   else style.removeProperty("--font-ui");
   if (a.noteFont) style.setProperty("--font-note", fontStack(a.noteFont, "var(--font-ui)"));
   else style.removeProperty("--font-note");
+  if (a.headingFont)
+    style.setProperty("--font-heading", fontStack(a.headingFont, "var(--font-note)"));
+  else style.removeProperty("--font-heading");
+}
+
+/** Heading sizes as a multiple of the usual ones (Settings → Typography, Styles; T-326). */
+export const HEADING_SCALE = { min: 0.8, max: 1.6, step: 0.05 };
+/** The usual sizes of headings 1–6, in em of the note text (theme.css `--hN-size`). */
+export const HEADING_SIZES = [1.618, 1.462, 1.318, 1.188, 1.076, 1] as const;
+
+/** `--h1-size`…`--h6-size` for a heading scale, or null for the usual sizes. */
+export function headingSizeVars(scale: number): Record<string, string> | null {
+  const s = clamp(scale, HEADING_SCALE, 1);
+  if (Math.abs(s - 1) < 0.001) return null;
+  return Object.fromEntries(
+    HEADING_SIZES.map((em, i) => [`--h${i + 1}-size`, `${Math.round(em * s * 1000) / 1000}em`]),
+  );
+}
+
+/** `--heading-1`…`--heading-6` all one colour, or null when `color` isn't a hex colour. */
+export function singleHeadingColorVars(color: string): Record<string, string> | null {
+  if (!isHexColor(color)) return null;
+  return Object.fromEntries([1, 2, 3, 4, 5, 6].map((n) => [`--heading-${n}`, color]));
 }
 
 export const WINDOW_OPACITY = { min: 20, max: 100, step: 5 };

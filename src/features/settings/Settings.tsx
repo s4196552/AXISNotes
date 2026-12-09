@@ -618,6 +618,27 @@ function Appearance({ config, set }: SectionProps) {
         />
       </Field>
       <Field
+        label="One heading color"
+        hint="Every heading in one color of your own, instead of the colors above (T-326)."
+      >
+        <span className="range-control">
+          <input
+            type="checkbox"
+            aria-label="One heading color"
+            checked={a.headingColor !== ""}
+            onChange={(e) => setA({ headingColor: e.target.checked ? "#c2410c" : "" })}
+          />
+          {a.headingColor !== "" && (
+            <input
+              type="color"
+              aria-label="Heading color"
+              value={a.headingColor}
+              onChange={(e) => setA({ headingColor: e.target.value })}
+            />
+          )}
+        </span>
+      </Field>
+      <Field
         label="Heading indicator"
         hint="Short lines at the edge of a note, one per heading: the longest for its biggest headings. Point at them to see the headings and jump to one."
       >

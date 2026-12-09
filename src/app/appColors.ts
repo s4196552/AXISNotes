@@ -83,7 +83,7 @@ export function autoText(bg: string): string {
 }
 
 /** `a` blended `t` (0–1) of the way towards `b`. */
-function mix(a: string, b: string, t: number): string {
+export function mix(a: string, b: string, t: number): string {
   const [x, y] = [rgb(a), rgb(b)];
   return `#${x
     .map((c, i) =>
@@ -110,7 +110,7 @@ export function mutedText(fg: string, bg: string): string {
 }
 
 /** The theme tokens for one surface, from its background and text. */
-function surface(bg: string, fg: string): Record<string, string> {
+export function surface(bg: string, fg: string): Record<string, string> {
   return {
     "color-scheme": isLight(bg) ? "light" : "dark",
     "--fg": fg,
@@ -171,9 +171,11 @@ export function appColorsCss(
   theme: string,
   c: AppColors,
   headingColors: HeadingColors = "theme",
+  /** One colour for all headings is set (Settings → Typography, T-326): leave them be. */
+  headingColor = "",
 ): string {
   if (theme === "axis:translucent") return "";
-  const headings = headingColors === "theme" ? OWN_HEADINGS : {};
+  const headings = headingColors === "theme" && !normalHex(headingColor) ? OWN_HEADINGS : {};
   const tokens = (bg: string, fg: string, own: "--bg" | "--bg-sidebar") => {
     const t = surfaceTokens(bg, fg, own);
     return t && { ...t, ...headings };
@@ -204,8 +206,13 @@ export function appColorsCss(
 const STYLE_ID = "axis-app-colors";
 
 /** Apply the chosen colours (a <style> after the theme's, replaced on every change). */
-export function applyAppColors(theme: string, c: AppColors, headingColors?: HeadingColors) {
-  const css = appColorsCss(theme, c, headingColors);
+export function applyAppColors(
+  theme: string,
+  c: AppColors,
+  headingColors?: HeadingColors,
+  headingColor?: string,
+) {
+  const css = appColorsCss(theme, c, headingColors, headingColor);
   let el = document.getElementById(STYLE_ID) as HTMLStyleElement | null;
   if (!css) {
     el?.remove();
