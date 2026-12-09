@@ -6,6 +6,8 @@ import { colName, parseFormula, refName } from "./parser";
 export interface CellFormat {
   bold?: boolean;
   align?: "left" | "center" | "right";
+  /** Properties this version doesn't know (from a newer AXISNotes) are kept as they are. */
+  [other: string]: unknown;
 }
 
 export interface SheetData {
@@ -17,7 +19,24 @@ export interface SheetData {
   /** Column widths in px by column letter. */
   widths: Record<string, number>;
   formats: Record<string, CellFormat>;
+  /**
+   * Top-level keys this version doesn't know, kept as they are and written back, so a
+   * file touched by a newer AXISNotes doesn't lose them when this version saves it.
+   */
+  extra?: Record<string, unknown>;
 }
+
+/** The newest `.axgrid` version this build can edit. */
+export const SHEET_VERSION = 1;
+
+/** Thrown for a grid saved in a newer format than this build can edit. */
+export class NewerGridError extends Error {
+  constructor(readonly version: number) {
+    super(`grid format ${version} is newer than this version of AXISNotes`);
+  }
+}
+
+const KNOWN_KEYS = new Set(["version", "rows", "cols", "cells", "widths", "formats"]);
 
 export const DEFAULT_ROWS = 100;
 export const DEFAULT_COLS = 26;
@@ -26,11 +45,23 @@ export function emptySheet(): SheetData {
   return { version: 1, rows: DEFAULT_ROWS, cols: DEFAULT_COLS, cells: {}, widths: {}, formats: {} };
 }
 
-/** Parse `.axgrid` JSON leniently; unknown keys are dropped, bad values defaulted. */
+/**
+ * Parse `.axgrid` JSON leniently: bad values are defaulted, and keys this version doesn't
+ * know are kept in `extra` (and unknown format properties in place) to be written back.
+ * A file from a newer format version throws, so the grid opens read-only and is never
+ * saved over by a version that can't represent it.
+ */
 export function parseSheet(text: string): SheetData {
   const sheet = emptySheet();
   if (!text.trim()) return sheet;
-  const raw = JSON.parse(text) as Partial<SheetData>;
+  const parsed: unknown = JSON.parse(text);
+  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed))
+    throw new Error("not a grid file");
+  const raw = parsed as Partial<SheetData> & Record<string, unknown>;
+  if (typeof raw.version === "number" && raw.version > SHEET_VERSION)
+    throw new NewerGridError(raw.version);
+  const extra = Object.fromEntries(Object.entries(raw).filter(([k]) => !KNOWN_KEYS.has(k)));
+  if (Object.keys(extra).length > 0) sheet.extra = extra;
   if (typeof raw.rows === "number" && raw.rows > 0) sheet.rows = Math.floor(raw.rows);
   if (typeof raw.cols === "number" && raw.cols > 0) sheet.cols = Math.floor(raw.cols);
   for (const [k, v] of Object.entries(raw.cells ?? {})) {
@@ -39,7 +70,7 @@ export function parseSheet(text: string): SheetData {
   for (const [k, v] of Object.entries(raw.widths ?? {}))
     if (typeof v === "number") sheet.widths[k] = v;
   for (const [k, v] of Object.entries(raw.formats ?? {}))
-    if (v && typeof v === "object") sheet.formats[k] = v;
+    if (v && typeof v === "object" && !Array.isArray(v)) sheet.formats[k] = v;
   return sheet;
 }
 
@@ -68,6 +99,10 @@ export function serializeSheet(sheet: SheetData): string {
         cells: sorted(Object.fromEntries(Object.entries(sheet.cells).filter(([, v]) => v !== ""))),
         widths: sheet.widths,
         formats: sorted(sheet.formats),
+        // Known keys win: an `extra` entry can never replace one of them.
+        ...Object.fromEntries(
+          Object.entries(sheet.extra ?? {}).filter(([k]) => !KNOWN_KEYS.has(k)),
+        ),
       },
       null,
       2,

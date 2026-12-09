@@ -20,6 +20,7 @@ import {
   computeSheet,
   displayValue,
   emptySheet,
+  NewerGridError,
   parseSheet,
   serializeSheet,
   type SheetData,
@@ -81,6 +82,7 @@ export function Grid({ path }: { path: string }) {
   }));
   const { sheet } = docState;
   const [parseError, setParseError] = useState<string | null>(null);
+  const [newerFormat, setNewerFormat] = useState(false);
   const file = useFileDocument(path, () => serializeSheet(sheet), parseError === null);
   const { markDirty } = file;
 
@@ -91,8 +93,10 @@ export function Grid({ path }: { path: string }) {
     try {
       setDocState({ sheet: parseSheet(file.text), undo: [], redo: [] });
       setParseError(null);
+      setNewerFormat(false);
     } catch (e) {
       setParseError(e instanceof Error ? e.message : String(e));
+      setNewerFormat(e instanceof NewerGridError);
     }
   }
 
@@ -164,7 +168,9 @@ export function Grid({ path }: { path: string }) {
         for (let c = rect.c1; c <= rect.c2; c++) {
           const addr = refName(c, r);
           const f = fn(formats[addr] ?? {});
-          if (!f.bold && !f.align) delete formats[addr];
+          // Drop a format only when nothing is left in it: it may hold properties this
+          // version doesn't know about (written by a newer AXISNotes).
+          if (Object.keys(f).length === 0) delete formats[addr];
           else formats[addr] = f;
         }
       return { ...s, formats };
@@ -606,8 +612,9 @@ export function Grid({ path }: { path: string }) {
       {parseError && (
         <div className="editor-banner" role="alert">
           <span>
-            This grid file could not be read ({parseError}). It is shown read-only and will not be
-            saved.
+            {newerFormat
+              ? "This grid was saved by a newer version of AXISNotes. Update AXISNotes to see and edit it; this version won't change the file."
+              : `This grid file could not be read (${parseError}). It is shown read-only and will not be saved.`}
           </span>
         </div>
       )}
