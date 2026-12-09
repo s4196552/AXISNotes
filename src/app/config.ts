@@ -179,6 +179,17 @@ export interface PluginSettings {
 /** What Windows draws behind the see-through window (Translucent theme). */
 export type WindowEffect = "clear" | "blur" | "frosted" | "liquid" | "mica" | "micaAlt";
 
+/** A folder of ribbon buttons (T-330), like Discord's server folders and iOS's app folders. */
+export interface RibbonFolder {
+  name: string;
+  /** Its buttons' ids, in order. */
+  items: string[];
+  /** `#rrggbb`, or "" for the app's accent. */
+  color: string;
+  /** Shown open in the ribbon (its buttons listed under it). */
+  open: boolean;
+}
+
 export interface AxisConfig {
   /** Per-folder AI access, enforced by the Rust AI layer (`src-tauri/src/ai/privacy.rs`). */
   ai: {
@@ -276,9 +287,16 @@ export interface AxisConfig {
   favorites: string[];
   /**
    * The ribbon beside the left panel (Settings → Appearance → Ribbon): on/off, the user's
-   * button order and hidden buttons, by button id (see features/ribbon).
+   * button order and hidden buttons, by button id (see features/ribbon). `order` also holds
+   * dividers (`divider:…`) and folders (`folder:…`, T-330); a folder's buttons are listed
+   * in `folders`, not in `order`.
    */
-  ribbon: { enabled: boolean; order: string[]; hidden: string[] };
+  ribbon: {
+    enabled: boolean;
+    order: string[];
+    hidden: string[];
+    folders: Record<string, RibbonFolder>;
+  };
   dailyNotes: {
     folder: string;
     /** Date format for the file name, e.g. `YYYY-MM-DD`. */
@@ -446,7 +464,7 @@ export const DEFAULT_CONFIG: AxisConfig = {
   favorites: [],
   styles: [],
   pageStyles: {},
-  ribbon: { enabled: true, order: [], hidden: [] },
+  ribbon: { enabled: true, order: [], hidden: [], folders: {} },
   dailyNotes: { folder: "Daily", format: "YYYY-MM-DD", template: "", openOnStartup: false },
   capture: {
     destination: "daily",
@@ -538,6 +556,22 @@ export function migrateRemovedThemes(raw: unknown): unknown {
   return kept ? { ...raw, theme: kept } : raw;
 }
 
+/** Ribbon folders as saved, keeping only well-formed ones (the file is hand-editable). */
+function sanitizeRibbonFolders(raw: unknown): Record<string, RibbonFolder> {
+  if (!isObject(raw)) return {};
+  const out: Record<string, RibbonFolder> = {};
+  for (const [id, f] of Object.entries(raw)) {
+    if (!id.startsWith("folder:") || !isObject(f) || !Array.isArray(f.items)) continue;
+    out[id] = {
+      name: typeof f.name === "string" ? f.name.slice(0, 100) : "Folder",
+      items: f.items.filter((i): i is string => typeof i === "string" && i !== ""),
+      color: typeof f.color === "string" && /^#[0-9a-f]{6}$/i.test(f.color) ? f.color : "",
+      open: f.open === true,
+    };
+  }
+  return out;
+}
+
 /** Deep-merge `raw` over the defaults, ignoring values of the wrong type. */
 export function mergeConfig(raw: unknown): AxisConfig & Record<string, unknown> {
   const merge = (def: unknown, val: unknown): unknown => {
@@ -560,6 +594,7 @@ export function mergeConfig(raw: unknown): AxisConfig & Record<string, unknown> 
   if (out.capture.destination !== "note") out.capture.destination = "daily";
   // Saved Styles are hand-editable too: only safe values reach the page (T-277).
   out.styles = sanitizeStyles(out.styles);
+  out.ribbon.folders = sanitizeRibbonFolders(out.ribbon.folders);
   out.appearance = { ...out.appearance, ...sanitizePageLook(out.appearance) };
   out.pageStyles = Object.fromEntries(
     Object.entries(out.pageStyles).filter(
