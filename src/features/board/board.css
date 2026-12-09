@@ -1,0 +1,428 @@
+/* Boards (T-345): an endless sheet of invisible square cells. */
+
+.board-view {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.board-header {
+  max-width: none;
+  padding: 20px 20px 4px;
+}
+
+.board-toolbar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 4px 16px;
+}
+.board-tool {
+  margin-left: 0;
+}
+.board-tool.with-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  width: auto;
+  padding: 0 8px;
+  font-size: 12.5px;
+}
+.board-tool:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.board-tool[aria-pressed="true"] {
+  background: var(--bg-active);
+  color: var(--accent);
+}
+.board-sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 6px;
+  background: var(--border);
+}
+.board-zoom {
+  min-width: 48px;
+  padding: 2px 6px;
+  border: none;
+  background: none;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.board-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 16px 8px;
+}
+.board-addr {
+  min-width: 72px;
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-align: center;
+  white-space: nowrap;
+}
+.board-bar-input {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: 13px;
+}
+
+/* The board itself: clipped, with the plane moved and scaled inside it. */
+.board-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  outline: none;
+  cursor: cell;
+  touch-action: none;
+  user-select: none;
+  border-top: 1px solid var(--border);
+}
+.board-body.panning {
+  cursor: grab;
+}
+.board-body.panning:active {
+  cursor: grabbing;
+}
+/* Cell lines are invisible; this optional guide shows them while arranging items. */
+.board-body.show-grid {
+  background-image:
+    linear-gradient(to right, color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1px),
+    linear-gradient(to bottom, color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1px);
+}
+
+.board-plane {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+}
+
+/* Cell text: one line high, running into empty cells on its right (like a spreadsheet),
+   rendered as Markdown. */
+.board-cell {
+  position: absolute;
+  min-height: 32px;
+  padding: 0 6px;
+  overflow: hidden;
+  line-height: 32px;
+  font-size: 14px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.board-cell .answer-text,
+.board-table td .answer-text {
+  line-height: inherit;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.board-cell .answer-text p,
+.board-table td .answer-text p {
+  margin: 0;
+  white-space: pre;
+}
+.board-cell .answer-text .answer-h,
+.board-table td .answer-text .answer-h {
+  margin: 0;
+  line-height: 32px;
+}
+.board-cell .answer-text ul,
+.board-cell .answer-text ol,
+.board-cell .answer-text blockquote,
+.board-cell .answer-text pre {
+  margin: 0;
+  line-height: 32px;
+}
+.board-cell .answer-text pre {
+  padding: 0 6px;
+}
+/* Links in cells stay clickable. */
+.board-cell a,
+.board-cell .inline-wikilink,
+.board-cell .inline-weblink,
+.board-cell input {
+  pointer-events: auto;
+}
+
+.board-range {
+  position: absolute;
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+  pointer-events: none;
+  z-index: 2;
+}
+.board-focus {
+  position: absolute;
+  box-shadow: inset 0 0 0 2px var(--accent);
+  border-radius: 2px;
+}
+
+.board-edit {
+  position: absolute;
+  z-index: 6;
+  min-height: 32px;
+  margin: 0;
+  padding: 0 6px;
+  border: none;
+  border-radius: 2px;
+  box-shadow:
+    0 0 0 2px var(--accent),
+    var(--shadow-pop);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 14px;
+  line-height: 32px;
+  resize: none;
+  overflow: hidden;
+  white-space: pre;
+  outline: none;
+  user-select: text;
+}
+.board-edit.in-table {
+  position: static;
+  width: 100%;
+  box-shadow: none;
+  background: transparent;
+}
+
+/* Items sit above the cells, snapped to them. */
+.board-item {
+  position: absolute;
+  z-index: 3;
+  box-sizing: border-box;
+}
+.board-item.selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.board-item.dragging {
+  opacity: 0.85;
+  z-index: 5;
+}
+.board-resize {
+  position: absolute;
+  right: -6px;
+  bottom: -6px;
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--accent);
+  border-radius: 2px;
+  background: var(--bg);
+  cursor: nwse-resize;
+}
+
+.board-button-face {
+  width: calc(100% - 4px);
+  height: calc(100% - 4px);
+  margin: 2px;
+  padding: 0 10px;
+  overflow: hidden;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: var(--btn);
+  color: var(--btn-fg, #fff);
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: none;
+}
+.board-button:hover .board-button-face {
+  filter: brightness(1.08);
+}
+.board-button:active .board-button-face {
+  filter: brightness(0.94);
+}
+.color-accent {
+  --btn: var(--accent);
+}
+.color-gray {
+  --btn: color-mix(in srgb, var(--fg) 12%, var(--bg));
+  --btn-fg: var(--fg);
+}
+.color-red {
+  --btn: #d64545;
+}
+.color-orange {
+  --btn: #d9822b;
+}
+.color-green {
+  --btn: #2f9e5b;
+}
+.color-blue {
+  --btn: #2f74d0;
+}
+.color-purple {
+  --btn: #8250c4;
+}
+
+.board-image img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+.board-image-missing {
+  display: grid;
+  place-items: center;
+  height: 100%;
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-sm);
+  color: var(--fg-muted);
+  font-size: 12px;
+  text-align: center;
+}
+
+.board-table {
+  cursor: cell;
+}
+.board-table table {
+  border-collapse: collapse;
+  table-layout: fixed;
+  background: var(--bg);
+}
+.board-table td {
+  height: 32px;
+  max-height: 32px;
+  padding: 0 6px;
+  overflow: hidden;
+  box-sizing: border-box;
+  font-size: 14px;
+  line-height: 30px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+.board-table table.lines td {
+  border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
+}
+.board-table table.header tr:first-child td {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.board-table td.active {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* The strip above a table to drag it by. */
+.board-table-grip {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: -12px;
+  height: 10px;
+  border-radius: 4px 4px 0 0;
+  background: color-mix(in srgb, var(--accent) 35%, transparent);
+  cursor: move;
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.board-table:hover .board-table-grip,
+.board-table.selected .board-table-grip {
+  opacity: 1;
+}
+
+/* An item's settings, in screen space over the board. */
+.board-panel {
+  position: absolute;
+  z-index: 20;
+  width: 290px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated, var(--bg));
+  box-shadow: var(--shadow-pop);
+  cursor: default;
+  user-select: text;
+  font-size: 13px;
+}
+.board-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.board-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0;
+}
+.board-panel-row > span:first-child {
+  flex: 0 0 82px;
+  color: var(--fg-muted);
+}
+.board-panel-row input,
+.board-panel-row select {
+  flex: 1;
+  min-width: 0;
+}
+.board-panel-icons {
+  gap: 2px;
+}
+.board-panel-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 4px 0;
+}
+.board-panel-actions {
+  margin-top: 10px;
+  gap: 4px;
+}
+.board-panel-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.board-panel-actions .danger {
+  color: var(--danger);
+}
+.board-panel-gap {
+  flex: 1;
+}
+.board-panel-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+}
+.board-panel-hint {
+  margin: 4px 0 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.board-swatches {
+  display: flex;
+  gap: 5px;
+}
+.board-swatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: var(--btn);
+  cursor: pointer;
+}
+.board-swatch[aria-checked="true"] {
+  box-shadow:
+    0 0 0 2px var(--bg),
+    0 0 0 4px var(--accent);
+}

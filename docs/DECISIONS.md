@@ -1470,3 +1470,14 @@ Second step of the grid Excel plan. The `.axgrid` model can now hold what Excel 
 - **Malformed values of known keys are dropped** (a merge that isn't a range, a height of 0). Unknown keys are kept at file, sheet and format level.
 - **The grid shows sheet tabs** when there is more than one sheet. Undo covers the whole workbook; which tab is open isn't saved, so viewing never changes the file.
 - **Search indexes every sheet's cells** (`index/parse.rs`).
+
+## 2026-12-10 — Boards: buttons, images and tables on invisible square cells (T-345)
+
+The human asked for a format like Grid and Canvas where users add editable buttons, images and tables, laid out on a spreadsheet-like grid whose lines are invisible and whose cells are square, going on in every direction like a canvas, with normal Markdown working in it.
+
+- **A new file kind, `.axboard`**, not a grid or canvas mode: grids have fixed rows and columns that start at A1, and canvases are Excalidraw scenes. A board is JSON `{ type: "axboard", version: 1, cells, items }`: `cells` maps `"c,r"` (either may be negative) to Markdown text, and `items` are buttons, images and tables placed in whole cells (`c`, `r`, `w`, `h`). Keys are written in one fixed order and cells by row, so diffs stay small. A file with a higher `version` opens read-only and is never saved.
+- **Cells are 32 px squares and never drawn.** A toolbar toggle shows them as a guide while arranging; it is a view setting, not saved. Cell text renders with the AI answer renderer (`AnswerText`: headings, bold/italic, highlights, code, lists, tasks, callouts, `[[links]]` that open their note); like a spreadsheet it runs into empty cells on its right and stops at the next filled cell or item.
+- **Endless in every direction**: the wheel pans both ways (Shift for sideways), Ctrl+wheel and the toolbar zoom 25–300 %, the hand tool or the middle button drags. Moving the cell cursor scrolls to keep it in view. Where each board was scrolled to is remembered in local storage per vault and file, not in the file.
+- **Buttons** run when clicked and move when dragged; right-click (or Enter with Alt) opens their settings: label, colour and action (open a note or file through the usual link resolution, open a web link with `openWebLink`, or run a command-palette command by id). Images are vault paths (picked, pasted or dropped from the file tree into the attachment folder, as notes do) or web URLs. Tables keep their cells, column widths in cells, lines and header flag; their size follows their shape.
+- **Search indexes** a board's cell text, button labels, image descriptions and table cells; links in boards are not indexed, because rename rewriting works on byte offsets in Markdown and must not edit JSON strings. Boards get version history like notes, grids and canvases.
+- **Not in this step:** formulas, connector (MCP) tools for boards, and rename rewriting of `[[links]]` inside board cells.

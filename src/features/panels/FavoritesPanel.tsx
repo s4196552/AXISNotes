@@ -1,5 +1,5 @@
 import { useRef } from "react";
-import { File, FileText, Folder, Shapes, Sheet, X } from "lucide-react";
+import { File, FileText, Folder, LayoutGrid, Shapes, Sheet, X } from "lucide-react";
 import { useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { showPanel } from "../../app/sidebarLayout";
@@ -16,7 +16,15 @@ function KindIcon({ path, entry }: { path: string; entry: VaultEntry | null }) {
   if (entry?.kind === "dir") return <Folder size={14} aria-hidden="true" />;
   const kind = docKind(path);
   const Icon =
-    kind === "markdown" ? FileText : kind === "grid" ? Sheet : kind === "canvas" ? Shapes : File;
+    kind === "markdown"
+      ? FileText
+      : kind === "grid"
+        ? Sheet
+        : kind === "canvas"
+          ? Shapes
+          : kind === "board"
+            ? LayoutGrid
+            : File;
   return <Icon size={14} aria-hidden="true" />;
 }
 

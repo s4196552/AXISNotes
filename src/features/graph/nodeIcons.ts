@@ -1,4 +1,4 @@
-import { File, FileText, Folder, type LucideIcon, Shapes, Sheet } from "lucide-react";
+import { File, FileText, Folder, LayoutGrid, type LucideIcon, Shapes, Sheet } from "lucide-react";
 import type { FolderIcon } from "../../app/config";
 import { backend } from "../../ipc";
 import { docKind } from "../../lib/fileKinds";
@@ -29,7 +29,14 @@ export function nodeIcon(
   const kind = docKind(id);
   return {
     custom: icons[id] ?? null,
-    kind: kind === "grid" ? Sheet : kind === "canvas" ? Shapes : FileText,
+    kind:
+      kind === "grid"
+        ? Sheet
+        : kind === "canvas"
+          ? Shapes
+          : kind === "board"
+            ? LayoutGrid
+            : FileText,
   };
 }
 

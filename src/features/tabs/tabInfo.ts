@@ -13,6 +13,7 @@ import {
   Network,
   PenTool,
   Table,
+  LayoutGrid,
 } from "lucide-react";
 import { CalendarIcon, LibraryIcon } from "../icons/selectedIcons";
 import type { Loc, TabGroup } from "../../app/tabs";
@@ -48,6 +49,8 @@ export function kindIcon(loc: Loc): LucideIcon | null {
   switch (docKind(loc.path)) {
     case "grid":
       return Table;
+    case "board":
+      return LayoutGrid;
     case "canvas":
       return PenTool;
     case "image":

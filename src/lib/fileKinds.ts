@@ -1,10 +1,12 @@
 // Which view opens a vault file, decided by extension.
 
 export type DocKind =
-  "markdown" | "grid" | "canvas" | "base" | "pdf" | "image" | "media" | "web" | "other";
+  "markdown" | "grid" | "canvas" | "board" | "base" | "pdf" | "image" | "media" | "web" | "other";
 
 export const GRID_EXT = ".axgrid";
 export const CANVAS_EXT = ".axcanvas";
+/** Boards: endless invisible square cells with buttons, images and tables (T-345). */
+export const BOARD_EXT = ".axboard";
 /** Obsidian Bases: a database view of the vault's notes (T-321). */
 export const BASE_EXT = ".base";
 
@@ -13,6 +15,7 @@ const KINDS: [ext: string, kind: DocKind][] = [
   [".txt", "markdown"],
   [GRID_EXT, "grid"],
   [CANVAS_EXT, "canvas"],
+  [BOARD_EXT, "board"],
   [BASE_EXT, "base"],
 ];
 
@@ -38,7 +41,7 @@ export function docKind(path: string): DocKind | null {
 export const PATH_MIME = "application/x-axis-path";
 
 /** Extensions hidden in the file tree and kept on rename. */
-export const HIDDEN_EXTS = [".md", GRID_EXT, CANVAS_EXT, BASE_EXT];
+export const HIDDEN_EXTS = [".md", GRID_EXT, CANVAS_EXT, BOARD_EXT, BASE_EXT];
 
 /** The hidden extension `name` ends with (in its original case), or "". */
 export function hiddenExt(name: string): string {

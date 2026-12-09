@@ -65,8 +65,7 @@ pub fn parse_grid(text: &str) -> ParsedNote {
         Some(sheets) => sheets.iter().for_each(&mut add_cells),
         None => add_cells(&json),
     }
-    note.body = lines.join("
-");
+    note.body = lines.join("\n");
     note
 }
 
@@ -86,6 +85,46 @@ pub fn parse_canvas(text: &str) -> ParsedNote {
             .collect();
         note.body = lines.join("\n");
     }
+    note
+}
+
+/// A `.axboard` file (T-345): the body is its cell text, button labels, image descriptions
+/// and table cells, one per line. Links in it are not indexed (their byte offsets would be
+/// inside JSON strings, which renames must not rewrite).
+pub fn parse_board(text: &str) -> ParsedNote {
+    let mut note = ParsedNote::default();
+    let Ok(json) = serde_json::from_str::<Value>(text) else {
+        return note;
+    };
+    let mut lines: Vec<String> = Vec::new();
+    let mut push = |v: Option<&Value>| {
+        if let Some(s) = v.and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            lines.push(s.to_string());
+        }
+    };
+    if let Some(cells) = json.get("cells").and_then(Value::as_object) {
+        cells.values().for_each(|v| push(Some(v)));
+    }
+    for item in json
+        .get("items")
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+    {
+        push(item.get("label"));
+        push(item.get("alt"));
+        for row in item
+            .get("cells")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            for cell in row.as_array().into_iter().flatten() {
+                push(Some(cell));
+            }
+        }
+    }
+    note.body = lines.join("\n");
     note
 }
 

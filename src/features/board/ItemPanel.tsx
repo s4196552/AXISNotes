@@ -1,0 +1,349 @@
+import { type CSSProperties, useId, useMemo } from "react";
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  BetweenHorizontalEnd,
+  BetweenHorizontalStart,
+  BetweenVerticalEnd,
+  BetweenVerticalStart,
+  Columns3,
+  Play,
+  Rows3,
+  Trash2,
+  X,
+} from "lucide-react";
+import type { VaultEntry } from "../../ipc";
+import { useAppStore } from "../../app/store";
+import {
+  type BoardItem,
+  BUTTON_COLORS,
+  buttonWidth,
+  type ButtonAction,
+  type ButtonItem,
+  type ImageItem,
+  insertTableCol,
+  insertTableRow,
+  removeTableCol,
+  removeTableRow,
+  setTableColWidth,
+  type TableItem,
+} from "../../lib/board";
+import { allCommands } from "../commands/registry";
+
+// The settings of the board item the user right-clicked (or pressed Enter on): a
+// button's label, colour and what it does; an image's description; a table's rows,
+// columns and lines.
+
+interface Props {
+  item: BoardItem;
+  path: string;
+  /** The table cell the keyboard is on, for row/column actions. */
+  tableCell?: { row?: number; col?: number };
+  style: CSSProperties;
+  onChange(patch: Partial<BoardItem>): void;
+  /** Replace the item (a table with rows or columns added or removed). */
+  onReplace(next: BoardItem): void;
+  onDelete(): void;
+  onFront(front: boolean): void;
+  onRun?(): void;
+  onClose(): void;
+  onSelectCell(row: number, col: number): void;
+}
+
+export function ItemPanel(props: Props) {
+  const { item } = props;
+  const title = item.kind === "button" ? "Button" : item.kind === "image" ? "Image" : "Table";
+  return (
+    <div
+      className="board-panel"
+      role="dialog"
+      aria-label={`${title} settings`}
+      style={props.style}
+      onPointerDown={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        e.stopPropagation();
+        if (e.key === "Escape") props.onClose();
+      }}
+    >
+      <div className="board-panel-head">
+        <strong>{title}</strong>
+        <button type="button" className="icon-btn" aria-label="Close" onClick={props.onClose}>
+          <X size={14} />
+        </button>
+      </div>
+      {item.kind === "button" && <ButtonFields {...props} item={item} />}
+      {item.kind === "image" && <ImageFields {...props} item={item} />}
+      {item.kind === "table" && <TableFields {...props} item={item} />}
+      <div className="board-panel-row board-panel-actions">
+        {props.onRun && (
+          <button type="button" onClick={props.onRun}>
+            <Play size={13} /> Run
+          </button>
+        )}
+        <button
+          type="button"
+          title="Bring to front"
+          aria-label="Bring to front"
+          onClick={() => props.onFront(true)}
+        >
+          <ArrowUpToLine size={13} />
+        </button>
+        <button
+          type="button"
+          title="Send to back"
+          aria-label="Send to back"
+          onClick={() => props.onFront(false)}
+        >
+          <ArrowDownToLine size={13} />
+        </button>
+        <span className="board-panel-gap" />
+        <button type="button" className="danger" onClick={props.onDelete}>
+          <Trash2 size={13} /> Delete
+        </button>
+      </div>
+    </div>
+  );
+}
+
+function vaultFiles(entry: VaultEntry | null, out: string[] = []): string[] {
+  for (const child of entry?.children ?? []) {
+    if (child.kind === "dir") vaultFiles(child, out);
+    else out.push(child.path);
+  }
+  return out;
+}
+
+function ButtonFields({ item, onChange }: Props & { item: ButtonItem }) {
+  const id = useId();
+  const tree = useAppStore((s) => s.tree);
+  const files = useMemo(() => vaultFiles(tree), [tree]);
+  const commands = allCommands();
+  const a = item.action;
+  const setAction = (action: ButtonAction) => onChange({ action });
+  return (
+    <>
+      <label className="board-panel-row">
+        <span>Label</span>
+        <input
+          autoFocus
+          value={item.label}
+          onChange={(e) =>
+            onChange({ label: e.target.value, w: Math.max(item.w, buttonWidth(e.target.value)) })
+          }
+          placeholder="Button"
+        />
+      </label>
+      <label className="board-panel-row">
+        <span>When clicked</span>
+        <select
+          value={a.type}
+          onChange={(e) => {
+            const t = e.target.value as ButtonAction["type"];
+            setAction(
+              t === "open"
+                ? { type: "open", target: "" }
+                : t === "url"
+                  ? { type: "url", url: "" }
+                  : t === "command"
+                    ? { type: "command", id: commands[0]?.id ?? "" }
+                    : { type: "none" },
+            );
+          }}
+        >
+          <option value="none">Do nothing</option>
+          <option value="open">Open a note or file</option>
+          <option value="url">Open a web link</option>
+          <option value="command">Run a command</option>
+        </select>
+      </label>
+      {a.type === "open" && (
+        <label className="board-panel-row">
+          <span>File</span>
+          <input
+            list={`${id}-files`}
+            value={a.target}
+            placeholder="Note name or path"
+            onChange={(e) => setAction({ type: "open", target: e.target.value })}
+          />
+          <datalist id={`${id}-files`}>
+            {files.slice(0, 2000).map((f) => (
+              <option key={f} value={f} />
+            ))}
+          </datalist>
+        </label>
+      )}
+      {a.type === "url" && (
+        <label className="board-panel-row">
+          <span>Link</span>
+          <input
+            value={a.url}
+            placeholder="https://…"
+            onChange={(e) => setAction({ type: "url", url: e.target.value })}
+          />
+        </label>
+      )}
+      {a.type === "command" && (
+        <label className="board-panel-row">
+          <span>Command</span>
+          <select value={a.id} onChange={(e) => setAction({ type: "command", id: e.target.value })}>
+            {!commands.some((c) => c.id === a.id) && <option value={a.id}>{a.id || "—"}</option>}
+            {commands.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.label}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="board-panel-row" role="radiogroup" aria-label="Colour">
+        <span>Colour</span>
+        <div className="board-swatches">
+          {BUTTON_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              role="radio"
+              aria-checked={item.color === c}
+              aria-label={c}
+              title={c}
+              className={`board-swatch color-${c}`}
+              onClick={() => onChange({ color: c })}
+            />
+          ))}
+        </div>
+      </div>
+    </>
+  );
+}
+
+function ImageFields({ item, onChange }: Props & { item: ImageItem }) {
+  return (
+    <>
+      <div className="board-panel-row">
+        <span>File</span>
+        <code className="board-panel-path" title={item.src}>
+          {item.src || "—"}
+        </code>
+      </div>
+      <label className="board-panel-row">
+        <span>Description</span>
+        <input
+          autoFocus
+          value={item.alt}
+          placeholder="What the picture shows"
+          onChange={(e) => onChange({ alt: e.target.value })}
+        />
+      </label>
+      <p className="board-panel-hint">Drag the corner to resize (Shift: free shape).</p>
+    </>
+  );
+}
+
+function TableFields({
+  item,
+  tableCell,
+  onChange,
+  onReplace,
+  onSelectCell,
+}: Props & { item: TableItem }) {
+  const row = Math.min(tableCell?.row ?? 0, item.cells.length - 1);
+  const col = Math.min(tableCell?.col ?? 0, item.widths.length - 1);
+  const replace = (next: TableItem, r = row, c = col) => {
+    onReplace(next);
+    onSelectCell(Math.min(r, next.cells.length - 1), Math.min(c, next.widths.length - 1));
+  };
+  return (
+    <>
+      <div className="board-panel-row board-panel-icons" aria-label="Rows">
+        <span>Row {row + 1}</span>
+        <IconAction
+          label="Insert row above"
+          onClick={() => replace(insertTableRow(item, row), row + 1)}
+        >
+          <BetweenHorizontalStart size={14} />
+        </IconAction>
+        <IconAction label="Insert row below" onClick={() => replace(insertTableRow(item, row + 1))}>
+          <BetweenHorizontalEnd size={14} />
+        </IconAction>
+        <IconAction
+          label="Delete row"
+          disabled={item.cells.length <= 1}
+          onClick={() => replace(removeTableRow(item, row))}
+        >
+          <Rows3 size={14} />
+        </IconAction>
+      </div>
+      <div className="board-panel-row board-panel-icons" aria-label="Columns">
+        <span>Column {col + 1}</span>
+        <IconAction
+          label="Insert column left"
+          onClick={() => replace(insertTableCol(item, col), row, col + 1)}
+        >
+          <BetweenVerticalStart size={14} />
+        </IconAction>
+        <IconAction
+          label="Insert column right"
+          onClick={() => replace(insertTableCol(item, col + 1))}
+        >
+          <BetweenVerticalEnd size={14} />
+        </IconAction>
+        <IconAction
+          label="Delete column"
+          disabled={item.widths.length <= 1}
+          onClick={() => replace(removeTableCol(item, col))}
+        >
+          <Columns3 size={14} />
+        </IconAction>
+        <IconAction
+          label="Narrower column"
+          disabled={item.widths[col]! <= 1}
+          onClick={() => replace(setTableColWidth(item, col, item.widths[col]! - 1))}
+        >
+          −
+        </IconAction>
+        <IconAction
+          label="Wider column"
+          onClick={() => replace(setTableColWidth(item, col, item.widths[col]! + 1))}
+        >
+          +
+        </IconAction>
+      </div>
+      <label className="board-panel-check">
+        <input
+          type="checkbox"
+          checked={item.lines}
+          onChange={(e) => onChange({ lines: e.target.checked })}
+        />
+        Show lines
+      </label>
+      <label className="board-panel-check">
+        <input
+          type="checkbox"
+          checked={item.header}
+          onChange={(e) => onChange({ header: e.target.checked })}
+        />
+        First row is a header
+      </label>
+    </>
+  );
+}
+
+function IconAction(props: {
+  label: string;
+  onClick(): void;
+  disabled?: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      className="icon-btn"
+      title={props.label}
+      aria-label={props.label}
+      disabled={props.disabled}
+      onClick={props.onClick}
+    >
+      {props.children}
+    </button>
+  );
+}

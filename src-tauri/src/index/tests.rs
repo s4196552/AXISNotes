@@ -357,6 +357,34 @@ fn grids_are_searchable_by_cell_text_but_not_formulas() {
 }
 
 #[test]
+fn boards_are_searchable_by_cells_buttons_and_tables() {
+    let board = r#"{"type":"axboard","version":1,
+        "cells":{"-3,-2":"**Photosynthesis** basics","4,1":"chlorophyll"},
+        "items":[
+          {"id":"a","kind":"button","c":0,"r":0,"w":3,"h":1,"label":"Open lecture",
+           "color":"accent","action":{"type":"open","target":"Lecture"}},
+          {"id":"b","kind":"image","c":0,"r":2,"w":3,"h":3,"src":"leaf.png","alt":"Stomata diagram"},
+          {"id":"c","kind":"table","c":5,"r":5,"w":8,"h":2,"lines":true,"header":true,
+           "widths":[4,4],"cells":[["Stage","Where"],["Calvin cycle","stroma"]]}
+        ]}"#;
+    let (_d, _vault, idx) = vault_with(&[("Biology.axboard", board), ("Note.md", "plain")]);
+    for word in [
+        "photosynthesis",
+        "chlorophyll",
+        "lecture",
+        "stomata",
+        "stroma",
+    ] {
+        let hits = idx.search(word, 10).unwrap();
+        assert_eq!(hits.len(), 1, "{word}");
+        assert_eq!(hits[0].path, "Biology.axboard");
+        assert_eq!(hits[0].title, "Biology");
+    }
+    // Keys and ids are not text.
+    assert!(idx.search("axboard", 10).unwrap().is_empty());
+}
+
+#[test]
 fn grids_with_several_sheets_are_searchable_in_every_sheet() {
     let grid = r#"{"version":2,"sheets":[
         {"name":"Income","cells":{"A1":"Salary","B1":"=A2"}},
