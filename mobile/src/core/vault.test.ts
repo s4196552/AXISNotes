@@ -128,6 +128,33 @@ describe("search", () => {
   });
 });
 
+describe("rename rewrites links", () => {
+  it("rewrites name, heading, alias and embed links, keeping others", async () => {
+    const fs = new MemoryFs();
+    await fs.write("Old.md", "# Old");
+    await fs.write("A.md", "[[Old]] and [[old#Sec|see]] and ![[Old#^b1]] and [[Other]]");
+    await fs.write("Sub/B.md", "[[Old.md]]");
+    await fs.write("C.axcanvas", '{"link": "axis:Old.md"}');
+    const v = await Vault.open(fs, () => NOW);
+    expect(await v.rename("Old.md", "New Name")).toBe("New Name.md");
+    expect(await fs.read("A.md")).toBe(
+      "[[New Name]] and [[New Name#Sec|see]] and ![[New Name#^b1]] and [[Other]]",
+    );
+    expect(await fs.read("Sub/B.md")).toBe("[[New Name]]");
+    expect(await fs.read("C.axcanvas")).toBe('{"link": "axis:New Name.md"}');
+    expect(v.index.backlinks("New Name.md")).toHaveLength(2);
+  });
+
+  it("keeps bare links after a folder rename and updates path links", async () => {
+    const fs = new MemoryFs();
+    await fs.write("Notes/Plan.md", "");
+    await fs.write("A.md", "[[Plan]] and [[Notes/Plan]]");
+    const v = await Vault.open(fs, () => NOW);
+    await v.rename("Notes", "Archive");
+    expect(await fs.read("A.md")).toBe("[[Plan]] and [[Archive/Plan]]");
+  });
+});
+
 describe("changes", () => {
   it("creates, renames and trashes notes and folders", async () => {
     const v = await Vault.open(seed(), () => NOW);

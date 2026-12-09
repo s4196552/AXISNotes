@@ -6,6 +6,7 @@ import { trash, type VaultFs } from "./fs";
 import { basename, dirname, freePath, isNote, join, normalize, safeName, stem } from "./paths";
 import { loadConfig, type MobileVaultConfig } from "./vaultConfig";
 import { VaultIndex } from "./vaultIndex";
+import type { ParsedLink } from "@axis/lib/markdown";
 
 // One open vault: its files, the index built from them, and the changes the app makes.
 // Screens call these methods and re-render on `subscribe`.
@@ -110,7 +111,11 @@ export class Vault {
     return { ok: true };
   }
 
-  /** Rename a note or folder in its folder. Links to it are not rewritten yet (mobile M2). */
+  /**
+   * Rename a note or folder in its folder and rewrite the `[[links]]` that pointed at it, by
+   * the desktop's rules (src-tauri/src/index/rename.rs): links that still resolve are left
+   * alone; otherwise the name, then the path, then `/path`. Canvas note cards are retargeted.
+   */
   async rename(path: string, newName: string): Promise<string> {
     const st = await this.fs.stat(path);
     if (!st) throw new Error("It's no longer there.");
@@ -119,13 +124,89 @@ export class Vault {
     const target = join(dirname(path), st.dir || !isNote(path) ? clean : `${clean}.md`);
     if (target === path) return path;
     if (await this.fs.stat(target)) throw new Error(`"${basename(target)}" already exists here.`);
+
+    const idx = this.index;
+    const moves = new Map<string, string>();
+    if (st.dir) {
+      for (const p of idx.notes.keys())
+        if (p.startsWith(`${path}/`)) moves.set(p, target + p.slice(path.length));
+    } else if (isNote(path)) moves.set(path, target);
+    // Links into the moved notes, found before the move while they still resolve.
+    const sites: { source: string; link: ParsedLink; to: string }[] = [];
+    for (const n of idx.notes.values())
+      for (const link of n.links) {
+        const hit = idx.resolve(link.target, n.path);
+        const to = hit === null ? undefined : moves.get(hit);
+        if (to) sites.push({ source: moves.get(n.path) ?? n.path, link, to });
+      }
+
     await this.fs.move(path, target);
-    if (st.dir) await this.reload();
+    if (st.dir) this.index = await VaultIndex.build(this.fs);
     else {
-      this.index.removeNote(path);
+      idx.removeNote(path);
       if (isNote(target)) await this.record(target);
-      this.changed();
     }
+
+    const edits = new Map<string, { start: number; end: number; old: string; new: string }[]>();
+    for (const { source, link, to } of sites) {
+      if (this.index.resolve(link.target, source) === to) continue;
+      const full = to.replace(/\.md$/i, "");
+      const absolute = `/${full}`;
+      let rep = link.target.trimStart().startsWith("/")
+        ? absolute
+        : link.target.includes("/")
+          ? full
+          : stem(to);
+      for (const fallback of [full, absolute]) {
+        if (this.index.resolve(rep, source) === to) break;
+        rep = fallback;
+      }
+      if (rep === link.target) continue;
+      const start = link.from + (link.embed ? 3 : 2);
+      const list = edits.get(source) ?? [];
+      list.push({ start, end: start + rawTargetLength(this.index.notes.get(source)?.text ?? "", start), old: link.target, new: rep });
+      edits.set(source, list);
+    }
+    for (const [source, list] of edits) {
+      let text: string;
+      try {
+        text = await this.fs.read(source);
+      } catch {
+        continue;
+      }
+      let changed = false;
+      for (const e of list.sort((a, b) => b.start - a.start)) {
+        // Only edit when the file still holds the link where the index saw it.
+        if (text.slice(e.start, e.end).trim() !== e.old.trim()) continue;
+        text = text.slice(0, e.start) + e.new + text.slice(e.end);
+        changed = true;
+      }
+      if (changed) {
+        await this.fs.write(source, text);
+        await this.record(source);
+      }
+    }
+
+    // Canvas note cards store `"link": "axis:<path>"`; replace the exact JSON strings.
+    if (moves.size > 0)
+      for (const canvas of [...this.index.others.keys()].filter((p) => /\.axcanvas$/i.test(p))) {
+        let text: string;
+        try {
+          text = await this.fs.read(canvas);
+        } catch {
+          continue;
+        }
+        let out = text;
+        for (const [from, to] of moves)
+          for (const sep of [":", ": "]) {
+            const k = `"link"${sep}`;
+            out = out
+              .split(k + JSON.stringify(`axis:${from}`))
+              .join(k + JSON.stringify(`axis:${to}`));
+          }
+        if (out !== text) await this.fs.write(canvas, out);
+      }
+    this.changed();
     return target;
   }
 
@@ -195,4 +276,10 @@ export class Vault {
     await this.record(path);
     this.changed();
   }
+}
+
+/** Length of the raw link target starting at `start` (up to `#`, `|` or `]]`). */
+function rawTargetLength(text: string, start: number): number {
+  const m = /^[^#|\]\n]*/.exec(text.slice(start));
+  return m ? m[0].length : 0;
 }
