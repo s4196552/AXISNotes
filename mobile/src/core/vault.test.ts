@@ -145,6 +145,14 @@ describe("rename rewrites links", () => {
     expect(v.index.backlinks("New Name.md")).toHaveLength(2);
   });
 
+  it("rewrites a note's links to itself, leaving [[#heading]] links alone", async () => {
+    const fs = new MemoryFs();
+    await fs.write("Old.md", "[[Old#Top]] and [[#Top]]\n# Top");
+    const v = await Vault.open(fs, () => NOW);
+    await v.rename("Old.md", "New");
+    expect(await fs.read("New.md")).toBe("[[New#Top]] and [[#Top]]\n# Top");
+  });
+
   it("keeps bare links after a folder rename and updates path links", async () => {
     const fs = new MemoryFs();
     await fs.write("Notes/Plan.md", "");

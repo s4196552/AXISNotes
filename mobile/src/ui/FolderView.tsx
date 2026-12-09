@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from "react-native";
 import { Stack } from "expo-router";
 import type { Entry } from "../core/fs";
-import { basename, isHidden, isNote, stem } from "../core/paths";
+import { basename, isHidden, isNote, safeName, stem } from "../core/paths";
 import { useDialogs } from "./useDialogs";
 import { HeaderButton } from "./HeaderButton";
 import { openFolder, openNote } from "./navigation";
+import { chooseTemplate } from "./templates";
 import { usePalette } from "./theme";
 import { useVault } from "./vaultStore";
 
@@ -76,6 +77,21 @@ export function FolderView({ dir }: { dir: string }) {
       confirm: "Create",
       initial: "Untitled",
       onSubmit: async (name) => openNote(await vault.createNote(dir, name), true),
+    });
+  const fromTemplate = () =>
+    setPrompt({
+      title: "New note from template",
+      confirm: "Next",
+      initial: "Untitled",
+      onSubmit: (name) => {
+        chooseTemplate(
+          vault,
+          { showMenu: setMenu, ask: setPrompt },
+          safeName(name) || "Untitled",
+          async (r) => openNote(await vault.createNote(dir, name, r.text), true),
+          setError,
+        );
+      },
     });
   const newFolder = () =>
     setPrompt({
@@ -172,6 +188,7 @@ export function FolderView({ dir }: { dir: string }) {
                   setMenu({
                     actions: [
                       { label: "New note", onPress: newNote },
+                      { label: "New note from template", onPress: fromTemplate },
                       { label: "New folder", onPress: newFolder },
                       { label: "Quick capture", onPress: capture },
                     ],

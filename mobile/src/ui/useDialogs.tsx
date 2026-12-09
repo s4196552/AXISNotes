@@ -10,7 +10,7 @@ export function useDialogs() {
       menu={menu}
       prompt={prompt}
       onCloseMenu={() => setMenu(null)}
-      onClosePrompt={() => setPrompt(null)}
+      onClosePrompt={(r) => setPrompt((p) => (p === r ? null : p))}
     />
   );
   return { showMenu: setMenu, ask: setPrompt, element };

@@ -6,7 +6,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
 import { Stack, router, useFocusEffect } from "expo-router";
@@ -14,8 +13,10 @@ import { stem } from "../core/paths";
 import { useDialogs } from "./useDialogs";
 import { HeaderButton } from "./HeaderButton";
 import { Markdown } from "./Markdown";
+import { NoteEditor } from "./NoteEditor";
+import { chooseTemplate } from "./templates";
 import { followLink, openNote, openTag } from "./navigation";
-import { mono, usePalette } from "./theme";
+import { usePalette } from "./theme";
 import { useVault } from "./vaultStore";
 
 // One note: rendered to read (tap links, tags and tasks) or as text to edit. Edits save on
@@ -120,13 +121,16 @@ export function NoteScreen({
     setPrompt({
       title: "Rename note",
       initial: stem(path),
-      message: "Links to it are not updated yet on the phone.",
+      message: "Links to it in other notes are updated.",
       confirm: "Rename",
       onSubmit: async (name) => {
         await flush();
         const next = await vault.rename(pathRef.current, name);
+        pathRef.current = next;
         setPath(next);
         router.setParams({ path: next });
+        // Links in this note to itself may have been rewritten.
+        await load();
       },
     });
 
@@ -194,19 +198,15 @@ export function NoteScreen({
       ) : null}
       {error ? <Text style={[s.error, { color: c.danger }]}>{error}</Text> : null}
       {text === null ? null : editing ? (
-        <TextInput
-          value={text}
-          onChangeText={onChange}
+        <NoteEditor
+          path={path}
+          text={text}
+          onChange={onChange}
           onBlur={() => void flush()}
-          multiline
           autoFocus={startEditing}
-          textAlignVertical="top"
-          autoCapitalize="sentences"
-          style={[s.editor, mono, { color: c.text }]}
-          placeholder="Start writing…"
-          placeholderTextColor={c.faint}
-          accessibilityLabel="Note text"
-          scrollEnabled
+          onTemplate={(insert) =>
+            chooseTemplate(vault, { showMenu, ask: setPrompt }, stem(path), insert, setError)
+          }
         />
       ) : (
         <ScrollView contentContainerStyle={s.read}>
@@ -255,7 +255,6 @@ const s = StyleSheet.create({
   fill: { flex: 1 },
   headerButtons: { flexDirection: "row", alignItems: "center" },
   read: { padding: 18, paddingBottom: 60 },
-  editor: { flex: 1, padding: 18, fontSize: 15, lineHeight: 22 },
   empty: { fontSize: 16, marginTop: 24 },
   error: { padding: 12 },
   banner: { padding: 12 },

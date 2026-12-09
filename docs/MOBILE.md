@@ -53,7 +53,8 @@ mobile/
     │   ├── fs.ts             # VaultFs interface, walk, trash
     │   ├── memoryFs.ts       # in-memory VaultFs (tests, web preview)
     │   ├── vaultIndex.ts     # titles, link resolution, backlinks, tags, tasks
-    │   ├── vault.ts          # create/rename/trash, save with conflict copy, daily note, capture, tick task
+    │   ├── vault.ts          # create/rename (rewrites links)/trash, save with conflict copy, daily note, capture, tick task
+    │   ├── editing.ts        # toolbar edits, [[ suggestions, templates (pure functions)
     │   ├── search.ts         # words, "phrases", tag:, path:, file:, -exclude
     │   ├── markdownBlocks.ts # marked + wikilink/tag/highlight extensions
     │   ├── vaultConfig.ts    # reads .axisnotes/config.json (never writes it)
@@ -74,14 +75,14 @@ desktop's conflict rule.
 
 ## Phases
 
-| Phase | Scope                                                                                                                                                                                          | Status       |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| M1    | Vault (app folder), file browser, Markdown read/edit with autosave and conflict copy, wikilinks + backlinks, tags, search, tasks, daily note, quick capture, light/dark                        | T-328        |
-| M2    | Live-preview-style editor toolbar (headings, lists, checkbox, link picker with `[[` autocomplete), rename updates links, templates                                                             | todo         |
-| M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark via a config plugin), share-sheet capture into the inbox, home-screen widget for today's note | todo         |
-| M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                | todo         |
-| M5    | AI through a native keychain module and the suite access rules; on-device models where the platform allows                                                                                     | needs design |
-| S6    | AXIS selective sync (with Deck/Calendar), conflict recovery — separate approved phase                                                                                                          | deferred     |
+| Phase | Scope                                                                                                                                                                                                                                                | Status       |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| M1    | Vault (app folder), file browser, Markdown read/edit with autosave and conflict copy, wikilinks + backlinks, tags, search, tasks, daily note, quick capture, light/dark                                                                              | T-328        |
+| M2    | Editor toolbar (heading, bold, italic, lists, task, link, tag, indent, template), `[[` note suggestions with "New note", rename rewrites links (desktop rules) and canvas cards, templates (insert, new note from template, `{{prompt:}}` questions) | T-332        |
+| M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark via a config plugin), share-sheet capture into the inbox, home-screen widget for today's note                                                       | todo         |
+| M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                                                                      | todo         |
+| M5    | AI through a native keychain module and the suite access rules; on-device models where the platform allows                                                                                                                                           | needs design |
+| S6    | AXIS selective sync (with Deck/Calendar), conflict recovery — separate approved phase                                                                                                                                                                | deferred     |
 
 ## Running it
 

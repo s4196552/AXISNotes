@@ -164,7 +164,12 @@ export class Vault {
       if (rep === link.target) continue;
       const start = link.from + (link.embed ? 3 : 2);
       const list = edits.get(source) ?? [];
-      list.push({ start, end: start + rawTargetLength(this.index.notes.get(source)?.text ?? "", start), old: link.target, new: rep });
+      list.push({
+        start,
+        end: start + rawTargetLength(this.index.notes.get(source)?.text ?? "", start),
+        old: link.target,
+        new: rep,
+      });
       edits.set(source, list);
     }
     for (const [source, list] of edits) {

@@ -8,11 +8,14 @@ export const CONFIG_PATH = ".axisnotes/config.json";
 export interface MobileVaultConfig {
   dailyNotes: { folder: string; format: string; template: string };
   capture: { destination: "daily" | "note"; note: string; heading: string; asTask: boolean };
+  /** Folder holding the user's template notes. */
+  templatesFolder: string;
 }
 
 export const DEFAULT_CONFIG: MobileVaultConfig = {
   dailyNotes: { folder: "Daily", format: "YYYY-MM-DD", template: "" },
   capture: { destination: "daily", note: "Inbox.md", heading: "", asTask: false },
+  templatesFolder: "Templates",
 };
 
 const str = (v: unknown, fallback: string) => (typeof v === "string" ? v : fallback);
@@ -40,6 +43,7 @@ export function parseConfig(json: string): MobileVaultConfig {
       heading: str(c.heading, def.capture.heading),
       asTask: c.asTask === true,
     },
+    templatesFolder: str(raw.templatesFolder, def.templatesFolder),
   };
 }
 
