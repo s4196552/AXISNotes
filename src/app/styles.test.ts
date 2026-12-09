@@ -85,7 +85,8 @@ describe("Styles", () => {
     for (const s of BUILTIN_STYLES) {
       expect(BUILTIN_THEMES as readonly string[]).toContain(s.theme);
       if (s.look.headingColors) expect(HEADING_COLORS).toHaveProperty(s.look.headingColors);
-      if (s.look.appColors)
+      // Chalkboard and Blueprint (T-326) have colours of their own.
+      if (s.look.appColors && s.id !== "chalkboard" && s.id !== "blueprint")
         expect(APP_COLOR_PRESETS.map((p) => p.colors)).toContainEqual(s.look.appColors);
       // A built-in is already clean.
       expect(sanitizeStyle(s)).toEqual({ name: s.name, theme: s.theme, look: s.look });

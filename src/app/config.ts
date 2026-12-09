@@ -1,7 +1,7 @@
 import { create } from "zustand";
 import { type AiRule, backend, isBackendError } from "../ipc";
 import type { Dashboards } from "../features/dashboard/dashboardModel";
-import { sanitizeStyles } from "./styles";
+import { sanitizePageLook, sanitizeStyles } from "./styles";
 
 // Per-vault settings in `.axisnotes/config.json`. Unknown keys are preserved on save.
 
@@ -67,6 +67,20 @@ export interface AppColors {
 export const NO_APP_COLORS: AppColors = { sidebarBg: "", sidebarFg: "", mainBg: "", mainFg: "" };
 
 /**
+ * What is drawn behind a note's text (T-326): a vault image, dimmed towards the page colour
+ * (`dim`, 0–0.9) and blurred (`blur`, px) so the text stays readable, and an optional
+ * texture drawn in CSS ("chalk": the dusty smudges of a chalkboard).
+ */
+export interface PageBackground {
+  /** Vault path of the image; "" = none. */
+  image: string;
+  dim: number;
+  blur: number;
+  texture: "" | "chalk";
+}
+export const NO_PAGE_BACKGROUND: PageBackground = { image: "", dim: 0.45, blur: 0, texture: "" };
+
+/**
  * A saved look (Settings → Appearance → Styles, T-277): a theme and the appearance
  * settings it sets (see app/styles.ts). Settings it leaves out are the defaults.
  */
@@ -84,6 +98,10 @@ export interface Style {
       | "headingColors"
       | "textColors"
       | "appColors"
+      | "headingFont"
+      | "headingScale"
+      | "headingColor"
+      | "pageBackground"
     >
   >;
 }
@@ -206,6 +224,14 @@ export interface AxisConfig {
     editorWidth: EditorWidth;
     foldArrow: FoldArrow;
     headingColors: HeadingColors;
+    /** Font of headings and the note title ("" = the note font) (T-326). */
+    headingFont: string;
+    /** Heading sizes as a multiple of the usual ones (1 = Obsidian's) (T-326). */
+    headingScale: number;
+    /** One colour for every heading level (`#rrggbb`); "" = the heading color preset (T-326). */
+    headingColor: string;
+    /** An image or texture behind notes (T-326). */
+    pageBackground: PageBackground;
     /** Own colours for main text and for bold, italic, strikethrough and math, each off by default. */
     textColors: TextColors;
     /** Lines at the note's edge for its headings; pointing at them lists them. */
@@ -239,6 +265,13 @@ export interface AxisConfig {
   sidebars: { left: string[]; right: string[]; hidden: string[] };
   /** The user's own Styles, in the order they were saved (T-277). */
   styles: Style[];
+  /**
+   * Styles chosen for single notes and folders (T-326): a Style's name by vault path. A
+   * note's own wins over its folders', the nearest folder's over those further up, and
+   * any of them over the look of the whole app. Kept here, not in the note's frontmatter,
+   * so the Markdown files stay unchanged (docs/DECISIONS.md).
+   */
+  pageStyles: Record<string, string>;
   /** Favorite notes, files and folders by vault path, in the user's order (T-275). */
   favorites: string[];
   /**
@@ -337,6 +370,10 @@ export const DEFAULT_CONFIG: AxisConfig = {
     editorWidth: "medium",
     foldArrow: "triangle",
     headingColors: "theme",
+    headingFont: "",
+    headingScale: 1,
+    headingColor: "",
+    pageBackground: NO_PAGE_BACKGROUND,
     textColors: {
       main: NO_TEXT_COLOR,
       bold: NO_TEXT_COLOR,
@@ -398,6 +435,7 @@ export const DEFAULT_CONFIG: AxisConfig = {
   },
   favorites: [],
   styles: [],
+  pageStyles: {},
   ribbon: { enabled: true, order: [], hidden: [] },
   dailyNotes: { folder: "Daily", format: "YYYY-MM-DD", template: "", openOnStartup: false },
   capture: {
@@ -495,6 +533,12 @@ export function mergeConfig(raw: unknown): AxisConfig & Record<string, unknown> 
   if (out.capture.destination !== "note") out.capture.destination = "daily";
   // Saved Styles are hand-editable too: only safe values reach the page (T-277).
   out.styles = sanitizeStyles(out.styles);
+  out.appearance = { ...out.appearance, ...sanitizePageLook(out.appearance) };
+  out.pageStyles = Object.fromEntries(
+    Object.entries(out.pageStyles).filter(
+      ([path, name]) => typeof name === "string" && name.trim() !== "" && path !== "",
+    ),
+  );
   return out;
 }
 

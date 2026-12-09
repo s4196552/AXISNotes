@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { backend, isBackendError } from "../../ipc";
 import { type AxisConfig, DEFAULT_CONFIG } from "../../app/config";
 import { useAppStore } from "../../app/store";
-import { LETTER_SPACING, LINE_HEIGHT, NOTE_FONT_SIZES } from "../../app/appearance";
+import { HEADING_SCALE, LETTER_SPACING, LINE_HEIGHT, NOTE_FONT_SIZES } from "../../app/appearance";
 import { VAULT_FONTS_FOLDER, vaultFonts } from "../../lib/fonts";
 import { Field, FontSelect, ResetDefaults, type SectionProps } from "./parts";
 import { TextColorSettings } from "./TextColorSettings";
@@ -15,6 +15,8 @@ const TYPOGRAPHY_KEYS = [
   "letterSpacing",
   "lineHeight",
   "bionicReading",
+  "headingFont",
+  "headingScale",
 ] as const;
 
 /**
@@ -67,6 +69,31 @@ export function Typography({ config, set }: SectionProps) {
           defaultLabel="Same as the interface"
           onChange={(noteFont) => setA({ noteFont })}
         />
+      </Field>
+      <Field label="Heading font" hint="Headings and the note title (T-326).">
+        <FontSelect
+          label="Heading font"
+          fonts={fonts}
+          vaultFonts={inVault}
+          value={a.headingFont}
+          defaultLabel="Same as the note font"
+          onChange={(headingFont) => setA({ headingFont })}
+        />
+      </Field>
+      <Field label="Heading size" hint="How big headings are next to the text.">
+        <span className="range-control">
+          <input
+            type="range"
+            aria-label="Heading size"
+            min={HEADING_SCALE.min}
+            max={HEADING_SCALE.max}
+            step={HEADING_SCALE.step}
+            value={a.headingScale}
+            onChange={(e) => setA({ headingScale: Number(e.target.value) })}
+          />
+          <span className="muted">{Math.round(a.headingScale * 100)}%</span>
+          {a.headingScale !== 1 && <button onClick={() => setA({ headingScale: 1 })}>Reset</button>}
+        </span>
       </Field>
       <Field label="Interface font">
         <FontSelect

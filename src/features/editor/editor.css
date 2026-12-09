@@ -69,6 +69,7 @@
 }
 .editor-title {
   color: var(--heading);
+  font-family: var(--font-heading, inherit);
   margin: 0;
   font-size: 28px;
   font-weight: 700;
@@ -82,7 +83,7 @@ input.editor-title {
   min-width: 0;
   padding: 0 4px;
   margin-left: -4px;
-  font-family: inherit;
+  font-family: var(--font-heading, inherit);
   line-height: 1.25;
   background: transparent;
   border: none;
@@ -186,6 +187,8 @@ input.editor-title::placeholder {
    gap above each heading, none below, and no gap between paragraph lines. */
 .cm-line.cm-lp-h {
   padding-top: var(--heading-gap);
+  /* Settings → Typography → Heading font, or a Style's (T-326). */
+  font-family: var(--font-heading, inherit);
 }
 /* Each level's colour, from Settings → Appearance → Heading colours (HEADING_COLORS). The
    weight is set on the line too, as the syntax highlighter's bold covers only the text. */

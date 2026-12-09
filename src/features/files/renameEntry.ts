@@ -19,13 +19,13 @@ export function remapKeys<T>(map: Record<string, T>, from: string, to: string | 
 }
 
 /**
- * Move icon, colour, file-tree order, favorites and dashboard settings along with a renamed entry.
+ * Move icon, colour, Style, file-tree order, favorites and dashboard settings along with a renamed entry.
  * When it was trashed (`to` null), icons, colours and its place in the order go; dashboards
  * inside it are only switched off, so their layouts survive a restore, and pinned links to
  * it show as missing.
  */
 export async function remapIcons(from: string, to: string | null) {
-  const { folderIcons, entryColors, fileOrder, dashboards, favorites } =
+  const { folderIcons, entryColors, fileOrder, dashboards, favorites, pageStyles } =
     useConfig.getState().config;
   const boards = (d: typeof dashboards) =>
     to === null ? trashInDashboards(d, from) : renameInDashboards(d, from, to);
@@ -33,7 +33,8 @@ export async function remapIcons(from: string, to: string | null) {
   const colors = remapKeys(entryColors, from, to);
   const order = remapOrder(fileOrder, from, to);
   const favs = remapFavorites(favorites, from, to);
-  if (!icons && !colors && !order && !favs && !boards(dashboards)) return;
+  const styles = remapKeys(pageStyles, from, to);
+  if (!icons && !colors && !order && !favs && !styles && !boards(dashboards)) return;
   await useConfig.getState().update((c) => ({
     ...c,
     folderIcons: remapKeys(c.folderIcons, from, to) ?? c.folderIcons,
@@ -41,6 +42,8 @@ export async function remapIcons(from: string, to: string | null) {
     fileOrder: remapOrder(c.fileOrder, from, to) ?? c.fileOrder,
     dashboards: boards(c.dashboards) ?? c.dashboards,
     favorites: remapFavorites(c.favorites, from, to) ?? c.favorites,
+    // A note's or folder's Style goes with it; a trashed one's is dropped (T-326).
+    pageStyles: remapKeys(c.pageStyles, from, to) ?? c.pageStyles,
   }));
 }
 
