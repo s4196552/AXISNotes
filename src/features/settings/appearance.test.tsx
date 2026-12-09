@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
-import { DEFAULT_CONFIG, useConfig } from "../../app/config";
+import { DEFAULT_CONFIG, migrateLineHighlight, useConfig } from "../../app/config";
 import {
   applyCursor,
   applyTypography,
@@ -401,6 +401,7 @@ describe("text cursor (T-250)", () => {
       color: "#ff8800",
       blink: false,
       highlightLine: false,
+      highlightVersion: 2,
     });
     expect(root.style.getPropertyValue("--caret-width")).toBe("4px");
     expect(root.style.getPropertyValue("--caret-color")).toBe("#ff8800");
@@ -414,6 +415,7 @@ describe("text cursor (T-250)", () => {
       color: "red; x: y",
       blink: true,
       highlightLine: true,
+      highlightVersion: 2,
     });
     expect(root.style.getPropertyValue("--caret-width")).toBe("8px");
     expect(root.style.getPropertyValue("--caret-color")).toBe("");
@@ -445,7 +447,8 @@ describe("text cursor (T-250)", () => {
         width: 3,
         color: "#00aa55",
         blink: false,
-        highlightLine: false,
+        highlightLine: true,
+        highlightVersion: 2,
       }),
     );
     fireEvent.click(screen.getByRole("button", { name: "Use theme accent" }));
@@ -454,6 +457,35 @@ describe("text cursor (T-250)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Reset to defaults" }));
     expect(useConfig.getState().config.appearance.cursor).toEqual(DEFAULT_CONFIG.appearance.cursor);
     expect(screen.getByRole("button", { name: "Reset to defaults" })).toBeDisabled();
+  });
+
+  it("leaves the current line unhighlighted by default (T-327)", async () => {
+    expect(DEFAULT_CONFIG.appearance.cursor.highlightLine).toBe(false);
+    applyCursor(DEFAULT_CONFIG.appearance.cursor);
+    expect(document.documentElement.dataset.currentLine).toBe("off");
+    // No settings file yet: the default.
+    await useConfig.getState().load();
+    expect(useConfig.getState().config.appearance.cursor.highlightLine).toBe(false);
+  });
+
+  it("turns off a highlight saved before T-327 once, and keeps it if ticked again", async () => {
+    const old = { shape: "block", width: 1, color: "", blink: true, highlightLine: true };
+    await h.b.writeFile(".axisnotes/config.json", JSON.stringify({ appearance: { cursor: old } }));
+    await useConfig.getState().load();
+    expect(useConfig.getState().config.appearance.cursor).toEqual({
+      ...old,
+      highlightLine: false,
+      highlightVersion: 2,
+    });
+    // Chosen again after the move: kept on the next load.
+    await h.b.writeFile(
+      ".axisnotes/config.json",
+      JSON.stringify({ appearance: { cursor: { ...old, highlightVersion: 2 } } }),
+    );
+    await useConfig.getState().load();
+    expect(useConfig.getState().config.appearance.cursor.highlightLine).toBe(true);
+    // Nothing saved for the cursor: unchanged input, default off.
+    expect(migrateLineHighlight({ theme: "dark" })).toEqual({ theme: "dark" });
   });
 });
 
@@ -471,7 +503,14 @@ describe("reset to defaults (T-253)", () => {
           lineHeight: 2,
           bionicReading: true,
           editorWidth: "wide",
-          cursor: { shape: "block", width: 1, color: "", blink: false, highlightLine: true },
+          cursor: {
+            shape: "block",
+            width: 1,
+            color: "",
+            blink: false,
+            highlightLine: true,
+            highlightVersion: 2,
+          },
         },
       },
     });
