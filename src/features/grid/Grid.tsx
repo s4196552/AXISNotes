@@ -1,18 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import {
-  BetweenHorizontalEnd,
-  BetweenHorizontalStart,
-  BetweenVerticalEnd,
-  BetweenVerticalStart,
-  Bold,
-  Columns3,
-  Redo2,
-  Rows3,
-  TextAlignCenter,
-  TextAlignEnd,
-  TextAlignStart,
-  Undo2,
-} from "lucide-react";
+import { useAppStore } from "../../app/store";
+import { readClipboardText } from "../../ipc/clipboard";
 import { formatNumber, isErr } from "../../lib/formula/evaluate";
 import { colName, refName } from "../../lib/formula/parser";
 import {
@@ -24,10 +12,10 @@ import {
   NewerGridError,
   parseWorkbook,
   serializeWorkbook,
+  rangeName,
   type SheetData,
   sheetLabel,
   shiftSheet,
-  withFormat,
   type Workbook,
 } from "../../lib/formula/sheet";
 import { DocBanner } from "../files/DocBanner";
@@ -43,11 +31,32 @@ import {
   parseTsv,
   pasteBlock,
   type Pos,
+  type Rect,
   rectName,
   rectOf,
   type Selection,
   toTsv,
 } from "./model";
+import { cellCss } from "./cellStyle";
+import {
+  applyBorders,
+  type BorderPreset,
+  clearFormats,
+  paintStyle,
+  setStyle,
+  styleOf,
+} from "./formatOps";
+import { GridMenu } from "./GridMenu";
+import { GridToolbar } from "./GridToolbar";
+import {
+  expandToMerges,
+  mergeAt,
+  mergeCells,
+  mergesOf,
+  overlaps,
+  stepInto,
+  unmergeCells,
+} from "./merges";
 import "./grid.css";
 
 export const ROW_H = 26;
@@ -115,10 +124,21 @@ export function Grid({ path }: { path: string }) {
   const bodyRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLInputElement>(null);
   const draggingSel = useRef(false);
+  /** The format painter: the look being copied, until the next selection takes it. */
+  const [painter, setPainter] = useState<CellStyle | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
 
   const computed = useMemo(() => computeSheet(sheet), [sheet]);
-  const rect = rectOf(sel);
+  const merges = useMemo(() => mergesOf(sheet), [sheet]);
+  // A selection takes in every merge it touches, like Excel.
+  const rect = expandToMerges(rectOf(sel), merges);
   const readOnly = parseError !== null;
+  /** More than one cell is selected (a merged cell on its own is one). */
+  const multi =
+    (rect.c1 !== rect.c2 || rect.r1 !== rect.r2) &&
+    !merges.some(
+      (m) => m.c1 === rect.c1 && m.r1 === rect.r1 && m.c2 === rect.c2 && m.r2 === rect.r2,
+    );
 
   const width = (c: number) =>
     resizing?.col === c ? resizing.width : (sheet.widths[colName(c)] ?? DEFAULT_W);
@@ -175,26 +195,43 @@ export function Grid({ path }: { path: string }) {
 
   /** Make every selected cell show `value` for `key` (undefined: follow what it inherits). */
   const formatSelection = <K extends keyof CellStyle>(key: K, value: CellStyle[K] | undefined) =>
-    apply((s) => {
-      const formats = { ...s.formats };
-      for (let r = rect.r1; r <= rect.r2; r++)
-        for (let c = rect.c1; c <= rect.c2; c++) {
-          const addr = refName(c, r);
-          const f = withFormat(s, c, r, key, value);
-          // Drop a format only when nothing is left in it: it may hold properties this
-          // version doesn't know about (written by a newer AXISNotes).
-          if (Object.keys(f).length === 0) delete formats[addr];
-          else formats[addr] = f;
-        }
-      return { ...s, formats };
-    });
+    apply((s) => setStyle(s, rect, key, value));
 
   const focusFormat = effectiveFormat(sheet, sel.focus.c, sel.focus.r);
 
-  const toggleBold = () => formatSelection("bold", !focusFormat.bold);
+  const toggleStyle = (key: "bold" | "italic" | "underline" | "strike") =>
+    formatSelection(key, !focusFormat[key]);
 
-  const setAlign = (align: CellStyle["align"]) =>
-    formatSelection("align", focusFormat.align === align ? undefined : align);
+  const mergeState: "merge" | "unmerge" | null = merges.some((m) => overlaps(m, rect))
+    ? "unmerge"
+    : multi
+      ? "merge"
+      : null;
+
+  const toggleMerge = () => {
+    if (mergeState === "unmerge") return apply((s) => unmergeCells(s, rect));
+    if (mergeState !== "merge") return;
+    let lost = 0;
+    for (let r = rect.r1; r <= rect.r2; r++)
+      for (let c = rect.c1; c <= rect.c2; c++)
+        if ((c !== rect.c1 || r !== rect.r1) && sheet.cells[refName(c, r)]) lost++;
+    const top: Rect = { c1: rect.c1, r1: rect.r1, c2: rect.c1, r2: rect.r1 };
+    apply((s) => setStyle(mergeCells(s, rect), top, "align", "center"));
+    setSel({ anchor: { c: rect.c1, r: rect.r1 }, focus: { c: rect.c1, r: rect.r1 } });
+    if (lost)
+      useAppStore
+        .getState()
+        .notify(
+          `Merged ${rangeName(rect)}: only the top-left value was kept. Undo (Ctrl+Z) brings the others back.`,
+        );
+  };
+
+  const togglePainter = () =>
+    setPainter((p) => (p ? null : styleOf(sheet, sel.focus.c, sel.focus.r)));
+
+  const clearFormat = () => apply((s) => clearFormats(s, rect));
+
+  const borders = (preset: BorderPreset) => apply((s) => applyBorders(s, rect, preset));
 
   const switchSheet = (i: number) => {
     if (i === sheetIndex) return;
@@ -239,7 +276,10 @@ export function Grid({ path }: { path: string }) {
   // ---- Selection and editing ----
 
   const moveTo = (p: Pos, extend = false) => {
-    const q = clampPos(p, sheet);
+    // Moving out of a merged cell steps past it; landing in one lands on its top-left cell.
+    let q = clampPos(stepInto(merges, sel.focus, p), sheet);
+    const m = mergeAt(merges, q.c, q.r);
+    if (m) q = { c: m.c1, r: m.r1 };
     setSel((s) => (extend ? { anchor: s.anchor, focus: q } : { anchor: q, focus: q }));
   };
 
@@ -338,17 +378,26 @@ export function Grid({ path }: { path: string }) {
         apply((s) => clearRect(s, rect));
         break;
       case "Escape":
+        setPainter(null);
         setSel({ anchor: f, focus: f });
+        break;
+      case "ContextMenu":
+        openMenuAtFocus();
         break;
       default:
         if (mod && !e.altKey) {
           const k = e.key.toLowerCase();
-          if (k === "b" && !e.shiftKey) toggleBold();
+          if (k === "b" && !e.shiftKey) toggleStyle("bold");
+          else if (k === "i" && !e.shiftKey) toggleStyle("italic");
+          else if (k === "u" && !e.shiftKey) toggleStyle("underline");
+          else if (k === "5") toggleStyle("strike");
           else if (k === "z") (e.shiftKey ? redo : undo)();
           else if (k === "y") redo();
           else if (k === "a")
             setSel({ anchor: { c: 0, r: 0 }, focus: { c: sheet.cols - 1, r: sheet.rows - 1 } });
           else return;
+        } else if (e.key === "F10" && e.shiftKey) {
+          openMenuAtFocus();
         } else if (!mod && !e.altKey && e.key.length === 1) {
           beginEdit(e.key);
         } else {
@@ -365,6 +414,29 @@ export function Grid({ path }: { path: string }) {
     if (edit) commitEdit(undefined, false);
     draggingSel.current = true;
     moveTo(p, e.shiftKey);
+  };
+
+  const onCellContextMenu = (e: React.MouseEvent, p: Pos) => {
+    e.preventDefault();
+    if (edit) commitEdit(undefined, false);
+    // Right-clicking outside the selection selects the cell, as in Excel.
+    if (!(p.c >= rect.c1 && p.c <= rect.c2 && p.r >= rect.r1 && p.r <= rect.r2))
+      setSel({ anchor: p, focus: p });
+    bodyRef.current?.focus();
+    setMenu({ x: e.clientX, y: e.clientY });
+  };
+
+  function openMenuAtFocus() {
+    const cell = bodyRef.current?.querySelector(
+      `[data-addr="${refName(sel.focus.c, sel.focus.r)}"]`,
+    );
+    const box = cell?.getBoundingClientRect();
+    setMenu({ x: box ? box.left + 8 : 100, y: box ? box.bottom : 100 });
+  }
+
+  const closeMenu = () => {
+    setMenu(null);
+    bodyRef.current?.focus();
   };
 
   const onCellMouseEnter = (p: Pos) => {
@@ -420,13 +492,66 @@ export function Grid({ path }: { path: string }) {
     });
   }
 
+  // The end of a selection drag; with the format painter on, paint what was selected.
+  const onMouseUp = useEffectEvent(() => {
+    if (!draggingSel.current) return;
+    draggingSel.current = false;
+    if (painter) {
+      const style = painter;
+      apply((s) => paintStyle(s, rect, style));
+      setPainter(null);
+    }
+  });
+
   useEffect(() => {
-    const up = () => (draggingSel.current = false);
+    const up = () => onMouseUp();
     window.addEventListener("mouseup", up);
     return () => window.removeEventListener("mouseup", up);
   }, []);
 
   // ---- Clipboard (document-level: copy/paste events don't target plain divs) ----
+
+  function pasteAt(at: Pos, block: string[][]) {
+    if (block.length === 0) return;
+    apply((s) => pasteBlock(s, at, block));
+    const w = Math.max(...block.map((l) => l.length));
+    setSel({ anchor: at, focus: { c: at.c + w - 1, r: at.r + block.length - 1 } });
+  }
+
+  function selectionTsv() {
+    const rows: string[][] = [];
+    for (let r = rect.r1; r <= rect.r2; r++) {
+      const line: string[] = [];
+      for (let c = rect.c1; c <= rect.c2; c++) line.push(displayValue(computed.get(refName(c, r))));
+      rows.push(line);
+    }
+    return toTsv(rows);
+  }
+
+  /** Cut, copy or paste from the right-click menu. */
+  const menuClipboard = (kind: "cut" | "copy" | "paste") => {
+    const fail = (e: unknown) =>
+      useAppStore
+        .getState()
+        .notify(`Couldn't use the clipboard: ${e instanceof Error ? e.message : String(e)}`);
+    if (kind === "paste") {
+      const at = { c: rect.c1, r: rect.r1 };
+      readClipboardText().then((text) => pasteAt(at, parseTsv(text)), fail);
+      return;
+    }
+    // The copy event handler below writes formulas too; fall back to plain text.
+    bodyRef.current?.focus();
+    let done: boolean;
+    try {
+      done = typeof document.execCommand === "function" && document.execCommand(kind);
+    } catch {
+      done = false;
+    }
+    if (done) return;
+    navigator.clipboard?.writeText(selectionTsv()).then(() => {
+      if (kind === "cut") apply((s) => clearRect(s, rect));
+    }, fail);
+  };
 
   const onClipboard = useEffectEvent((e: ClipboardEvent) => {
     const body = bodyRef.current;
@@ -444,19 +569,10 @@ export function Grid({ path }: { path: string }) {
         block = parseTsv(e.clipboardData.getData("text/plain"));
       }
       e.preventDefault();
-      if (block.length === 0) return;
-      apply((s) => pasteBlock(s, at, block));
-      const w = Math.max(...block.map((l) => l.length));
-      setSel({ anchor: at, focus: { c: at.c + w - 1, r: at.r + block.length - 1 } });
+      pasteAt(at, block);
       return;
     }
-    const rows: string[][] = [];
-    for (let r = rect.r1; r <= rect.r2; r++) {
-      const line: string[] = [];
-      for (let c = rect.c1; c <= rect.c2; c++) line.push(displayValue(computed.get(refName(c, r))));
-      rows.push(line);
-    }
-    e.clipboardData.setData("text/plain", toTsv(rows));
+    e.clipboardData.setData("text/plain", selectionTsv());
     e.clipboardData.setData(CLIP_MIME, JSON.stringify(copyRect(sheet, rect)));
     e.preventDefault();
     if (e.type === "cut") apply((s) => clearRect(s, rect));
@@ -511,12 +627,13 @@ export function Grid({ path }: { path: string }) {
 
   const focusAddr = refName(sel.focus.c, sel.focus.r);
   const barValue = edit ? edit.value : (sheet.cells[focusAddr] ?? "");
+  const { c1, r1, c2, r2 } = rect;
   const stats = useMemo(() => {
-    if (rect.c1 === rect.c2 && rect.r1 === rect.r2) return null;
+    if (!multi) return null;
     let sum = 0;
     let count = 0;
-    for (let r = rect.r1; r <= rect.r2; r++)
-      for (let c = rect.c1; c <= rect.c2; c++) {
+    for (let r = r1; r <= r2; r++)
+      for (let c = c1; c <= c2; c++) {
         const v = computed.get(refName(c, r));
         if (typeof v === "number") {
           sum += v;
@@ -524,14 +641,24 @@ export function Grid({ path }: { path: string }) {
         }
       }
     return count > 0 ? { sum, count, avg: sum / count } : null;
-  }, [computed, rect.c1, rect.c2, rect.r1, rect.r2]);
+  }, [computed, multi, c1, c2, r1, r2]);
 
-  const multi = rect.c1 !== rect.c2 || rect.r1 !== rect.r2;
   const totalWidth = ROW_HEAD_W + lefts[sheet.cols]!;
   const cols = Array.from({ length: sheet.cols }, (_, c) => c);
 
+  // A merged cell is drawn by its top-left cell, so draw from the top of any merge that
+  // reaches into view; cells it covers are left empty.
+  const firstDrawn = merges.reduce((f, m) => (m.r1 < f && m.r2 >= f ? m.r1 : f), first);
+  const covered = new Map<string, Rect>();
+  for (const m of merges) {
+    if (m.r2 < firstDrawn || m.r1 > last) continue;
+    for (let r = Math.max(m.r1, firstDrawn); r <= Math.min(m.r2, last); r++)
+      for (let c = m.c1; c <= Math.min(m.c2, sheet.cols - 1); c++) covered.set(`${c}:${r}`, m);
+  }
+  const spanWidth = (m: Rect) => lefts[Math.min(m.c2, sheet.cols - 1) + 1]! - lefts[m.c1]!;
+
   const rows = [];
-  for (let r = first; r <= last; r++) {
+  for (let r = firstDrawn; r <= last; r++) {
     rows.push(
       <div
         key={r}
@@ -548,9 +675,22 @@ export function Grid({ path }: { path: string }) {
           {r + 1}
         </div>
         {cols.map((c) => {
+          const merge = covered.get(`${c}:${r}`);
+          if (merge && (c !== merge.c1 || r !== merge.r1)) {
+            if (c !== merge.c1 || r === merge.r1) return null;
+            return (
+              <div
+                key={c}
+                className="grid-covered"
+                style={{ width: spanWidth(merge) }}
+                aria-hidden
+              />
+            );
+          }
           const addr = refName(c, r);
           const v = computed.get(addr);
           const fmt = effectiveFormat(sheet, c, r);
+          const tall = merge !== undefined || fmt.valign !== undefined;
           const isFocus = sel.focus.c === c && sel.focus.r === r;
           const editingHere = edit?.from === "cell" && edit.at.c === c && edit.at.r === r;
           const selected = multi && inRect(rect, c, r);
@@ -561,6 +701,8 @@ export function Grid({ path }: { path: string }) {
             "grid-cell",
             isFocus && "focus",
             selected && "selected",
+            merge && "merged",
+            tall && `tall valign-${fmt.valign ?? "bottom"}`,
             fmt.bold && "bold",
             align && `align-${align}`,
             v !== undefined && isErr(v) && "error",
@@ -575,9 +717,14 @@ export function Grid({ path }: { path: string }) {
               data-addr={addr}
               aria-selected={isFocus || selected}
               title={v !== undefined && isErr(v) && v.detail ? v.detail : undefined}
-              style={{ width: width(c) }}
+              style={{
+                ...cellCss(fmt),
+                width: merge ? spanWidth(merge) : width(c),
+                height: merge ? (merge.r2 - merge.r1 + 1) * ROW_H : undefined,
+              }}
               onMouseDown={(e) => onCellMouseDown(e, { c, r })}
               onMouseEnter={() => onCellMouseEnter({ c, r })}
+              onContextMenu={(e) => onCellContextMenu(e, { c, r })}
               onDoubleClick={() => beginEdit()}
             >
               {editingHere ? (
@@ -595,6 +742,12 @@ export function Grid({ path }: { path: string }) {
                   }}
                   onMouseDown={(e) => e.stopPropagation()}
                 />
+              ) : tall ? (
+                <span className="grid-text">
+                  {edit?.from === "bar" && edit.at.c === c && edit.at.r === r
+                    ? edit.value
+                    : displayValue(v)}
+                </span>
               ) : edit?.from === "bar" && edit.at.c === c && edit.at.r === r ? (
                 edit.value
               ) : (
@@ -626,62 +779,28 @@ export function Grid({ path }: { path: string }) {
         </div>
       )}
 
-      <div className="grid-toolbar" role="toolbar" aria-label="Grid tools">
-        <ToolButton label="Undo (Ctrl+Z)" onClick={undo} disabled={!docState.undo.length}>
-          <Undo2 size={15} />
-        </ToolButton>
-        <ToolButton label="Redo (Ctrl+Y)" onClick={redo} disabled={!docState.redo.length}>
-          <Redo2 size={15} />
-        </ToolButton>
-        <span className="grid-sep" />
-        <ToolButton label="Bold (Ctrl+B)" onClick={toggleBold} pressed={!!focusFormat.bold}>
-          <Bold size={15} />
-        </ToolButton>
-        <ToolButton
-          label="Align left"
-          onClick={() => setAlign("left")}
-          pressed={focusFormat.align === "left"}
-        >
-          <TextAlignStart size={15} />
-        </ToolButton>
-        <ToolButton
-          label="Align center"
-          onClick={() => setAlign("center")}
-          pressed={focusFormat.align === "center"}
-        >
-          <TextAlignCenter size={15} />
-        </ToolButton>
-        <ToolButton
-          label="Align right"
-          onClick={() => setAlign("right")}
-          pressed={focusFormat.align === "right"}
-        >
-          <TextAlignEnd size={15} />
-        </ToolButton>
-        <span className="grid-sep" />
-        <ToolButton label="Insert row above" onClick={() => insert("row", false)}>
-          <BetweenHorizontalStart size={15} />
-        </ToolButton>
-        <ToolButton label="Insert row below" onClick={() => insert("row", true)}>
-          <BetweenHorizontalEnd size={15} />
-        </ToolButton>
-        <ToolButton label="Delete rows" onClick={() => remove("row")}>
-          <Rows3 size={15} />
-        </ToolButton>
-        <ToolButton label="Insert column left" onClick={() => insert("col", false)}>
-          <BetweenVerticalStart size={15} />
-        </ToolButton>
-        <ToolButton label="Insert column right" onClick={() => insert("col", true)}>
-          <BetweenVerticalEnd size={15} />
-        </ToolButton>
-        <ToolButton label="Delete columns" onClick={() => remove("col")}>
-          <Columns3 size={15} />
-        </ToolButton>
-      </div>
+      <GridToolbar
+        fmt={focusFormat}
+        readOnly={readOnly}
+        canUndo={docState.undo.length > 0}
+        canRedo={docState.redo.length > 0}
+        undo={undo}
+        redo={redo}
+        setStyle={formatSelection}
+        borders={borders}
+        merge={mergeState}
+        toggleMerge={toggleMerge}
+        painting={painter !== null}
+        togglePainter={togglePainter}
+        clearFormat={clearFormat}
+        insert={insert}
+        remove={remove}
+        refocus={() => bodyRef.current?.focus()}
+      />
 
       <div className="grid-formula-bar">
         <span className="grid-addr" aria-label="Selected range">
-          {rectName(rect)}
+          {multi ? rectName(rect) : refName(rect.c1, rect.r1)}
         </span>
         <span className="grid-fx">fx</span>
         <input
@@ -702,7 +821,7 @@ export function Grid({ path }: { path: string }) {
 
       <div
         ref={bodyRef}
-        className="grid-body"
+        className={`grid-body${painter ? " painting" : ""}`}
         role="grid"
         aria-label={`Grid ${titleOf(path)}`}
         aria-rowcount={sheet.rows + 1}
@@ -750,7 +869,7 @@ export function Grid({ path }: { path: string }) {
             </div>
           ))}
         </div>
-        <div style={{ height: first * ROW_H }} aria-hidden />
+        <div style={{ height: firstDrawn * ROW_H }} aria-hidden />
         {rows}
         <div style={{ height: (sheet.rows - 1 - last) * ROW_H }} aria-hidden />
         <div className="grid-more">
@@ -786,29 +905,24 @@ export function Grid({ path }: { path: string }) {
           </span>
         )}
       </footer>
+      {menu && (
+        <GridMenu
+          x={menu.x}
+          y={menu.y}
+          readOnly={readOnly}
+          onClose={closeMenu}
+          actions={{
+            clipboard: menuClipboard,
+            insert,
+            remove,
+            merge: mergeState,
+            toggleMerge,
+            clearContents: () => apply((s) => clearRect(s, rect)),
+            clearFormat,
+            startPainter: () => setPainter(styleOf(sheet, sel.focus.c, sel.focus.r)),
+          }}
+        />
+      )}
     </div>
-  );
-}
-
-function ToolButton(props: {
-  label: string;
-  onClick(): void;
-  disabled?: boolean;
-  pressed?: boolean;
-  children: React.ReactNode;
-}) {
-  return (
-    <button
-      className={`editor-tool grid-tool${props.pressed ? " active" : ""}`}
-      aria-label={props.label}
-      title={props.label}
-      aria-pressed={props.pressed}
-      disabled={props.disabled}
-      // Keep focus (and the selection) in the grid.
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={props.onClick}
-    >
-      {props.children}
-    </button>
   );
 }

@@ -12,6 +12,7 @@
 
 .grid-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 2px;
   padding: 4px 16px;
@@ -71,10 +72,11 @@
   display: flex;
   height: 26px;
 }
+/* Stacking: merged cells (1) under row headers (2) under the column headers (3). */
 .grid-headrow {
   position: sticky;
   top: 0;
-  z-index: 2;
+  z-index: 3;
 }
 
 .grid-rowhead,
@@ -95,7 +97,7 @@
   width: 48px;
   position: sticky;
   left: 0;
-  z-index: 1;
+  z-index: 2;
 }
 .grid-corner {
   z-index: 3;
@@ -134,8 +136,14 @@
   text-overflow: ellipsis;
   cursor: cell;
 }
-.grid-cell.selected {
+/* An overlay, so filled cells still show they are selected. */
+.grid-cell.selected::after {
+  content: "";
+  position: absolute;
+  inset: 0;
   background: var(--selection);
+  opacity: 0.55;
+  pointer-events: none;
 }
 .grid-cell.focus {
   outline: 2px solid var(--accent);
@@ -156,6 +164,136 @@
 }
 .grid-cell.error {
   color: var(--danger);
+}
+
+/* Merged cells (T-343): the top-left cell is drawn over the cells it covers. */
+.grid-cell.merged {
+  align-self: flex-start;
+  z-index: 1;
+  background-color: var(--bg);
+}
+.grid-cell.merged.focus {
+  z-index: 1;
+}
+.grid-covered {
+  flex: none;
+}
+/* Cells taller than a row, or vertically aligned, lay their text out in a column. */
+.grid-cell.tall {
+  display: flex;
+  flex-direction: column;
+}
+.grid-cell.valign-top {
+  justify-content: flex-start;
+}
+.grid-cell.valign-middle {
+  justify-content: center;
+}
+.grid-cell.valign-bottom {
+  justify-content: flex-end;
+}
+.grid-text {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.grid-body.painting .grid-cell {
+  cursor: copy;
+}
+
+/* Formatting toolbar (T-343). */
+.grid-size {
+  width: 64px;
+  margin: 0 2px;
+  padding: 2px 4px;
+  font-size: 12px;
+}
+.grid-pop-anchor {
+  position: relative;
+  display: flex;
+}
+.grid-pop-button {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+}
+.grid-pop-icon {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.grid-swatch-bar {
+  width: 15px;
+  height: 3px;
+  margin-top: 1px;
+  border-radius: 1px;
+}
+.grid-pop {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 180px;
+  padding: 6px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+}
+.grid-pop.flip {
+  left: auto;
+  right: 0;
+}
+.grid-pop-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+.grid-pop-item:hover {
+  background: var(--bg-hover);
+}
+.grid-palette {
+  display: grid;
+  grid-template-columns: repeat(10, 18px);
+  gap: 3px;
+  padding: 4px;
+}
+.grid-color {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.grid-color:hover,
+.grid-color.active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.grid-custom input[type="color"] {
+  width: 28px;
+  height: 20px;
+  margin-left: auto;
+  padding: 0;
+  border: none;
+  background: none;
+}
+.grid-custom button {
+  padding: 2px 8px;
+  font-size: 12px;
 }
 
 .grid-input {

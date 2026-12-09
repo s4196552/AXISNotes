@@ -1459,6 +1459,18 @@ First step of the grid Excel plan (`docs/research/grid-excel-2026-12-09.md`). Co
 - **`version` is checked.** A file whose `version` is higher than this build's (`SHEET_VERSION`, 1) throws `NewerGridError`: the grid opens read-only with "saved by a newer version of AXISNotes" and is never autosaved. JSON that isn't an object opens read-only as unreadable. Version 1 files with extra keys still open and edit normally, so additive features can stay in version 1; only a layout change (such as moving cells into `sheets`) needs version 2.
 - **This ships alone, first**, so every device updates before any build writes the new keys. Builds before 0.3.144 still drop unknown keys.
 
+## 2026-12-09 — Grid formatting toolbar, merged cells and right-click menu (T-343)
+
+Third step of the grid Excel plan: the formats T-342 can store are now drawn and editable.
+
+- **Formats are drawn as inline styles, not CSS classes per style id** (the plan's first idea). A cell's look combines column, row, named and own formats, so a class per style id would not cover most cells; inline style from the resolved format is simpler and only visible rows are drawn.
+- **Only plain values from files reach CSS.** Colours must be `#RGB` or `#RRGGBB` and font names plain words, so a grid file (which may come from an imported workbook) can't make the app load a URL or inject CSS. A fill without a text colour gets black or white text, whichever reads better, because imported fills assume black text and the dark theme's default text is white.
+- **Merged cells work like Excel's.** The top-left cell holds the value and is drawn over the whole area. Merging keeps only the top-left value (undo brings the rest back, and a notice says so) and centres it. A selection grows to take in every merge it touches; arrow keys step over a merge and landing in one lands on its top-left cell. Rows above the view are drawn when a merge from them reaches into view.
+- **Borders:** right and bottom borders replace the gridlines; top and left borders are drawn inside the cell (inset shadow) so rows keep their height. The borders menu has Excel's presets (all, outside, thick outside, one side, none).
+- **Format painter** copies the look of the focused cell to the next cells selected. Where the target inherits a property the source lacks, it writes the override (`bold: false`) so the result looks the same; unknown format keys are kept.
+- **The right-click menu reuses the file tree's context menu** (keyboard support, groups). Cut and Copy go through the grid's own copy handler, so formulas copy as they do with Ctrl+C.
+- **Row heights, frozen panes and hidden rows and columns are a separate task.** The row virtualization assumes one row height, and all three need it changed together. Until then large fonts and wrapped text are clipped to the row height, as before.
+
 ## 2026-12-09 — Grid workbooks, styles and layout (T-342)
 
 Second step of the grid Excel plan. The `.axgrid` model can now hold what Excel workbooks have; drawing most of it (colours, borders, merged cells, frozen panes) is T-343.
