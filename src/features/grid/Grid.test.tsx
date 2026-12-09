@@ -272,3 +272,105 @@ describe("Grid", () => {
     expect(h.b.files()["Budget.axgrid"]).toBe("{broken");
   });
 });
+
+describe("Grid formatting (T-343)", () => {
+  const select = (from: string, to = from) => {
+    fireEvent.mouseDown(cell(from));
+    fireEvent.mouseEnter(cell(to));
+    fireEvent.mouseUp(document);
+  };
+  const formats = () =>
+    (JSON.parse(h.b.files()["Budget.axgrid"]!) as { formats?: Record<string, unknown> }).formats;
+
+  it("formats with shortcuts and the colour pickers, and draws the result", async () => {
+    await open();
+    select("A1", "A2");
+    fireEvent.keyDown(grid(), { key: "i", ctrlKey: true });
+    fireEvent.keyDown(grid(), { key: "u", ctrlKey: true });
+    expect(cell("A1").style.fontStyle).toBe("italic");
+    expect(cell("A2").style.textDecorationLine).toBe("underline");
+    fireEvent.click(screen.getByRole("button", { name: "Fill colour" }));
+    fireEvent.click(screen.getByRole("button", { name: "#FFFF00" }));
+    expect(screen.queryByRole("dialog", { name: "Fill colour" })).not.toBeInTheDocument();
+    expect(cell("A1").style.background).toMatch(/255, 255, 0|#FFFF00/i);
+    fireEvent.click(screen.getByRole("button", { name: "Borders" }));
+    fireEvent.click(screen.getByRole("button", { name: "All borders" }));
+    await flushSave();
+    expect(formats()).toEqual({
+      A1: {
+        italic: true,
+        underline: true,
+        fill: "#FFFF00",
+        border: { t: "thin", r: "thin", b: "thin", l: "thin" },
+      },
+      A2: {
+        italic: true,
+        underline: true,
+        fill: "#FFFF00",
+        border: { t: "thin", r: "thin", b: "thin", l: "thin" },
+      },
+    });
+  });
+
+  it("merges and centers, moves over the merged cell, and unmerges", async () => {
+    await open();
+    select("A1", "B2");
+    fireEvent.click(screen.getByRole("button", { name: "Merge and center" }));
+    // Only the top-left value is kept; undo brings the rest back.
+    expect(useAppStore.getState().error).toBeNull();
+    expect(cell("A1")).toHaveClass("merged");
+    expect(cell("A1").style.width).toBe("200px");
+    expect(cell("A1").style.height).toBe("52px");
+    expect(cell("B1")).toBeNull();
+    expect(cell("A2")).toBeNull();
+    expect(screen.getByLabelText("Selected range")).toHaveTextContent(/^A1$/);
+    fireEvent.keyDown(grid(), { key: "ArrowRight" });
+    expect(screen.getByLabelText("Selected range")).toHaveTextContent(/^C1$/);
+    fireEvent.keyDown(grid(), { key: "ArrowLeft" });
+    expect(screen.getByLabelText("Selected range")).toHaveTextContent(/^A1$/);
+    await flushSave();
+    const out = JSON.parse(h.b.files()["Budget.axgrid"]!) as {
+      cells: Record<string, string>;
+      merges: string[];
+    };
+    expect(out.merges).toEqual(["A1:B2"]);
+    expect(out.cells.B1).toBeUndefined();
+    expect(out.cells.A2).toBeUndefined();
+    fireEvent.click(screen.getByRole("button", { name: "Unmerge cells" }));
+    expect(cell("B1")).not.toBeNull();
+    fireEvent.keyDown(grid(), { key: "z", ctrlKey: true });
+    fireEvent.keyDown(grid(), { key: "z", ctrlKey: true });
+    expect(cell("B1")).toHaveTextContent("Label");
+  });
+
+  it("clears formatting from the right-click menu and copies a look with the painter", async () => {
+    const file = {
+      version: 1,
+      rows: 20,
+      cols: 5,
+      cells: { A1: "2", A2: "3", A3: "=A1*A2" },
+      formats: { A1: { bold: true, color: "#C00000" }, A2: { italic: true } },
+    };
+    h.b = createMemoryBackend({ "Budget.axgrid": JSON.stringify(file) });
+    await open();
+    select("A1");
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Format painter: copy this cell's look to the next cells you select",
+      }),
+    );
+    select("C1", "C2");
+    expect(cell("C2")).toHaveClass("bold");
+    fireEvent.contextMenu(cell("A2"));
+    const menu = screen.getByRole("menu", { name: "Cell actions" });
+    expect(menu).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Clear formatting" }));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    await flushSave();
+    expect(formats()).toEqual({
+      A1: { bold: true, color: "#C00000" },
+      C1: { bold: true, color: "#C00000" },
+      C2: { bold: true, color: "#C00000" },
+    });
+  });
+});
