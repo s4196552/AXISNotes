@@ -346,8 +346,11 @@ export interface CursorStyle {
   width: number;
   color: string;
   blink: boolean;
-  /** Highlight the line the cursor is on, and show its place in code blocks (T-299). */
+  /** Highlight the line the cursor is on, and show its place in code blocks (T-299).
+   *  Off by default since T-327. */
   highlightLine: boolean;
+  /** 2 = the T-327 default (highlight off); older vaults are migrated once on load. */
+  highlightVersion: number;
 }
 
 export const DEFAULT_CONFIG: AxisConfig = {
@@ -366,7 +369,14 @@ export const DEFAULT_CONFIG: AxisConfig = {
     bionicReading: false,
     nightLight: false,
     nightLightStrength: 35,
-    cursor: { shape: "bar", width: 1, color: "", blink: true, highlightLine: true },
+    cursor: {
+      shape: "bar",
+      width: 1,
+      color: "",
+      blink: true,
+      highlightLine: false,
+      highlightVersion: 2,
+    },
     editorWidth: "medium",
     foldArrow: "triangle",
     headingColors: "theme",
@@ -490,6 +500,23 @@ export function migrateWindowEffect(raw: unknown): unknown {
   const a = raw.appearance;
   if (a.windowEffect !== undefined || a.windowBlur !== false) return raw;
   return { ...raw, appearance: { ...a, windowEffect: "clear" } };
+}
+
+/**
+ * One-time move to the T-327 default: the current-line highlight is off. The app saves the
+ * whole cursor style, so a vault saved before then holds the old default `true` whether or
+ * not the user chose it; it is turned off once. Ticking it again afterwards is kept.
+ * Runs on the raw saved JSON, before merging.
+ */
+export function migrateLineHighlight(raw: unknown): unknown {
+  if (!isObject(raw) || !isObject(raw.appearance) || !isObject(raw.appearance.cursor)) return raw;
+  const a = raw.appearance;
+  const c = a.cursor as Record<string, unknown>;
+  if (typeof c.highlightVersion === "number" && c.highlightVersion >= 2) return raw;
+  return {
+    ...raw,
+    appearance: { ...a, cursor: { ...c, highlightLine: false, highlightVersion: 2 } },
+  };
 }
 
 /**
@@ -638,7 +665,9 @@ export const useConfig = create<ConfigState>((set, get) => {
       try {
         file = await backend.readFile(CONFIG_PATH);
         const raw = migrateRemovedThemes(
-          migrateWindowEffect(migrateTriggers(JSON.parse(file.content || "{}"))),
+          migrateLineHighlight(
+            migrateWindowEffect(migrateTriggers(JSON.parse(file.content || "{}"))),
+          ),
         );
         set({ config: mergeConfig(raw), loaded: true, problem: null });
       } catch (e) {
