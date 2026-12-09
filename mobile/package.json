@@ -1,0 +1,36 @@
+{
+  "name": "axisnotes-mobile",
+  "version": "0.1.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "expo": "~58.1.2",
+    "expo-constants": "~58.0.16",
+    "expo-file-system": "~58.0.17",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.35",
+    "expo-status-bar": "~58.0.6",
+    "marked": "^18.4.1",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.2",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.31.0",
+    "react-native-web": "^0.21.4",
+    "yaml": "^2.9.1"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  },
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "tsc --noEmit && vitest run"
+  },
+  "private": true
+}

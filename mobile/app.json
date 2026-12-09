@@ -1,0 +1,39 @@
+{
+  "expo": {
+    "name": "AXISNotes",
+    "slug": "axisnotes",
+    "scheme": "axisnotes",
+    "version": "0.1.0",
+    "orientation": "default",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#1c1c1f"
+    },
+    "ios": {
+      "bundleIdentifier": "app.axis.axisnotes",
+      "supportsTablet": true,
+      "infoPlist": {
+        "UIFileSharingEnabled": true,
+        "LSSupportsOpeningDocumentsInPlace": true
+      }
+    },
+    "android": {
+      "package": "app.axis.axisnotes",
+      "adaptiveIcon": {
+        "backgroundColor": "#1c1c1f",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "output": "single"
+    },
+    "plugins": ["expo-router"]
+  }
+}

@@ -14,3 +14,8 @@ design/
 
 # Recorded provider responses: kept byte-for-byte as recorded.
 src-tauri/src/ai/fixtures/
+
+# The phone app's Expo output (T-328).
+mobile/.expo/
+mobile/dist/
+mobile/package-lock.json
