@@ -1,15 +1,6 @@
 import { type FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import {
-  BookOpen,
-  Clapperboard,
-  ImagePlus,
-  Library,
-  Pencil,
-  Plus,
-  Search,
-  Tv,
-  X,
-} from "lucide-react";
+import { BookOpen, Clapperboard, ImagePlus, Pencil, Plus, Search, Tv, X } from "lucide-react";
+import { LibraryIcon } from "../icons/selectedIcons";
 import { backend, isBackendError } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
@@ -109,7 +100,7 @@ export function LibraryView() {
   if (!enabled) {
     return (
       <div className="library-off empty">
-        <Library size={28} aria-hidden="true" />
+        <LibraryIcon size={28} aria-hidden="true" />
         <p>AXISLibrary is turned off.</p>
         <button
           type="button"
@@ -168,7 +159,7 @@ function LibraryBody() {
     <div className="library" style={{ "--lib-card": `${cfg.cardWidth}px` } as React.CSSProperties}>
       <header className="library-head">
         <div className="library-title">
-          <Library size={18} aria-hidden="true" />
+          <LibraryIcon size={18} aria-hidden="true" />
           <h1>Library</h1>
           {items && <span className="muted library-count">{items.length}</span>}
         </div>

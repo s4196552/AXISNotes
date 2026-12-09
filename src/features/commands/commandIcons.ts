@@ -54,6 +54,14 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
+import {
+  CalendarIcon,
+  PomodoroIcon,
+  SoundsIcon,
+  VoiceIcon,
+  LibraryIcon,
+  SkillsIcon,
+} from "../icons/selectedIcons";
 
 /** The Lucide icon the command palette shows beside each command. */
 export const COMMAND_ICONS: Record<string, LucideIcon> = {
@@ -70,8 +78,8 @@ export const COMMAND_ICONS: Record<string, LucideIcon> = {
   "ask-ai": AiIcon,
   "ai-block": AiIcon,
   "toggle-agent": Bot,
-  "skills-copy": WandSparkles,
-  "skill-from-note": WandSparkles,
+  "skills-copy": SkillsIcon,
+  "skill-from-note": SkillsIcon,
   "fix-writing": WandSparkles,
   handwriting: PenLine,
   diagram: Waypoints,
@@ -128,6 +136,12 @@ export const COMMAND_ICONS: Record<string, LucideIcon> = {
   "open-vault": BookOpen,
   "reveal-vault": FolderOpen,
   "keyboard-shortcuts": Keyboard,
+  "pomodoro-show": PomodoroIcon,
+  "sounds-show": SoundsIcon,
+  "calendar-open": CalendarIcon,
+  "voice-talk": VoiceIcon,
+  "library-open": LibraryIcon,
+  "library-add": LibraryIcon,
 };
 
 /** The icon for a command id (numbered "Go to tab N" commands share one). */
