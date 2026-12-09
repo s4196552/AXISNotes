@@ -44,14 +44,86 @@
   color: var(--fg);
 }
 /* Dragging: the button being moved is faded; a line shows where it will land. */
-:is(.ribbon-button, .ribbon-settings-row)[data-dragging] {
+:is(.ribbon-button, .ribbon-folder, .ribbon-divider, .ribbon-settings-row)[data-dragging] {
   opacity: 0.4;
 }
-body:not(.drag-lined) :is(.ribbon-button, .ribbon-settings-row)[data-drop="before"] {
+body:not(.drag-lined)
+  :is(.ribbon-button, .ribbon-folder, .ribbon-divider, .ribbon-settings-row)[data-drop="before"] {
   box-shadow: inset 0 2px 0 var(--accent);
 }
-body:not(.drag-lined) :is(.ribbon-button, .ribbon-settings-row)[data-drop="after"] {
+body:not(.drag-lined)
+  :is(.ribbon-button, .ribbon-folder, .ribbon-divider, .ribbon-settings-row)[data-drop="after"] {
   box-shadow: inset 0 -2px 0 var(--accent);
+}
+
+/* Dropping onto a button or folder puts it in a folder (T-330): the target is ringed. */
+:is(.ribbon-button, .ribbon-folder, .ribbon-settings-row)[data-drop="into"] {
+  box-shadow: 0 0 0 2px var(--accent);
+}
+
+/* Dividers (right-click → Add divider). */
+.ribbon-divider {
+  flex: none;
+  width: 20px;
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+  touch-action: none;
+  cursor: grab;
+  /* A taller hit area, so a divider is easy to right-click or drag. */
+  box-sizing: content-box;
+  border-block: 3px solid transparent;
+  background-clip: padding-box;
+}
+
+/* Folders, after Discord's server folders and iOS's app folders. Closed: a tile showing
+   up to four of its buttons' icons. Open: a tinted column holding its buttons. */
+.ribbon-folder {
+  --folder-color: var(--accent);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  border-radius: calc(var(--radius) + 2px);
+  touch-action: none;
+}
+.ribbon-folder[data-open] {
+  padding-bottom: 3px;
+  background: color-mix(in srgb, var(--folder-color) 14%, transparent);
+}
+.ribbon-folder-head {
+  background: color-mix(in srgb, var(--folder-color) 28%, transparent);
+}
+.ribbon-folder[data-open] > .ribbon-folder-head {
+  background: transparent;
+}
+.ribbon-folder-icon {
+  color: var(--folder-color);
+}
+.ribbon-folder-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 10px);
+  grid-auto-rows: 10px;
+  gap: 2px;
+  color: var(--fg);
+}
+.ribbon-folder-items {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+.ribbon-rename {
+  position: fixed;
+  z-index: 1000;
+  width: 160px;
+  padding: 3px 6px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
 }
 
 /* Settings → Appearance → Ribbon: the buttons as rows to show, hide and reorder. */
@@ -87,4 +159,32 @@ body:not(.drag-lined) :is(.ribbon-button, .ribbon-settings-row)[data-drop="after
 }
 .ribbon-settings-row button {
   padding: 2px 6px;
+}
+
+/* A folder in the list: its row, then its buttons indented under it (T-330). */
+.ribbon-settings-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border-radius: var(--radius);
+  touch-action: none;
+}
+.ribbon-settings-folder input.ribbon-settings-label {
+  padding: 1px 4px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+}
+.ribbon-settings-folder input.ribbon-settings-label:focus {
+  border-color: var(--accent);
+}
+.ribbon-settings-nested {
+  margin-left: 20px;
+}
+.ribbon-settings-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 6px;
 }

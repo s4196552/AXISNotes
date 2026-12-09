@@ -36,14 +36,16 @@ const savedRibbon = async () =>
  * A pointer drag from one button onto the top (or bottom) half of another (jsdom has no
  * layout: the target's box and the element under the pointer are given).
  */
-function drag(from: HTMLElement, to: HTMLElement, half: "top" | "bottom" = "top") {
+async function drag(from: HTMLElement, to: HTMLElement, half: "top" | "middle" | "bottom" = "top") {
   const box = { left: 0, top: 0, width: 30, height: 30, right: 30, bottom: 30, x: 0, y: 0 };
   vi.spyOn(to, "getBoundingClientRect").mockReturnValue(box as DOMRect);
   document.elementFromPoint = () => to;
-  const y = half === "top" ? 5 : 25;
+  const y = { top: 5, middle: 15, bottom: 25 }[half];
   fireEvent.pointerDown(from, { button: 0, clientX: 15, clientY: 300 });
   fireEvent.pointerMove(window, { clientX: 15, clientY: y });
   fireEvent.pointerUp(window, { clientX: 15, clientY: y });
+  // The click that ends a drag is swallowed until the next task (usePointerDrag).
+  await act(() => new Promise((r) => setTimeout(r, 0)));
 }
 
 describe("ribbon order", () => {
@@ -121,13 +123,13 @@ describe("the ribbon beside the left panel", () => {
 
   it("reorders by drag and drop, and with Alt+arrow keys, saving the order", async () => {
     render(<LeftSidebar />);
-    drag(
+    await drag(
       screen.getByRole("button", { name: "Tasks" }),
       screen.getByRole("button", { name: "Home" }),
     );
     expect(ribbonLabels().slice(0, 2)).toEqual(["Tasks", "Home"]);
     // Dropping on the lower half of a button puts it after that one.
-    drag(
+    await drag(
       screen.getByRole("button", { name: "Tasks" }),
       screen.getByRole("button", { name: "Search" }),
       "bottom",
@@ -192,7 +194,185 @@ describe("the ribbon beside the left panel", () => {
   });
 });
 
+describe("ribbon folders and dividers (T-330)", () => {
+  const toolbar = () => screen.getByRole("toolbar", { name: "Ribbon buttons" });
+  const rightClick = (el: Element) => fireEvent.contextMenu(el, { clientX: 20, clientY: 20 });
+  const menuItem = (name: string) => screen.getByRole("menuitem", { name });
+
+  it("drops a button onto another to make a folder, opens it, and drags a button out", async () => {
+    render(<LeftSidebar />);
+    await drag(
+      screen.getByRole("button", { name: "Tasks" }),
+      screen.getByRole("button", { name: "Graph view" }),
+      "middle",
+    );
+    const head = screen.getByRole("button", { name: "Folder" });
+    expect(head).toHaveAttribute("aria-expanded", "false");
+    // Closed, the folder shows its buttons' icons but not the buttons themselves.
+    expect(screen.queryByRole("button", { name: "Tasks" })).toBeNull();
+    expect(screen.getByRole("group", { name: "Folder folder" })).toBeInTheDocument();
+    // In the folder's place: where Graph view was.
+    expect(ribbonLabels().slice(4, 7)).toEqual(["AI chat", "Folder", "Time report"]);
+    fireEvent.click(head);
+    expect(head).toHaveAttribute("aria-expanded", "true");
+    const group = screen.getByRole("group", { name: "Folder folder" });
+    expect(
+      within(group)
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Folder", "Graph view", "Tasks"]);
+    fireEvent.click(screen.getByRole("button", { name: "Tasks" }));
+    expect(useAppStore.getState().mainView).toBe("tasks");
+    await waitFor(async () =>
+      expect(Object.values((await savedRibbon()).folders)).toEqual([
+        { name: "Folder", items: ["core:graph", "core:tasks"], color: "", open: true },
+      ]),
+    );
+    // Dragging Tasks out, onto the top of Home: the folder is left with one button and goes.
+    await drag(
+      screen.getByRole("button", { name: "Tasks" }),
+      screen.getByRole("button", { name: "Home" }),
+    );
+    expect(screen.queryByRole("group", { name: "Folder folder" })).toBeNull();
+    expect(ribbonLabels().slice(0, 2)).toEqual(["Tasks", "Home"]);
+    expect(ribbonLabels()).toContain("Graph view");
+  });
+
+  it("adds a button to a folder by dropping it on the folder, and Alt+arrows move it out", async () => {
+    render(<LeftSidebar />);
+    await drag(
+      screen.getByRole("button", { name: "Tasks" }),
+      screen.getByRole("button", { name: "Graph view" }),
+      "middle",
+    );
+    await drag(
+      screen.getByRole("button", { name: "Search" }),
+      screen.getByRole("group", { name: "Folder folder" }),
+      "middle",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Folder" }));
+    const group = () => screen.getByRole("group", { name: "Folder folder" });
+    expect(
+      within(group())
+        .getAllByRole("button")
+        .map((b) => b.getAttribute("aria-label")),
+    ).toEqual(["Folder", "Graph view", "Tasks", "Search"]);
+    fireEvent.keyDown(screen.getByRole("button", { name: "Search" }), {
+      key: "ArrowUp",
+      altKey: true,
+    });
+    expect(within(group()).getAllByRole("button")[2]).toHaveAccessibleName("Search");
+    // Alt+↓ past the folder's last button takes it out, after the folder.
+    fireEvent.keyDown(screen.getByRole("button", { name: "Tasks" }), {
+      key: "ArrowDown",
+      altKey: true,
+    });
+    expect(within(group()).queryByRole("button", { name: "Tasks" })).toBeNull();
+    const labels = ribbonLabels();
+    expect(labels[labels.indexOf("Search") + 1]).toBe("Tasks");
+  });
+
+  it("adds and removes dividers by right-click", async () => {
+    render(<LeftSidebar />);
+    rightClick(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(menuItem("Add divider below"));
+    const separators = () => within(toolbar()).queryAllByRole("separator");
+    expect(separators()).toHaveLength(1);
+    // The divider sits between Search and AI chat.
+    const kids = [...toolbar().children].map(
+      (c) => c.getAttribute("aria-label") ?? c.getAttribute("role"),
+    );
+    expect(kids.slice(3, 6)).toEqual(["Search", "separator", "AI chat"]);
+    await waitFor(async () =>
+      expect((await savedRibbon()).order.some((id: string) => id.startsWith("divider:"))).toBe(
+        true,
+      ),
+    );
+    // On the empty space: a divider at the end.
+    rightClick(screen.getByRole("navigation", { name: "Ribbon" }));
+    fireEvent.click(menuItem("Add divider"));
+    expect(separators()).toHaveLength(2);
+    expect(toolbar().lastElementChild).toHaveAttribute("role", "separator");
+    rightClick(separators()[0]!);
+    fireEvent.click(menuItem("Remove divider"));
+    expect(separators()).toHaveLength(1);
+  });
+
+  it("makes, renames, colours and ungroups folders from the menu", async () => {
+    render(<LeftSidebar />);
+    rightClick(screen.getByRole("button", { name: "Tasks" }));
+    fireEvent.click(menuItem("Add to folder"));
+    fireEvent.click(menuItem("New folder with Time report"));
+    const head = screen.getByRole("button", { name: "Folder" });
+    rightClick(head);
+    fireEvent.click(menuItem("Rename folder…"));
+    const name = screen.getByRole("textbox", { name: "Folder name" });
+    fireEvent.change(name, { target: { value: "Views" } });
+    fireEvent.keyDown(name, { key: "Enter" });
+    expect(screen.getByRole("button", { name: "Views" })).toBeInTheDocument();
+    rightClick(screen.getByRole("button", { name: "Views" }));
+    fireEvent.click(menuItem("Folder colour"));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: "Green" }));
+    expect(
+      screen.getByRole("group", { name: "Views folder" }).style.getPropertyValue("--folder-color"),
+    ).toBe("#30a46c");
+    await waitFor(async () =>
+      expect(Object.values((await savedRibbon()).folders)).toEqual([
+        { name: "Views", items: ["core:tasks", "core:time"], color: "#30a46c", open: false },
+      ]),
+    );
+    rightClick(screen.getByRole("button", { name: "Views" }));
+    fireEvent.click(menuItem("Ungroup folder"));
+    expect(screen.queryByRole("group", { name: "Views folder" })).toBeNull();
+    expect(ribbonLabels().slice(6, 8)).toEqual(["Tasks", "Time report"]);
+  });
+
+  it("hides a button from its menu", () => {
+    render(<LeftSidebar />);
+    rightClick(screen.getByRole("button", { name: "Search" }));
+    fireEvent.click(menuItem("Hide button"));
+    expect(ribbonLabels()).not.toContain("Search");
+  });
+});
+
 describe("Settings → Appearance → Ribbon", () => {
+  it("lists folders and dividers, renames, ungroups and adds dividers", async () => {
+    render(
+      <>
+        <LeftSidebar />
+        <Settings section="ribbon" onClose={vi.fn()} />
+      </>,
+    );
+    await drag(
+      screen.getByRole("button", { name: "Tasks" }),
+      screen.getByRole("button", { name: "Graph view" }),
+      "middle",
+    );
+    const nested = screen.getByRole("list", { name: "Folder" });
+    expect(
+      within(nested)
+        .getAllByRole("listitem")
+        .map((li) => li.textContent),
+    ).toEqual(["Graph view", "Tasks"]);
+    fireEvent.change(screen.getByRole("textbox", { name: "Folder name" }), {
+      target: { value: "Views" },
+    });
+    expect(screen.getByRole("button", { name: "Views" })).toBeInTheDocument();
+    // In a folder, the arrows past its end take a button out.
+    fireEvent.click(screen.getByRole("button", { name: "Move Graph view up" }));
+    expect(screen.queryByRole("list", { name: "Views" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Add divider" }));
+    expect(
+      within(screen.getByRole("toolbar", { name: "Ribbon buttons" })).queryAllByRole("separator"),
+    ).toHaveLength(1);
+    expect(screen.getByText("Divider")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Reset buttons" }));
+    expect(screen.queryByText("Divider")).toBeNull();
+    await waitFor(async () =>
+      expect(await savedRibbon()).toMatchObject({ order: [], hidden: [], folders: {} }),
+    );
+  });
+
   it("turns the ribbon off and on, hides buttons and moves them", async () => {
     render(
       <>
