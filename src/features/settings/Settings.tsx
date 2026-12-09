@@ -23,7 +23,6 @@ import {
   Puzzle,
   RefreshCw,
   Scissors,
-  WandSparkles,
   SpellCheck,
   SquareSlash,
   TextCursor,
@@ -31,6 +30,7 @@ import {
   X,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
+import { SkillsIcon } from "../icons/selectedIcons";
 import { backend } from "../../ipc";
 import { type AxisConfig, type EditorWidth, NO_APP_COLORS, useConfig } from "../../app/config";
 import {
@@ -106,7 +106,7 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: "commands", label: "Quick commands", icon: SquareSlash },
   { id: "hotkeys", label: "Keyboard shortcuts", icon: Keyboard },
   { id: "ai", label: "AI", icon: AiIcon },
-  { id: "skills", label: "Skills", icon: WandSparkles },
+  { id: "skills", label: "Skills", icon: SkillsIcon },
   { id: "agent", label: "Agent", icon: Bot },
   { id: "claude", label: "Claude", icon: Cable },
   { id: "clipper", label: "Web clipper", icon: Scissors },
@@ -334,6 +334,13 @@ export function Settings({ onClose, section: initial }: { onClose(): void; secti
                       aria-controls="settings-tabpanel"
                       onClick={() => setSection(id)}
                     >
+                      {id === "skills" && (
+                        <SkillsIcon
+                          size={14}
+                          aria-hidden="true"
+                          style={{ verticalAlign: "text-bottom", marginRight: 6 }}
+                        />
+                      )}
                       {TAB_LABELS[id] ?? sectionLabel(id)}
                     </button>
                   ))}

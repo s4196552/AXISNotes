@@ -1,4 +1,4 @@
-import { type ReactNode, Suspense, useEffect, useRef } from "react";
+import { createElement, type ReactNode, Suspense, useEffect, useRef } from "react";
 import {
   Calendar as CalendarIcon,
   ChevronDown,
@@ -16,6 +16,7 @@ import {
   Star,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
+import { PomodoroIcon, SoundsIcon } from "../icons/selectedIcons";
 import { lazyNamed } from "../../app/lazy";
 
 // The local graph (and its graph library) loads right after the first paint.
@@ -79,6 +80,8 @@ const TAB_ICONS: Partial<Record<PanelId, typeof Search>> = {
   search: Search,
   tags: Hash,
   hub: Grid2X2,
+  pomodoro: PomodoroIcon,
+  sounds: SoundsIcon,
 };
 
 /** Views that open in a tab of the main area (not side panels, so never shown as selected). */
@@ -162,11 +165,13 @@ function SectionToggle({
   open,
   onToggle,
   handle,
+  icon,
 }: {
   title: string;
   open: boolean;
   onToggle(): void;
   handle: ReturnType<typeof panelHandle>;
+  icon?: typeof Search;
 }) {
   return (
     <button
@@ -182,6 +187,7 @@ function SectionToggle({
       ) : (
         <ChevronRight size={13} aria-hidden="true" />
       )}
+      {icon && createElement(icon, { size: 14, "aria-hidden": true })}
       {title}
     </button>
   );
@@ -284,6 +290,7 @@ function PanelSection({
     <>
       <SectionToggle
         title={title}
+        icon={id === "pomodoro" || id === "sounds" ? TAB_ICONS[id] : undefined}
         open={open}
         onToggle={toggle}
         handle={panelHandle(press, id, side, group, "column")}

@@ -1,4 +1,11 @@
-import { CalendarRange, Headphones, Library, Mic, Timer, Volume2 } from "lucide-react";
+import { Volume2 } from "lucide-react";
+import {
+  CalendarIcon,
+  PomodoroIcon,
+  SoundsIcon,
+  VoiceIcon,
+  LibraryIcon,
+} from "../icons/selectedIcons";
 import { type AxisConfig, useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { showPanel } from "../../app/sidebarLayout";
@@ -53,7 +60,7 @@ export const openCalendar = () => useAppStore.getState().setMainView("calendar")
 registerRibbonItem({
   id: "pomodoro:open",
   label: "Pomodoro timer",
-  Icon: Timer,
+  Icon: PomodoroIcon,
   source: "Pomodoro Timer",
   available: pomodoroOn,
   run: showPomodoro,
@@ -62,7 +69,7 @@ registerRibbonItem({
 registerRibbonItem({
   id: "sounds:open",
   label: "Focus sounds",
-  Icon: Headphones,
+  Icon: SoundsIcon,
   source: "AXISSounds",
   available: soundsOn,
   run: () => showPanel("sounds"),
@@ -71,7 +78,7 @@ registerRibbonItem({
 registerRibbonItem({
   id: "calendar:open",
   label: "Calendar",
-  Icon: CalendarRange,
+  Icon: CalendarIcon,
   source: "AXISCalendar",
   available: calendarOn,
   run: openCalendar,
@@ -125,7 +132,7 @@ registerCommands([
 registerRibbonItem({
   id: "voice:talk",
   label: "Talk to the Agent",
-  Icon: Mic,
+  Icon: VoiceIcon,
   source: "AXISVoice",
   available: voiceOn,
   run: () => talkShortcut(null),
@@ -172,7 +179,7 @@ registerCommands([
 registerRibbonItem({
   id: "library:open",
   label: "Library",
-  Icon: Library,
+  Icon: LibraryIcon,
   source: "AXISLibrary",
   available: libraryOn,
   run: openLibrary,

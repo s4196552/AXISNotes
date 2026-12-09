@@ -4,9 +4,7 @@ import {
   Brain,
   Bug,
   Building2,
-  ChartPie,
   CircleHelp,
-  ClipboardCheck,
   Code,
   Compass,
   FileCode,
@@ -18,8 +16,6 @@ import {
   Hammer,
   Handshake,
   History,
-  Layers,
-  Lightbulb,
   ListChecks,
   ListFilter,
   type LucideIcon,
@@ -28,39 +24,48 @@ import {
   Network,
   NotebookPen,
   PenLine,
-  Presentation,
-  Repeat2,
-  School,
   ScrollText,
   SearchCheck,
   Shapes,
   Target,
   Telescope,
   Ticket,
-  UserRoundCheck,
   Wand2,
-  WandSparkles,
 } from "lucide-react";
 
+import {
+  SkillsIcon,
+  TutorIcon,
+  PracticeTestIcon,
+  FlashCardsIcon,
+  MakeItStickIcon,
+  ExampleIcon,
+  SlideDeckIcon,
+  InfographicIcon,
+  TeachTheAiIcon,
+  GrillMeIcon,
+  HandoffIcon,
+  TeachIcon,
+} from "../icons/selectedIcons";
 export { skillList } from "./skills";
 
 const ICONS: Record<string, LucideIcon> = {
   "ai-notes": NotebookPen,
   summary: ScrollText,
-  tutor: UserRoundCheck,
+  tutor: TutorIcon,
   "socratic-tutor": Target,
   mindmap: Network,
-  test: ClipboardCheck,
-  flashcards: Layers,
+  test: PracticeTestIcon,
+  flashcards: FlashCardsIcon,
   mnemonic: Brain,
-  "make-it-stick": Repeat2,
-  example: Lightbulb,
-  "slide-deck": Presentation,
-  infographic: ChartPie,
-  "teach-the-ai": School,
-  "grill-me": MessagesSquare,
-  handoff: Handshake,
-  teach: GraduationCap,
+  "make-it-stick": MakeItStickIcon,
+  example: ExampleIcon,
+  "slide-deck": SlideDeckIcon,
+  infographic: InfographicIcon,
+  "teach-the-ai": TeachTheAiIcon,
+  "grill-me": GrillMeIcon,
+  handoff: HandoffIcon,
+  teach: TeachIcon,
   // Matt Pocock's skills (the ones a built-in has the name of end in -pocock).
   "ask-matt": MessageCircleQuestion,
   "code-review": SearchCheck,
@@ -90,5 +95,5 @@ const ICONS: Record<string, LucideIcon> = {
   "writing-for-agents": PenLine,
 };
 
-/** The icon for a skill in the command menu (a wand for the user's own skills). */
-export const skillIcon = (id: string): LucideIcon => ICONS[id] ?? WandSparkles;
+/** The icon for a skill in the command menu (the Skills glyph for the user's own skills). */
+export const skillIcon = (id: string): LucideIcon => ICONS[id] ?? SkillsIcon;
