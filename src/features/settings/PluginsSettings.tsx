@@ -1,15 +1,12 @@
 import { type ReactNode, Suspense, useEffect, useState } from "react";
+import { Grid2X2, Minus, Plus, type LucideIcon } from "lucide-react";
 import {
-  CalendarRange,
-  Grid2X2,
-  Headphones,
-  Library,
-  Mic,
-  Minus,
-  Plus,
-  Timer,
-  type LucideIcon,
-} from "lucide-react";
+  CalendarIcon,
+  PomodoroIcon,
+  SoundsIcon,
+  VoiceIcon,
+  LibraryIcon,
+} from "../icons/selectedIcons";
 import { type AxisConfig, type PluginSettings, useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { showPanel } from "../../app/sidebarLayout";
@@ -208,7 +205,7 @@ function PomodoroPlugin() {
   return (
     <PluginCard
       name="Pomodoro Timer"
-      Icon={Timer}
+      Icon={PomodoroIcon}
       description="Work in focused sessions with short breaks between them."
       enabled={p.enabled}
       onEnabled={(enabled) => set("pomodoro", { enabled })}
@@ -269,7 +266,7 @@ function SoundsPlugin() {
   return (
     <PluginCard
       name="AXISSounds"
-      Icon={Headphones}
+      Icon={SoundsIcon}
       description="Focus sounds: White Noise, Brown Noise, Lo-fi, Classical, Ambient and Nature. Play one or mix several."
       enabled={s.enabled}
       onEnabled={(enabled) => set("sounds", { enabled })}
@@ -312,7 +309,7 @@ function CalendarPlugin() {
   return (
     <PluginCard
       name="AXISCalendar"
-      Icon={CalendarRange}
+      Icon={CalendarIcon}
       description="Month, week and day views of your daily notes, with a daily time-block schedule. Blocks are saved in the day's daily note as lines like “- 09:00-10:30 Deep work”."
       enabled={c.enabled}
       onEnabled={(enabled) => set("calendar", { enabled })}
@@ -422,7 +419,7 @@ function VoicePlugin() {
   return (
     <PluginCard
       name="AXISVoice"
-      Icon={Mic}
+      Icon={VoiceIcon}
       description="Talk to the Agent instead of typing, and have the Agent's replies, a note or a selection read aloud. Speech is recognised and spoken on this computer."
       enabled={v.enabled}
       onEnabled={(enabled) => set("voice", { enabled })}
@@ -578,7 +575,7 @@ function LibraryPlugin() {
   return (
     <PluginCard
       name="AXISLibrary"
-      Icon={Library}
+      Icon={LibraryIcon}
       description="A gallery of your books, movies and shows with covers, ratings, status and details such as the book number. Each item is a note you can open and write in."
       enabled={l.enabled}
       onEnabled={(enabled) => set("library", { enabled })}

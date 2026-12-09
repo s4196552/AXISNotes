@@ -3,6 +3,7 @@ import { GripHorizontal, X } from "lucide-react";
 import { useConfig } from "../../app/config";
 import { finishSession, pausePomodoro, usePomodoro } from "./pomodoro";
 import { PomodoroFace } from "./PomodoroPanel";
+import { PomodoroIcon } from "../icons/selectedIcons";
 import "./pomodoro.css";
 
 // Mounted only while the Pomodoro plugin is on (see plugins/PluginHosts). It ends each
@@ -117,6 +118,7 @@ function PomodoroWindow() {
         onPointerCancel={up}
       >
         <GripHorizontal size={14} aria-hidden="true" />
+        <PomodoroIcon size={14} aria-hidden="true" />
         <span>Pomodoro</span>
         <button type="button" aria-label="Hide Pomodoro window" title="Hide" onClick={close}>
           <X size={13} />

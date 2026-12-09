@@ -4,12 +4,12 @@ import {
   CornerDownLeft,
   FileText,
   MessageSquarePlus,
-  Mic,
   Square,
   Volume2,
   VolumeX,
   X,
 } from "lucide-react";
+import { VoiceIcon } from "../icons/selectedIcons";
 import type { AgentChatView, AgentVoiceView } from "../../ipc";
 
 // The icon under the Agent and, once clicked, its Quick Chat panel. Used by the Agent's
@@ -96,7 +96,7 @@ function MicButton({
         else on.start();
       }}
     >
-      <Mic size={14} />
+      <VoiceIcon size={14} aria-hidden="true" />
     </button>
   );
 }

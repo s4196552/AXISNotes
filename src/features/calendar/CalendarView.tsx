@@ -6,7 +6,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { CalendarDays, ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { CalendarIcon } from "../icons/selectedIcons";
 import { backend, isBackendError, type TaskRef } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
@@ -171,7 +172,7 @@ export function CalendarView() {
   if (!enabled) {
     return (
       <div className="axcal-off empty">
-        <CalendarDays size={28} aria-hidden="true" />
+        <CalendarIcon size={28} aria-hidden="true" />
         <p>AXISCalendar is turned off.</p>
         <button
           type="button"
@@ -229,6 +230,7 @@ function CalendarBody() {
           >
             <ChevronRight size={16} />
           </button>
+          <CalendarIcon size={18} aria-hidden="true" />
           <h1 className="axcal-title">{rangeTitle(mode, anchor)}</h1>
         </div>
         <div className="axcal-modes" role="tablist" aria-label="Calendar view">

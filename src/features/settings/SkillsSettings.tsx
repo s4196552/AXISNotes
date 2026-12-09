@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { createElement, useEffect, useState } from "react";
 import { Check, FilePlus2, FolderInput, Plus, Trash2 } from "lucide-react";
 import { backend, isBackendError } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { giveAiIcon } from "../skills/aiIcon";
 import { groupSkills } from "../skills/skillGroups";
+import { skillIcon } from "../skills/skillIcons";
 import { COLLECTIONS, addCollection, collectionAdded } from "../skills/collections";
 import {
   SKILLS_DIR,
@@ -177,7 +178,14 @@ function SkillRow({ skill, onStatus }: { skill: Skill; onStatus(text: string): v
   return (
     <li className="skill-row">
       <div className="skill-row-text">
-        <span className="skill-row-title">{skill.title}</span>{" "}
+        <span className="skill-row-title">
+          {createElement(skillIcon(skill.id), {
+            size: 16,
+            "aria-hidden": true,
+            style: { verticalAlign: "text-bottom", marginRight: 6 },
+          })}
+          {skill.title}
+        </span>{" "}
         <code className="skill-row-id">/{skill.id}</code>
         {skill.description && <div className="muted skill-row-desc">{skill.description}</div>}
         <div className="muted skill-row-source">

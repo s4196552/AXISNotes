@@ -1,7 +1,5 @@
 import {
   BookOpen,
-  CalendarRange,
-  Library,
   Globe,
   Clock,
   Grid3x3,
@@ -16,6 +14,7 @@ import {
   PenTool,
   Table,
 } from "lucide-react";
+import { CalendarIcon, LibraryIcon } from "../icons/selectedIcons";
 import type { Loc, TabGroup } from "../../app/tabs";
 import { docKind, hiddenExt } from "../../lib/fileKinds";
 
@@ -43,8 +42,8 @@ export function kindIcon(loc: Loc): LucideIcon | null {
   if (loc.view === "time") return Clock;
   if (loc.view === "dashboard") return loc.path ? LayoutDashboard : House;
   if (loc.view === "heatmap") return Grid3x3;
-  if (loc.view === "calendar") return CalendarRange;
-  if (loc.view === "library") return Library;
+  if (loc.view === "calendar") return CalendarIcon;
+  if (loc.view === "library") return LibraryIcon;
   if (loc.path === null) return null;
   switch (docKind(loc.path)) {
     case "grid":

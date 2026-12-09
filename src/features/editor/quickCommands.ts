@@ -65,6 +65,7 @@ import {
   Zap,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
+import { SkillsIcon } from "../icons/selectedIcons";
 import type { CustomQuickCommand } from "../../app/config";
 import { formatDate } from "../../lib/dates";
 import { splitFrontmatter, withFrontmatter } from "../../lib/markdown";
@@ -703,13 +704,13 @@ export const SECTION_ICONS: Record<string, LucideIcon> = {
   Study: BookOpenCheck,
   Layout: LayoutDashboard,
   [CUSTOM_GROUP]: Zap,
-  [SKILLS_GROUP]: AiIcon,
+  [SKILLS_GROUP]: SkillsIcon,
   [skillSection("Notes & summaries")]: NotebookPen,
   [skillSection("Learn & understand")]: GraduationCap,
   [skillSection("Practice & remember")]: Zap,
   [skillSection("Visualize & present")]: Presentation,
   [skillSection("Plan & collaborate")]: Workflow,
-  [skillSection("Other skills")]: AiIcon,
+  [skillSection("Other skills")]: SkillsIcon,
   "Filtered results": Search,
 };
 
