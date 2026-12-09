@@ -8,6 +8,7 @@ import {
   displayValue,
   emptySheet,
   literal,
+  NewerGridError,
   parseSheet,
   serializeSheet,
   shiftSheet,
@@ -123,6 +124,42 @@ describe("sheet", () => {
     expect(Object.keys(JSON.parse(json).cells)).toEqual(["A2", "B2", "A10"]);
     expect(parseSheet(json)).toEqual({ ...s, cells: { A2: "=A10", B2: "x", A10: "1" } });
     expect(parseSheet("")).toEqual(emptySheet());
+  });
+
+  it("keeps keys and format properties it doesn't know when saving (T-331)", () => {
+    const file = {
+      version: 1,
+      rows: 5,
+      cols: 3,
+      cells: { A1: "x" },
+      widths: {},
+      formats: { A1: { bold: true, fill: "#FFF2CC", border: { b: "thin" } }, B1: { numFmt: "0%" } },
+      merges: ["A1:C1"],
+      freeze: { rows: 1 },
+    };
+    const s = parseSheet(JSON.stringify(file));
+    expect(s.extra).toEqual({ merges: ["A1:C1"], freeze: { rows: 1 } });
+    expect(JSON.parse(serializeSheet(s))).toEqual(file);
+    // Structural edits carry the unknown format properties along.
+    const moved = shiftSheet(s, "row", 0, 1);
+    expect(moved.formats.A2).toEqual(file.formats.A1);
+    expect(JSON.parse(serializeSheet(moved)).merges).toEqual(["A1:C1"]);
+    // A plain v1 file gains nothing.
+    expect(parseSheet('{"version":1,"cells":{}}').extra).toBeUndefined();
+  });
+
+  it("never lets kept keys replace the ones it knows", () => {
+    const s = { ...emptySheet(), cells: { A1: "real" }, extra: { cells: { A1: "fake" }, note: 1 } };
+    const out = JSON.parse(serializeSheet(s));
+    expect(out.cells).toEqual({ A1: "real" });
+    expect(out.note).toBe(1);
+  });
+
+  it("refuses files from a newer format version and files that aren't grids", () => {
+    expect(() => parseSheet('{"version":2,"sheets":[]}')).toThrow(NewerGridError);
+    expect(() => parseSheet("[1,2]")).toThrow(/not a grid file/);
+    expect(() => parseSheet("null")).toThrow(/not a grid file/);
+    expect(parseSheet('{"version":1}').rows).toBe(emptySheet().rows);
   });
 
   it("shifts cells and formula references when inserting or deleting", () => {

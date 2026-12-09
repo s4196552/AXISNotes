@@ -164,6 +164,41 @@ describe("Grid", () => {
     await waitFor(() => expect(saved().cells).toMatchObject({ B2: "local" }));
   });
 
+  it("keeps formatting and settings it doesn't know when editing (T-331)", async () => {
+    const file = {
+      version: 1,
+      rows: 20,
+      cols: 5,
+      cells: { A1: "2", A2: "3", A3: "=A1*A2" },
+      formats: { A1: { bold: true, fill: "#FFF2CC" }, A2: { bold: true } },
+      merges: ["A1:B1"],
+    };
+    h.b = createMemoryBackend({ "Budget.axgrid": JSON.stringify(file) });
+    await open();
+    fireEvent.mouseDown(cell("A1"));
+    fireEvent.mouseEnter(cell("A2"));
+    fireEvent.mouseUp(document);
+    fireEvent.click(screen.getByRole("button", { name: "Bold (Ctrl+B)" }));
+    await flushSave();
+    const out = JSON.parse(h.b.files()["Budget.axgrid"]!) as typeof file;
+    expect(out.formats).toEqual({ A1: { fill: "#FFF2CC" } });
+    expect(out.merges).toEqual(["A1:B1"]);
+  });
+
+  it("opens grids from a newer AXISNotes read-only and never saves over them", async () => {
+    const text = JSON.stringify({ version: 2, sheets: [{ name: "Budget", cells: { A1: "1" } }] });
+    h.b = createMemoryBackend({ "Budget.axgrid": text });
+    render(<Grid path="Budget.axgrid" />);
+    expect(await screen.findByText(/saved by a newer version of AXISNotes/)).toBeInTheDocument();
+    fireEvent.mouseDown(cell("A1"));
+    fireEvent.keyDown(grid(), { key: "x" });
+    expect(screen.queryByLabelText("Edit A1")).toBeNull();
+    await act(async () => {
+      vi.advanceTimersByTime(AUTOSAVE_DELAY_MS * 2);
+    });
+    expect(h.b.files()["Budget.axgrid"]).toBe(text);
+  });
+
   it("shows unreadable files read-only and never overwrites them", async () => {
     h.b = createMemoryBackend({ "Budget.axgrid": "{broken" });
     render(<Grid path="Budget.axgrid" />);
