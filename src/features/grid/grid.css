@@ -187,3 +187,33 @@
   font-size: 12px;
   color: var(--fg-muted);
 }
+
+/* Sheet tabs (T-342), shown when a grid has more than one sheet. */
+.grid-sheets {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  margin: -4px 0;
+}
+
+.grid-sheet {
+  padding: 4px 12px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.grid-sheet:hover {
+  color: var(--fg);
+}
+
+.grid-sheet.active {
+  border-bottom-color: var(--accent);
+  color: var(--fg);
+  font-weight: 600;
+}

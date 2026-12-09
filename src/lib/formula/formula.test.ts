@@ -8,10 +8,15 @@ import {
   displayValue,
   emptySheet,
   literal,
+  effectiveFormat,
   NewerGridError,
   parseSheet,
+  parseWorkbook,
   serializeSheet,
+  serializeWorkbook,
+  type SheetData,
   shiftSheet,
+  withFormat,
 } from "./sheet";
 import { loadFunctions } from "./functions";
 
@@ -134,16 +139,16 @@ describe("sheet", () => {
       cells: { A1: "x" },
       widths: {},
       formats: { A1: { bold: true, fill: "#FFF2CC", border: { b: "thin" } }, B1: { numFmt: "0%" } },
-      merges: ["A1:C1"],
-      freeze: { rows: 1 },
+      charts: [{ type: "bar", range: "A1:C1" }],
+      future: { rows: 1 },
     };
     const s = parseSheet(JSON.stringify(file));
-    expect(s.extra).toEqual({ merges: ["A1:C1"], freeze: { rows: 1 } });
+    expect(s.extra).toEqual({ charts: [{ type: "bar", range: "A1:C1" }], future: { rows: 1 } });
     expect(JSON.parse(serializeSheet(s))).toEqual(file);
     // Structural edits carry the unknown format properties along.
     const moved = shiftSheet(s, "row", 0, 1);
     expect(moved.formats.A2).toEqual(file.formats.A1);
-    expect(JSON.parse(serializeSheet(moved)).merges).toEqual(["A1:C1"]);
+    expect(JSON.parse(serializeSheet(moved)).charts).toEqual(file.charts);
     // A plain v1 file gains nothing.
     expect(parseSheet('{"version":1,"cells":{}}').extra).toBeUndefined();
   });
@@ -156,7 +161,7 @@ describe("sheet", () => {
   });
 
   it("refuses files from a newer format version and files that aren't grids", () => {
-    expect(() => parseSheet('{"version":2,"sheets":[]}')).toThrow(NewerGridError);
+    expect(() => parseSheet('{"version":3,"sheets":[]}')).toThrow(NewerGridError);
     expect(() => parseSheet("[1,2]")).toThrow(/not a grid file/);
     expect(() => parseSheet("null")).toThrow(/not a grid file/);
     expect(parseSheet('{"version":1}').rows).toBe(emptySheet().rows);
@@ -177,5 +182,150 @@ describe("sheet", () => {
     expect(offsetFormula('=LOG10(a1)&"A1"', 0, 1)).toBe('=LOG10(A2)&"A1"');
     expect(offsetFormula("=A1", -1, 0)).toBe("=#REF!");
     expect(offsetFormula("plain A1", 3, 3)).toBe("plain A1");
+  });
+});
+
+describe("workbook format (T-342)", () => {
+  const sheet = (more: Partial<SheetData>): SheetData => ({ ...emptySheet(), ...more });
+
+  it("writes a one-sheet grid in the version 1 layout, new keys only when used", () => {
+    const v1 = serializeSheet(sheet({ cells: { A1: "x" } }));
+    const book = parseWorkbook(v1);
+    expect(book.sheets).toHaveLength(1);
+    expect(serializeWorkbook(book)).toBe(v1);
+    expect(Object.keys(JSON.parse(v1))).toEqual([
+      "version",
+      "rows",
+      "cols",
+      "cells",
+      "widths",
+      "formats",
+    ]);
+
+    const rich = sheet({
+      name: "Budget",
+      cells: { A1: "Title" },
+      formats: { A1: { s: "title", fill: "#FFF2CC" } },
+      styles: { title: { bold: true, fontSize: 14 } },
+      colFormats: { C: { numFmt: "0%" }, B: { align: "right" } },
+      rowFormats: { "10": { italic: true }, "2": { bold: true } },
+      heights: { "1": 28 },
+      merges: ["A1:C1"],
+      freeze: { rows: 1, cols: 0 },
+      hidden: { cols: ["D"] },
+    });
+    const text = serializeWorkbook({ sheets: [rich], names: {} });
+    const out = JSON.parse(text);
+    expect(out.version).toBe(1);
+    expect(Object.keys(out.colFormats)).toEqual(["B", "C"]);
+    expect(Object.keys(out.rowFormats)).toEqual(["2", "10"]);
+    expect(parseWorkbook(text).sheets[0]).toEqual(rich);
+    expect(serializeWorkbook(parseWorkbook(text))).toBe(text);
+  });
+
+  it("writes several sheets, or defined names, as version 2", () => {
+    const book = {
+      sheets: [
+        sheet({ name: "Income", cells: { A1: "Salary" } }),
+        sheet({ cells: { A1: "Rent" }, extra: { future: true } }),
+      ],
+      names: { Rate: "Income!$B$1" },
+    };
+    const text = serializeWorkbook(book);
+    const out = JSON.parse(text);
+    expect(out.version).toBe(2);
+    expect(out.sheets[0].version).toBeUndefined();
+    expect(out.sheets[1].future).toBe(true);
+    expect(out.names).toEqual({ Rate: "Income!$B$1" });
+    expect(parseWorkbook(text)).toEqual(book);
+
+    // One sheet and nothing else that needs version 2: back to the version 1 layout.
+    const single = parseWorkbook('{"version":2,"sheets":[{"cells":{"A1":"1"}}]}');
+    expect(JSON.parse(serializeWorkbook(single)).version).toBe(1);
+    // File-level keys it doesn't know keep it in version 2.
+    const kept = parseWorkbook('{"version":2,"sheets":[{}],"theme":"x"}');
+    expect(JSON.parse(serializeWorkbook(kept))).toMatchObject({ version: 2, theme: "x" });
+    // A sheet key named like a version 2 key can't flip a version 1 file.
+    const odd = { sheets: [sheet({ extra: { sheets: "not mine" } })], names: {} };
+    expect(parseWorkbook(serializeWorkbook(odd))).toEqual(odd);
+  });
+
+  it("drops malformed values of known keys", () => {
+    const s = parseSheet(
+      JSON.stringify({
+        merges: ["A1:B2", "nope", 3, "c3:d4"],
+        heights: { "0": 10, "2": -1, "3": 30, x: 5 },
+        colFormats: { a: { bold: true }, A1: { bold: true } },
+        freeze: { rows: 0, cols: 0 },
+        hidden: { rows: [0, 2, "3"], cols: ["b", "1"] },
+      }),
+    );
+    expect(s.merges).toEqual(["A1:B2", "C3:D4"]);
+    expect(s.heights).toEqual({ "3": 30 });
+    expect(s.colFormats).toEqual({ A: { bold: true } });
+    expect(s.freeze).toBeUndefined();
+    expect(s.hidden).toEqual({ rows: [2], cols: ["B"] });
+  });
+
+  it("resolves formats: column, then row, then named style, then the cell's own", () => {
+    const s = sheet({
+      styles: { head: { bold: true, fill: "#111111", align: "center" } },
+      colFormats: { A: { fill: "#AAAAAA", italic: true } },
+      rowFormats: { "1": { fill: "#BBBBBB", color: "#222222" } },
+      formats: { A1: { s: "head", align: "left" } },
+    });
+    expect(effectiveFormat(s, 0, 0)).toEqual({
+      fill: "#111111",
+      italic: true,
+      color: "#222222",
+      bold: true,
+      align: "left",
+    });
+    expect(effectiveFormat(s, 0, 1)).toEqual({ fill: "#AAAAAA", italic: true });
+    expect(effectiveFormat(s, 1, 1)).toEqual({});
+
+    // Turning bold off on a styled cell overrides the style; on again follows it.
+    expect(withFormat(s, 0, 0, "bold", false)).toEqual({ s: "head", align: "left", bold: false });
+    expect(withFormat(s, 0, 0, "bold", true)).toEqual({ s: "head", align: "left" });
+    // Matching what it inherits removes the cell's own property.
+    expect(withFormat(s, 0, 0, "align", "center")).toEqual({ s: "head" });
+    expect(withFormat(s, 1, 1, "bold", false)).toEqual({});
+    expect(withFormat(s, 1, 1, "bold", true)).toEqual({ bold: true });
+  });
+
+  it("moves merges, sizes, formats, hidden and frozen rows with inserts and deletes", () => {
+    const s = sheet({
+      rows: 20,
+      merges: ["A1:C1", "B3:B6", "D8:E8"],
+      heights: { "1": 30, "4": 40, "9": 50 },
+      rowFormats: { "4": { bold: true } },
+      hidden: { rows: [5, 9], cols: ["C"] },
+      freeze: { rows: 2, cols: 1 },
+      widths: { A: 80, C: 120 },
+    });
+    // Insert two rows at row 4 (index 3): inside B3:B6, below the freeze.
+    const ins = shiftSheet(s, "row", 3, 2);
+    expect(ins.merges).toEqual(["A1:C1", "B3:B8", "D10:E10"]);
+    expect(ins.heights).toEqual({ "1": 30, "6": 40, "11": 50 });
+    expect(ins.rowFormats).toEqual({ "6": { bold: true } });
+    expect(ins.hidden).toEqual({ rows: [7, 11], cols: ["C"] });
+    expect(ins.freeze).toEqual({ rows: 2, cols: 1 });
+    expect(ins.widths).toEqual(s.widths);
+
+    // Delete rows 1–4 (indexes 0–3): A1:C1 goes, B3:B6 shrinks to B5:B6 → B1:B2.
+    const del = shiftSheet(s, "row", 0, -4);
+    expect(del.merges).toEqual(["B1:B2", "D4:E4"]);
+    expect(del.heights).toEqual({ "5": 50 });
+    expect(del.rowFormats).toBeUndefined();
+    expect(del.hidden).toEqual({ rows: [1, 5], cols: ["C"] });
+    expect(del.freeze).toEqual({ rows: 0, cols: 1 });
+
+    // A merge squeezed to one cell is dropped; columns move widths and hidden columns.
+    const cols = shiftSheet(s, "col", 1, -2); // delete B:C
+    expect(cols.merges).toEqual(["B8:C8"]);
+    expect(cols.widths).toEqual({ A: 80 });
+    expect(cols.hidden).toEqual({ rows: [5, 9] });
+    expect(cols.freeze).toEqual({ rows: 2, cols: 1 });
+    expect(shiftSheet(s, "col", 0, 1).freeze).toEqual({ rows: 2, cols: 2 });
   });
 });
