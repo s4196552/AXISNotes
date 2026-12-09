@@ -140,7 +140,10 @@ export async function renderMarkdown(
         start: (src) => src.indexOf("$"),
         tokenizer: (src) => {
           const m =
-            /^\$\$([^\n]+?)\$\$/.exec(src) ?? /^\$(?![\s$])([^$\n]+?)(?<!\s)\$(?!\d)/.exec(src);
+            /^\$\$([^\n]+?)\$\$/.exec(src) ??
+            // Pandoc/Obsidian rules (as in editor/math.ts): no space inside the dollars,
+            // the closing one not followed by a digit, `\$` allowed inside.
+            /^\$(?![\s$])((?:\\.|[^$\\\n])+?)(?<!\s)\$(?!\d)/.exec(src);
           return m ? { type: "math", raw: m[0], tex: m[1]!.trim() } : undefined;
         },
         renderer: (t) => {
