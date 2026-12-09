@@ -1404,3 +1404,13 @@ This is gap 1 from `docs/research/note-apps-syntax-features-2026-12-08.md`.
 - **Not yet.**
   - `![[file.pdf#page=N]]` embeds in notes still show as links rather than the page.
   - Highlight colours, PDF annotations stored inside the file, and search within the PDF.
+
+## 2026-12-09 — Single-dollar inline math (T-325)
+
+- **`$…$` is inline math, as in Obsidian.** It joins the existing `$$…$$` math (T-065). Both use the KaTeX chunk already loaded on first use, so there is no new dependency and nothing extra at startup.
+- **Currency stays text.** The rules are Pandoc's, which Obsidian follows: no space after the opening `$`, none before the closing `$`, and the closing `$` isn't followed by a digit. The first unescaped `$` after the opening one decides, and the span stays on one line. So `$5 and $10` is plain text. `\$` is a literal dollar, both outside math and inside it.
+- **Where it renders.** One scanner (`findMath` in `editor/math.ts`) finds both kinds of math, outside code spans and blocks. It drives the live preview, which shows the source while the cursor is in the span. Clicking rendered math puts the cursor just inside it. Embedded notes now render math too. HTML/PDF export already handled `$…$`, and now also allows `\$` inside it. A `$…$` on a line of its own stays inline; only `$$…$$` is display math.
+- **Invalid TeX** shows its source in KaTeX's error colour, with the parse error as a tooltip. An unexpected KaTeX failure falls back to the source in the error style instead of breaking the editor.
+- **Inside `$…$`, typing doesn't autoformat** (e.g. `->` stays as typed), as was already the case inside `$$…$$`. A single typed `$` isn't auto-closed, so typing prices is unaffected.
+- **The search index is unchanged**: it reads the raw Markdown, so the TeX source is searchable.
+- **Also:** `$$…$$` now closes after a TeX line break (`\$$`), which was previously read as an escaped `$`.

@@ -573,17 +573,17 @@ describe("{{ template variables", () => {
 describe("$$ math", () => {
   it("finds $$…$$ spans, skipping escaped and empty ones", () => {
     expect(findMath(String.raw`a $$x^2$$ b \$$not math and $$ $$`)).toEqual([
-      { from: 2, to: 9, tex: "x^2" },
+      { from: 2, to: 9, tex: "x^2", delim: 2 },
     ]);
     // An empty, just auto-closed `$$$$` doesn't swallow the next equation's `$$`.
-    expect(findMath("$$$$\n\n$$x^2$$")).toEqual([{ from: 6, to: 13, tex: "x^2" }]);
+    expect(findMath("$$$$\n\n$$x^2$$")).toEqual([{ from: 6, to: 13, tex: "x^2", delim: 2 }]);
   });
 
   it("doesn't let a $$ inside code pair with real math", () => {
     expect(findMath("Use `$$` like this:\n\n$$x^2$$\n")).toEqual([
-      { from: 21, to: 28, tex: "x^2" },
+      { from: 21, to: 28, tex: "x^2", delim: 2 },
     ]);
-    expect(findMath("```\n$$a\n```\n$$b$$")).toEqual([{ from: 12, to: 17, tex: "b" }]);
+    expect(findMath("```\n$$a\n```\n$$b$$")).toEqual([{ from: 12, to: 17, tex: "b", delim: 2 }]);
   });
 
   it("renders display and inline math with KaTeX unless the cursor is in it", async () => {

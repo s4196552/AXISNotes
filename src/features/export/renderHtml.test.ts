@@ -74,6 +74,8 @@ describe("export to HTML", () => {
       [
         "Energy $E=mc^2$ costs $5 and $10.",
         "",
+        String.raw`Escaped \$x$ stays text; $a \$ b$ keeps its dollar.`,
+        "",
         "$$",
         "x^2",
         "$$",
@@ -92,7 +94,10 @@ describe("export to HTML", () => {
     );
     expect(html).toContain('<math data-display="false">E=mc^2</math>');
     expect(html).toContain("costs $5 and $10");
+    expect(html).not.toContain("<math data-display=\"false\">5");
     expect(html).toContain('<math data-display="true">x^2</math>');
+    expect(html).toContain("Escaped $x$ stays text");
+    expect(html).toContain(String.raw`<math data-display="false">a \$ b</math>`);
     expect(html).toContain('<div class="mermaid"><svg');
     expect(html).toContain('<div class="callout" data-callout="warning">');
     expect(html).toContain('<div class="callout-title">Careful</div>');

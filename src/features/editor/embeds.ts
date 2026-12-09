@@ -29,6 +29,7 @@ import {
 } from "../files/unsavedWork";
 import { linkHost } from "./links";
 import { livePreview } from "./livePreview";
+import { math } from "./math";
 import { axisTheme } from "./theme";
 import { tables } from "./tables";
 import { outlineFolding } from "./outliner";
@@ -188,6 +189,7 @@ class EmbedController {
           keymap.of([...defaultKeymap, ...historyKeymap]),
           markdown({ base: markdownLanguage }),
           livePreview,
+          math,
           tables,
           outlineFolding,
           toggles,

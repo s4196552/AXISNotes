@@ -276,3 +276,20 @@ describe("image embeds", () => {
     expect(screen.getByText("🖼 nope.png (not found)")).toBeInTheDocument();
   });
 });
+
+describe("math in embeds (T-325)", () => {
+  it("renders $…$ and $$…$$ math inside an embedded block", async () => {
+    const { loadKatex } = await import("./math");
+    await loadKatex();
+    h.b = createMemoryBackend({
+      "Note.md": "Intro\n\n![[Physics]]\n",
+      "Physics.md": "Energy $E=mc^2$ and\n\n$$\nF = ma\n$$\n",
+    });
+    await act(() => useAppStore.getState().refreshTree());
+    await openNote();
+    await waitFor(() => expect(screen.getByLabelText("Embedded Physics")).toBeInTheDocument());
+    const nested = embeddedView("Physics");
+    await waitFor(() => expect(nested.dom.querySelectorAll(".cm-math .katex")).toHaveLength(2));
+    expect(nested.dom.querySelectorAll(".cm-math-display")).toHaveLength(1);
+  });
+});
