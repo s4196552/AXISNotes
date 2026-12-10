@@ -175,6 +175,22 @@ export function NoteScreen({
                 onPress={() =>
                   showMenu({
                     actions: [
+                      {
+                        label: "Ask AI about this note",
+                        // Saved first, so the note is sent as it reads now.
+                        onPress: () =>
+                          void flush().then(() =>
+                            router.push({ pathname: "/ai", params: { path, task: "ask" } }),
+                          ),
+                      },
+                      {
+                        label: "Fix spelling and grammar",
+                        // Saved first, so the note is sent as it reads now.
+                        onPress: () =>
+                          void flush().then(() =>
+                            router.push({ pathname: "/ai", params: { path, task: "fix" } }),
+                          ),
+                      },
                       { label: "Rename", onPress: rename },
                       { label: "Move to trash", onPress: remove, destructive: true },
                     ],

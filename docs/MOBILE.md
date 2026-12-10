@@ -19,8 +19,8 @@ client of AXISNotes and records what the first slice does and does not do yet.
   Syncthing, OneDrive or Google Drive folders; an iOS Files-app folder kept with a bookmark).
 - Grid (`.axgrid`), canvas (`.axcanvas`), Bases, PDF and handwriting editing. The phone lists
   these files and says they open on the desktop.
-- AI on the phone. When it comes it must follow the suite AI-access rules (exact provider and
-  model per source, keys in the OS keychain through a native module, never in JS storage).
+- On-device AI models (M5b). Since M5a the phone uses providers with the user's own keys under
+  the vault's AI rules; keys stay in the OS key store and never reach JavaScript.
 
 ## Stack
 
@@ -66,15 +66,19 @@ mobile/
     │   ├── gridView.ts       # grid layout, visible cells, cell looks (desktop formula engine)
     │   ├── canvasView.ts     # Excalidraw scene → SVG shapes, dark colours, card taps
     │   ├── review.ts         # flashcards: decks, sessions, grading into .axisnotes/review
+    │   ├── ai/               # AI: vault rules, provider formats, the gate, sending, settings
     │   └── paths.ts, welcome.ts
     ├── platform/
     │   ├── vaultFs.ts        # phones: app folder or picked folder; choice in axisnotes-phone.json
     │   ├── safFs.ts          # Android picked folder (content:// lookups, rename = copy + delete)
-    │   └── vaultFs.web.ts    # web preview: localStorage (webFs.ts)
+    │   ├── vaultFs.web.ts    # web preview: localStorage (webFs.ts)
+    │   ├── aiTransport.ts    # AI requests through modules/axis-ai (keyless fetch without it)
+    │   └── aiStore.ts        # AI settings and request log, in the app's documents
     └── ui/                   # FolderView, NoteScreen, ListScreens, Markdown, dialogs, theme,
                               # SettingsScreen, CaptureScreen, GridScreen, CanvasScreen,
-                              # ReviewScreens
+                              # ReviewScreens, AiSettingsScreens, AiRunScreen
 modules/vault-bookmark/       # local Expo module (iOS): security-scoped folder bookmarks
+modules/axis-ai/              # local Expo module: AI keys in the OS key store; keyed requests
 ```
 
 Deletes go to `<vault>/.trash/` like Obsidian's "move to Obsidian trash"; the phone never
@@ -87,14 +91,15 @@ desktop's conflict rule.
 
 ## Phases
 
-| Phase | Scope                                                                                                                                                                                                                                                | Status       |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| M1    | Vault (app folder), file browser, Markdown read/edit with autosave and conflict copy, wikilinks + backlinks, tags, search, tasks, daily note, quick capture, light/dark                                                                              | T-328        |
-| M2    | Editor toolbar (heading, bold, italic, lists, task, link, tag, indent, template), `[[` note suggestions with "New note", rename rewrites links (desktop rules) and canvas cards, templates (insert, new note from template, `{{prompt:}}` questions) | T-332        |
-| M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark), share-sheet capture (text and links), Android home-screen widget for today's note. iOS widget deferred (WidgetKit extension)                      | T-344        |
-| M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                                                                      | T-346        |
-| M5    | AI through a native keychain module and the suite access rules; on-device models where the platform allows                                                                                                                                           | needs design |
-| S6    | AXIS selective sync (with Deck/Calendar), conflict recovery — separate approved phase                                                                                                                                                                | deferred     |
+| Phase | Scope                                                                                                                                                                                                                                                | Status   |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| M1    | Vault (app folder), file browser, Markdown read/edit with autosave and conflict copy, wikilinks + backlinks, tags, search, tasks, daily note, quick capture, light/dark                                                                              | T-328    |
+| M2    | Editor toolbar (heading, bold, italic, lists, task, link, tag, indent, template), `[[` note suggestions with "New note", rename rewrites links (desktop rules) and canvas cards, templates (insert, new note from template, `{{prompt:}}` questions) | T-332    |
+| M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark), share-sheet capture (text and links), Android home-screen widget for today's note. iOS widget deferred (WidgetKit extension)                      | T-344    |
+| M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                                                                      | T-346    |
+| M5a   | AI with your own keys (native key store module), the vault's AI rules (folders, allowed models, note marks), Ask about a note and Fix spelling                                                                                                       | T-347    |
+| M5b   | On-device models where the platform allows (Android AICore / Gemini Nano, Apple Foundation Models)                                                                                                                                                   | todo     |
+| S6    | AXIS selective sync (with Deck/Calendar), conflict recovery — separate approved phase                                                                                                                                                                | deferred |
 
 ## Running it
 

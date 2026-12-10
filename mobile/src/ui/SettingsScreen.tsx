@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { Stack } from "expo-router";
+import { router, Stack } from "expo-router";
 import Constants from "expo-constants";
 import { canPickFolder, pickVaultFolder, VAULT_FOLDER_LABEL } from "../platform/vaultFs";
 import { pinTodayWidget } from "../widget/pin";
@@ -60,6 +60,9 @@ export function SettingsScreen() {
         />
       ) : null}
       {error ? <Text style={[s.hint, { color: c.danger }]}>{error}</Text> : null}
+
+      <Text style={[s.section, { color: c.muted }]}>AI</Text>
+      <Row label="AI providers and rules" onPress={() => router.push("/ai-settings")} />
 
       {Platform.OS === "android" ? (
         <>
