@@ -12,5 +12,5 @@
       "marked": ["./node_modules/marked"]
     }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "vitest.config.mts"]
+  "include": ["index.ts", "src/**/*.ts", "src/**/*.tsx", "modules/**/*.ts", "vitest.config.mts"]
 }

@@ -14,9 +14,9 @@ client of AXISNotes and records what the first slice does and does not do yet.
 ## Non-goals for now
 
 - AXIS sync, accounts, collaboration (deferred with suite phase S6). Until then a vault reaches
-  the phone through a folder the user already syncs. In M1 the vault is the app's own folder
-  (shown in the iOS Files app); picking an outside folder (Android's system picker for
-  Syncthing, OneDrive or Google Drive folders; an iOS folder bookmark) is M3.
+  the phone through a folder the user already syncs. The vault is the app's own folder (shown
+  in the iOS Files app) or, since M3, a folder picked in Settings (Android's system picker for
+  Syncthing, OneDrive or Google Drive folders; an iOS Files-app folder kept with a bookmark).
 - Grid (`.axgrid`), canvas (`.axcanvas`), Bases, PDF and handwriting editing. The phone lists
   these files and says they open on the desktop.
 - AI on the phone. When it comes it must follow the suite AI-access rules (exact provider and
@@ -28,7 +28,7 @@ client of AXISNotes and records what the first slice does and does not do yet.
 | --------------- | ------------------------------------------- | --------------------------------------------------------------------------------------------------- |
 | App framework   | Expo (managed) + React Native, TypeScript   | Standard RN toolchain, EAS builds for iOS/Android, web preview                                      |
 | Navigation      | Expo Router (tabs + stack)                  | Native back gestures, Android back button and `axisnotes://` deep links for free                    |
-| Files           | `expo-file-system` (`File`/`Directory` API) | App documents folder on both platforms; outside folders in M3                                       |
+| Files           | `expo-file-system` (`File`/`Directory` API) | App documents folder, or a picked folder (Android SAF, iOS bookmark)                                |
 | Markdown view   | `marked` lexer → native components          | Same parser as desktop export; wikilinks/tags added as inline extensions                            |
 | Frontmatter     | `yaml` via shared `src/lib/markdown.ts`     | Same frontmatter rules as desktop                                                                   |
 | Tests           | Vitest on the pure core (`mobile/src/core`) | Node-only, fast; the UI is checked in the web preview                                               |
@@ -46,9 +46,12 @@ mobile/
 ├── app.json, metro.config.js, vitest.config.mts
 └── src/
     ├── app/                  # Expo Router routes
-    │   ├── _layout.tsx       # opens the vault, stack over the tabs
+    │   ├── _layout.tsx       # opens the vault where it lives, share handling, widget refresh
     │   ├── (tabs)/           # Files, Search, Tasks, Tags
-    │   └── folder.tsx, note.tsx, tag.tsx
+    │   ├── folder.tsx, note.tsx, tag.tsx, settings.tsx
+    │   ├── share.tsx, capture.tsx, today.tsx  # share sheet; widget links
+    │   └── +native-intent.tsx  # iOS share-extension links
+    ├── widget/               # Android home-screen widget (react-native-android-widget)
     ├── core/                 # pure TypeScript, unit tested (Vitest)
     │   ├── fs.ts             # VaultFs interface, walk, trash
     │   ├── memoryFs.ts       # in-memory VaultFs (tests, web preview)
@@ -58,11 +61,15 @@ mobile/
     │   ├── search.ts         # words, "phrases", tag:, path:, file:, -exclude
     │   ├── markdownBlocks.ts # marked + wikilink/tag/highlight extensions
     │   ├── vaultConfig.ts    # reads .axisnotes/config.json (never writes it)
+    │   ├── phoneExtras.ts    # widget summary, shared-text note rules
     │   └── paths.ts, welcome.ts
     ├── platform/
-    │   ├── vaultFs.ts        # phones: expo-file-system, "AXISNotes Vault" in documents
+    │   ├── vaultFs.ts        # phones: app folder or picked folder; choice in axisnotes-phone.json
+    │   ├── safFs.ts          # Android picked folder (content:// lookups, rename = copy + delete)
     │   └── vaultFs.web.ts    # web preview: localStorage (webFs.ts)
-    └── ui/                   # FolderView, NoteScreen, ListScreens, Markdown, dialogs, theme
+    └── ui/                   # FolderView, NoteScreen, ListScreens, Markdown, dialogs, theme,
+                              # SettingsScreen, CaptureScreen
+modules/vault-bookmark/       # local Expo module (iOS): security-scoped folder bookmarks
 ```
 
 Deletes go to `<vault>/.trash/` like Obsidian's "move to Obsidian trash"; the phone never
@@ -79,7 +86,7 @@ desktop's conflict rule.
 | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
 | M1    | Vault (app folder), file browser, Markdown read/edit with autosave and conflict copy, wikilinks + backlinks, tags, search, tasks, daily note, quick capture, light/dark                                                                              | T-328        |
 | M2    | Editor toolbar (heading, bold, italic, lists, task, link, tag, indent, template), `[[` note suggestions with "New note", rename rewrites links (desktop rules) and canvas cards, templates (insert, new note from template, `{{prompt:}}` questions) | T-332        |
-| M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark via a config plugin), share-sheet capture into the inbox, home-screen widget for today's note                                                       | todo         |
+| M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark), share-sheet capture (text and links), Android home-screen widget for today's note. iOS widget deferred (WidgetKit extension)                      | T-344        |
 | M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                                                                      | todo         |
 | M5    | AI through a native keychain module and the suite access rules; on-device models where the platform allows                                                                                                                                           | needs design |
 | S6    | AXIS selective sync (with Deck/Calendar), conflict recovery — separate approved phase                                                                                                                                                                | deferred     |
@@ -91,12 +98,29 @@ cd mobile
 npm install
 npm test          # core unit tests
 npm run typecheck
-npx expo start    # scan the QR code with Expo Go, or press w for the web preview
+npx expo start    # press w for the web preview
 ```
 
-M1 was checked in the web preview (Expo web, phone-sized viewport). The phone file layer
-(`platform/vaultFs.ts`) typechecks against Expo 58's API but has not yet run on a device or
-emulator; the first Expo Go session should create, rename, move to trash and reopen notes.
+Since M3 the app needs a **development build** (Expo Go can't load its native parts: folder
+picking, share sheet, widget). Android on Windows:
+
+```
+npx expo prebuild -p android      # generates android/ (not committed)
+cd android && gradlew assembleDebug -PreactNativeArchitectures=x86_64
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+npx expo start --dev-client       # then open the app; it loads JS from Metro
+```
+
+Windows' 260-character path limit breaks the native (CMake/ninja) step when the project sits in
+a deep folder such as a worktree. Build from a short path (T-344 copied `mobile/` to `C:xm`)
+and set `cmake.dir` in `android/local.properties` to an SDK CMake ≥ 3.31 (ninja 1.12 handles
+long paths when Windows long paths are enabled). iOS builds need a Mac or EAS.
+
+M1 and M2 were checked in the web preview (Expo web, phone-sized viewport). M3 was checked on
+an Android 16 emulator (development build): app folder and picked folder (create, edit, shorter
+saves, rename with link rewriting, folder rename, trash, restart, missing-folder recovery),
+sharing text in, and placing and tapping the widget. The iPhone code (bookmark module, share
+extension) has not been built or run yet.
 
 Store builds use EAS (`eas build -p android|ios`) and need the human's Expo/Apple/Google
 accounts; nothing in this repository signs or publishes a mobile build.

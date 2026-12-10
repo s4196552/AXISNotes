@@ -1,4 +1,7 @@
 import { Directory, File, Paths } from "expo-file-system";
+import { Platform } from "react-native";
+import { VaultBookmark } from "../../modules/vault-bookmark";
+import { SafFs } from "./safFs";
 import type { Entry, VaultFs } from "../core/fs";
 import { WELCOME_NOTES } from "../core/welcome";
 import { basename, dirname, join, normalize } from "../core/paths";
@@ -6,7 +9,8 @@ import { basename, dirname, join, normalize } from "../core/paths";
 // The phone's vault: real Markdown files in the app's documents folder ("AXISNotes Vault").
 // On iOS that folder shows in the Files app (app.json: UIFileSharingEnabled,
 // LSSupportsOpeningDocumentsInPlace), so a synced folder or a computer can reach it.
-// Picking a folder elsewhere (Android SAF, iOS bookmarks) is mobile phase M3.
+// A folder picked elsewhere (a synced folder, the desktop vault) opens through SafFs on
+// Android and through a saved bookmark on iOS; the choice is kept in axisnotes-phone.json.
 
 export const VAULT_FOLDER = "AXISNotes Vault";
 
@@ -102,8 +106,8 @@ export class ExpoFs implements VaultFs {
   }
 }
 
-/** The vault folder, made with the welcome notes on first launch. */
-export async function openVaultFs(): Promise<VaultFs> {
+/** The phone's own vault folder, made with the welcome notes on first launch. */
+async function openAppFolder(): Promise<VaultFs> {
   const root = new Directory(Paths.document, VAULT_FOLDER);
   const fresh = !root.exists;
   root.create({ intermediates: true, idempotent: true });
@@ -111,3 +115,88 @@ export async function openVaultFs(): Promise<VaultFs> {
   if (fresh) for (const [path, text] of Object.entries(WELCOME_NOTES)) await fs.write(path, text);
   return fs;
 }
+
+// ---- Where the vault is ----
+
+export type VaultLocation =
+  | { kind: "app" }
+  /** A folder picked in the system picker: content:// on Android, file:// + bookmark on iOS. */
+  | { kind: "folder"; uri: string; name: string; bookmark?: string };
+
+/** Phone-only settings, outside every vault (a vault's own settings live in .axisnotes). */
+const settingsFile = () => new File(Paths.document, "axisnotes-phone.json");
+
+export const canPickFolder = Platform.OS === "android" || VaultBookmark !== null;
+
+export function loadLocation(): VaultLocation {
+  try {
+    const f = settingsFile();
+    if (!f.exists) return { kind: "app" };
+    const raw = JSON.parse(f.textSync()) as { vault?: VaultLocation };
+    const v = raw.vault;
+    if (v?.kind === "folder" && typeof v.uri === "string" && typeof v.name === "string") return v;
+  } catch {
+    // Unreadable settings: the phone's own folder, which always works.
+  }
+  return { kind: "app" };
+}
+
+export function saveLocation(location: VaultLocation) {
+  const f = settingsFile();
+  if (!f.exists) f.create();
+  f.writeSync(JSON.stringify({ vault: location }, null, 2));
+}
+
+/** Thrown when a picked folder can't be opened any more (moved, deleted, access withdrawn). */
+export class FolderUnavailable extends Error {}
+
+/** The vault's files at `location`. */
+export async function openVaultFs(location = loadLocation()): Promise<VaultFs> {
+  if (location.kind === "app") return openAppFolder();
+  try {
+    if (location.uri.startsWith("content:")) {
+      const root = new Directory(location.uri);
+      if (!root.exists) throw new Error("gone");
+      root.list();
+      return new SafFs(root);
+    }
+    let uri = location.uri;
+    if (location.bookmark && VaultBookmark) {
+      const r = VaultBookmark.resolve(location.bookmark);
+      uri = r.uri;
+      if (r.bookmark !== location.bookmark || r.uri !== location.uri)
+        saveLocation({ ...location, uri: r.uri, bookmark: r.bookmark });
+    }
+    const root = new Directory(uri);
+    if (!root.exists) throw new Error("gone");
+    root.list();
+    return new ExpoFs(root);
+  } catch (e) {
+    throw new FolderUnavailable(
+      `"${location.name}" can't be opened any more. It may have been moved or deleted, or the ` +
+        `phone withdrew access to it.${e instanceof Error && e.message !== "gone" ? ` (${e.message})` : ""}`,
+    );
+  }
+}
+
+/** Ask for a folder in the system picker and remember it. Null when cancelled. */
+export async function pickVaultFolder(): Promise<VaultLocation | null> {
+  let dir: Directory;
+  try {
+    dir = await Directory.pickDirectoryAsync();
+  } catch (e) {
+    if (e instanceof Error && /cancel/i.test(e.message)) return null;
+    throw e;
+  }
+  const location: VaultLocation = {
+    kind: "folder",
+    uri: dir.uri,
+    name: dir.name || "Picked folder",
+    bookmark: Platform.OS === "ios" && VaultBookmark ? VaultBookmark.create(dir.uri) : undefined,
+  };
+  saveLocation(location);
+  return location;
+}
+
+/** How Settings names the phone's own vault folder. */
+export const VAULT_FOLDER_LABEL = "AXISNotes Vault (on this phone)";

@@ -1,4 +1,6 @@
+import { formatDate } from "@axis/lib/dates";
 import type { VaultFs } from "./fs";
+import { join, normalize } from "./paths";
 
 // The parts of the desktop's `.axisnotes/config.json` the phone uses. The phone only reads
 // this file; it never writes it, so desktop settings and unknown keys are left alone.
@@ -54,4 +56,10 @@ export async function loadConfig(fs: VaultFs): Promise<MobileVaultConfig> {
   } catch {
     return DEFAULT_CONFIG;
   }
+}
+
+/** Where `date`'s daily note goes. */
+export function dailyNotePath(config: MobileVaultConfig, date: Date): string {
+  const { folder, format } = config.dailyNotes;
+  return join(normalize(folder), `${formatDate(date, format)}.md`);
 }
