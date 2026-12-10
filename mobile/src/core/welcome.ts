@@ -32,8 +32,30 @@ and \`-word\` to leave notes out.
 **Tasks.** Any \`- [ ]\` line in any note shows in the Tasks tab. Due dates use
 \`📅 2026-12-24\`; a recurring task (\`🔁 every week\`) adds its next one when ticked.
 
+**Flashcards.** A note tagged \`#flashcards\` turns its cards into reviews in the Cards
+tab, with the same schedule as AXISNotes on your computer. See [[Flashcards]].
+
+**Grids and canvases** made on your computer open here to look at; editing them stays there.
+
 **Deleting** moves a note to the vault's \`.trash\` folder, never straight off the phone.
 
 Back to [[Welcome]]. #axisnotes
+`,
+  "Flashcards.md": `---
+tags: [flashcards]
+---
+# Flashcards
+
+Each line with a double colon is a card: the question before it, the answer after.
+A triple colon makes two cards, one each way. Review them in the **Cards** tab.
+
+Capital of Australia::Canberra
+H₂O:::Water
+
+A question can also span lines, with the answer after a line holding only a question mark:
+
+What do plants make in photosynthesis?
+?
+Glucose and oxygen
 `,
 };

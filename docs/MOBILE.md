@@ -47,8 +47,9 @@ mobile/
 └── src/
     ├── app/                  # Expo Router routes
     │   ├── _layout.tsx       # opens the vault where it lives, share handling, widget refresh
-    │   ├── (tabs)/           # Files, Search, Tasks, Tags
+    │   ├── (tabs)/           # Files, Search, Tasks, Tags, Cards
     │   ├── folder.tsx, note.tsx, tag.tsx, settings.tsx
+    │   ├── grid.tsx, canvas.tsx, review.tsx  # viewers and a flashcard session
     │   ├── share.tsx, capture.tsx, today.tsx  # share sheet; widget links
     │   └── +native-intent.tsx  # iOS share-extension links
     ├── widget/               # Android home-screen widget (react-native-android-widget)
@@ -62,13 +63,17 @@ mobile/
     │   ├── markdownBlocks.ts # marked + wikilink/tag/highlight extensions
     │   ├── vaultConfig.ts    # reads .axisnotes/config.json (never writes it)
     │   ├── phoneExtras.ts    # widget summary, shared-text note rules
+    │   ├── gridView.ts       # grid layout, visible cells, cell looks (desktop formula engine)
+    │   ├── canvasView.ts     # Excalidraw scene → SVG shapes, dark colours, card taps
+    │   ├── review.ts         # flashcards: decks, sessions, grading into .axisnotes/review
     │   └── paths.ts, welcome.ts
     ├── platform/
     │   ├── vaultFs.ts        # phones: app folder or picked folder; choice in axisnotes-phone.json
     │   ├── safFs.ts          # Android picked folder (content:// lookups, rename = copy + delete)
     │   └── vaultFs.web.ts    # web preview: localStorage (webFs.ts)
     └── ui/                   # FolderView, NoteScreen, ListScreens, Markdown, dialogs, theme,
-                              # SettingsScreen, CaptureScreen
+                              # SettingsScreen, CaptureScreen, GridScreen, CanvasScreen,
+                              # ReviewScreens
 modules/vault-bookmark/       # local Expo module (iOS): security-scoped folder bookmarks
 ```
 
@@ -87,7 +92,7 @@ desktop's conflict rule.
 | M1    | Vault (app folder), file browser, Markdown read/edit with autosave and conflict copy, wikilinks + backlinks, tags, search, tasks, daily note, quick capture, light/dark                                                                              | T-328        |
 | M2    | Editor toolbar (heading, bold, italic, lists, task, link, tag, indent, template), `[[` note suggestions with "New note", rename rewrites links (desktop rules) and canvas cards, templates (insert, new note from template, `{{prompt:}}` questions) | T-332        |
 | M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark), share-sheet capture (text and links), Android home-screen widget for today's note. iOS widget deferred (WidgetKit extension)                      | T-344        |
-| M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                                                                      | todo         |
+| M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                                                                      | T-346        |
 | M5    | AI through a native keychain module and the suite access rules; on-device models where the platform allows                                                                                                                                           | needs design |
 | S6    | AXIS selective sync (with Deck/Calendar), conflict recovery — separate approved phase                                                                                                                                                                | deferred     |
 
@@ -112,14 +117,23 @@ npx expo start --dev-client       # then open the app; it loads JS from Metro
 ```
 
 Windows' 260-character path limit breaks the native (CMake/ninja) step when the project sits in
-a deep folder such as a worktree. Build from a short path (T-344 copied `mobile/` to `C:xm`)
+a deep folder such as a worktree. Build from a short path (T-344 copied `mobile/` to `C:\axm`)
 and set `cmake.dir` in `android/local.properties` to an SDK CMake ≥ 3.31 (ninja 1.12 handles
-long paths when Windows long paths are enabled). iOS builds need a Mac or EAS.
+long paths when Windows long paths are enabled). Gradle needs `ANDROID_HOME` (or `sdk.dir` in
+`local.properties`) and `JAVA_HOME` set, for example to Android Studio's `jbr`. Only native
+changes (a new native package) need a rebuild; JavaScript comes from Metro in the checkout.
+Don't start Metro with `CI=1`: that turns off its file watching, so edits never reach the app.
+iOS builds need a Mac or EAS.
 
 M1 and M2 were checked in the web preview (Expo web, phone-sized viewport). M3 was checked on
 an Android 16 emulator (development build): app folder and picked folder (create, edit, shorter
 saves, rename with link rewriting, folder rename, trash, restart, missing-folder recovery),
-sharing text in, and placing and tapping the widget. The iPhone code (bookmark module, share
+sharing text in, and placing and tapping the widget. M4 was checked in the web preview and on
+the same emulator: grids (formats, merges, formulas, sheet tabs, tapping cells), canvases
+(shapes, arrows, text, freehand, note cards opening their notes, panning, dark mode; pinch
+zoom is unit-tested, since the emulator can't be sent a two-finger gesture from here),
+links to both from a note, and a flashcard session saving to `.axisnotes/review/cards.json`.
+The iPhone code (bookmark module, share
 extension) has not been built or run yet.
 
 Store builds use EAS (`eas build -p android|ios`) and need the human's Expo/Apple/Google

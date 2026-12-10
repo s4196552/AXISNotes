@@ -15,7 +15,7 @@ import { HeaderButton } from "./HeaderButton";
 import { Markdown } from "./Markdown";
 import { NoteEditor } from "./NoteEditor";
 import { chooseTemplate } from "./templates";
-import { followLink, openNote, openTag } from "./navigation";
+import { ELSEWHERE, followLink, openNote, openTag } from "./navigation";
 import { usePalette } from "./theme";
 import { useVault } from "./vaultStore";
 
@@ -217,8 +217,20 @@ export function NoteScreen({
           ) : (
             <Markdown
               text={text}
-              isResolved={(t) => vault.index.resolve(t, path) !== null}
-              onOpenLink={(t) => void followLink(vault, t, path)}
+              isResolved={(t) =>
+                vault.index.resolve(t, path) !== null || vault.index.resolveFile(t, path) !== null
+              }
+              onOpenLink={(t) =>
+                void followLink(vault, t, path, (file) =>
+                  setPrompt({
+                    title: stem(file),
+                    message: ELSEWHERE,
+                    confirm: "OK",
+                    noInput: true,
+                    onSubmit: () => undefined,
+                  }),
+                )
+              }
               onOpenTag={openTag}
               onToggleTask={(line, done) => void toggleTask(line, done)}
             />

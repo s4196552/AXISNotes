@@ -153,6 +153,9 @@ function Root() {
             options={{ title: "Quick capture", presentation: "modal" }}
           />
           <Stack.Screen name="today" options={{ title: "" }} />
+          <Stack.Screen name="grid" options={{ title: "" }} />
+          <Stack.Screen name="canvas" options={{ title: "" }} />
+          <Stack.Screen name="review" options={{ title: "Review" }} />
         </Stack>
       </VaultProvider>
     </VaultHostContext.Provider>

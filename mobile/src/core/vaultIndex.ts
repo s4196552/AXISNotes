@@ -101,6 +101,17 @@ export class VaultIndex {
     }
   }
 
+  /** A file that isn't a note (`[[Budget.axgrid]]`, `[[Plans/Board.axcanvas]]`), by name or path. */
+  resolveFile(target: string, from?: string): string | null {
+    const t = key(target.trim().replace(/\\/g, "/").replace(/^\/+/, ""));
+    if (!t || !/\.[a-z0-9]+$/i.test(t) || t.endsWith(".md")) return null;
+    const hits = [...this.others.keys()].filter((p) => {
+      const k = key(p);
+      return k === t || k.endsWith(`/${t}`);
+    });
+    return pick(hits, from);
+  }
+
   /**
    * The note a `[[target]]` written in `from` points at, like Obsidian: a path (`Folder/Note`)
    * matches by its ending, a bare name by file name or alias; ties go to the same folder as
