@@ -156,6 +156,9 @@ function Root() {
           <Stack.Screen name="grid" options={{ title: "" }} />
           <Stack.Screen name="canvas" options={{ title: "" }} />
           <Stack.Screen name="review" options={{ title: "Review" }} />
+          <Stack.Screen name="ai" options={{ title: "" }} />
+          <Stack.Screen name="ai-settings" options={{ title: "AI" }} />
+          <Stack.Screen name="ai-provider" options={{ title: "" }} />
         </Stack>
       </VaultProvider>
     </VaultHostContext.Provider>
