@@ -61,6 +61,10 @@ describe("index", () => {
     expect(v.index.resolve("Cells", "Work/x.md")).toBe("Work/Cells.md");
     expect(v.index.resolve("cells.md", "Work/x.md")).toBe("Work/Cells.md");
     expect(v.index.resolve("Missing")).toBeNull();
+    // Grids, canvases and other files resolve by name with their extension.
+    expect(v.index.resolveFile("budget.axgrid")).toBe("Budget.axgrid");
+    expect(v.index.resolveFile("Budget")).toBeNull();
+    expect(v.index.resolveFile("Bio.md")).toBeNull();
   });
 
   it("lists backlinks with their line, ignoring code", async () => {

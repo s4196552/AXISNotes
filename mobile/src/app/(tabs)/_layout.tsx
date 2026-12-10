@@ -27,6 +27,7 @@ export default function TabsLayout() {
       <Tabs.Screen name="search" options={{ title: "Search", tabBarIcon: icon("⌕") }} />
       <Tabs.Screen name="tasks" options={{ title: "Tasks", tabBarIcon: icon("☑") }} />
       <Tabs.Screen name="tags" options={{ title: "Tags", tabBarIcon: icon("#") }} />
+      <Tabs.Screen name="cards" options={{ title: "Cards", tabBarIcon: icon("◫") }} />
     </Tabs>
   );
 }

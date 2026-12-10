@@ -5,7 +5,7 @@ import type { Entry } from "../core/fs";
 import { basename, isHidden, isNote, safeName, stem } from "../core/paths";
 import { useDialogs } from "./useDialogs";
 import { HeaderButton } from "./HeaderButton";
-import { openFolder, openNote } from "./navigation";
+import { ELSEWHERE, openFile, openFolder, openNote } from "./navigation";
 import { chooseTemplate } from "./templates";
 import { usePalette } from "./theme";
 import { useVault } from "./vaultStore";
@@ -161,12 +161,10 @@ export function FolderView({ dir }: { dir: string }) {
 
   const open = (e: Entry) => {
     if (e.dir) openFolder(e.path);
-    else if (isNote(e.path)) openNote(e.path);
-    else
+    else if (!openFile(e.path))
       setPrompt({
         title: basename(e.path),
-        message:
-          "This kind of file opens in AXISNotes on your computer. The phone can't show it yet.",
+        message: ELSEWHERE,
         confirm: "OK",
         noInput: true,
         onSubmit: () => undefined,
