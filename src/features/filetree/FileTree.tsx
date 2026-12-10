@@ -51,12 +51,14 @@ import {
   StarOff,
   Trash2,
   Wand2,
+  LayoutGrid,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
 import { ContextMenu, MenuGroup, MenuItem, SubMenu } from "./ContextMenu";
 import { StyleMenu } from "./StyleMenu";
 import { type AiRule, backend, isBackendError, type VaultEntry } from "../../ipc";
-import { CANVAS_EXT, docKind, GRID_EXT } from "../../lib/fileKinds";
+import { BOARD_EXT, CANVAS_EXT, docKind, GRID_EXT } from "../../lib/fileKinds";
+import { emptyBoard, serializeBoard } from "../../lib/board";
 import { emptySheet, serializeSheet } from "../../lib/formula/sheet";
 import { emptyCanvas, serializeCanvas } from "../../lib/canvas";
 import { type DragPreview, type DropSlot, startDragPreview } from "../../app/dragPreview";
@@ -278,14 +280,16 @@ export function FileTree() {
     (findEntry(latest.current.tree, dir)?.children ?? []).map((c) => c.name);
 
   const createNote = useCallback(
-    (dir: string, kind: "note" | "grid" | "canvas" = "note") =>
+    (dir: string, kind: "note" | "grid" | "canvas" | "board" = "note") =>
       run(async () => {
         const [ext, content] =
           kind === "grid"
             ? [GRID_EXT, serializeSheet(emptySheet())]
             : kind === "canvas"
               ? [CANVAS_EXT, serializeCanvas(emptyCanvas())]
-              : [".md", ""];
+              : kind === "board"
+                ? [BOARD_EXT, serializeBoard(emptyBoard())]
+                : [".md", ""];
         const path = joinPath(dir, uniqueName(childNames(dir), "Untitled", ext));
         await backend.createFile(path, content);
         record(created(path, content));
@@ -1207,6 +1211,11 @@ export function FileTree() {
                   onClick={() => void createNote(menuDir, "canvas")}
                 />
                 <MenuItem
+                  label="New Board"
+                  icon={LayoutGrid}
+                  onClick={() => void createNote(menuDir, "board")}
+                />
+                <MenuItem
                   label="New Folder"
                   icon={FolderPlus}
                   onClick={() => void createFolder(menuDir)}
@@ -1521,19 +1530,21 @@ const TreeRow = memo(function TreeRow({
       ? Sheet
       : docKind(entry.name) === "canvas"
         ? Shapes
-        : docKind(entry.name) === "base"
-          ? Database
-          : docKind(entry.name) === "pdf"
-            ? BookOpen
-            : docKind(entry.name) === "image"
-              ? Image
-              : docKind(entry.name) === "media"
-                ? Film
-                : docKind(entry.name) === "web"
-                  ? Globe
-                  : openable
-                    ? FileText
-                    : File;
+        : docKind(entry.name) === "board"
+          ? LayoutGrid
+          : docKind(entry.name) === "base"
+            ? Database
+            : docKind(entry.name) === "pdf"
+              ? BookOpen
+              : docKind(entry.name) === "image"
+                ? Image
+                : docKind(entry.name) === "media"
+                  ? Film
+                  : docKind(entry.name) === "web"
+                    ? Globe
+                    : openable
+                      ? FileText
+                      : File;
   const classes = [
     "filetree-row",
     selected && "selected",

@@ -167,9 +167,14 @@ pub(crate) fn is_canvas(name: &str) -> bool {
     has_ext(name, ".axcanvas")
 }
 
+/// Boards (`.axboard`, T-345): their cell, button and table text is indexed, for search.
+pub(crate) fn is_board(name: &str) -> bool {
+    has_ext(name, ".axboard")
+}
+
 /// Files that get a row in the index.
 pub(crate) fn is_indexed(name: &str) -> bool {
-    is_note(name) || is_grid(name) || is_canvas(name)
+    is_note(name) || is_grid(name) || is_canvas(name) || is_board(name)
 }
 
 /// Basename without its extension (for grid/canvas titles).
@@ -854,6 +859,11 @@ fn upsert_in(tx: &rusqlite::Transaction, path: &str, mtime: u64, text: &str) -> 
         parse::ParsedNote {
             title: Some(stem(path).to_string()),
             ..parse::parse_canvas(text)
+        }
+    } else if is_board(path) {
+        parse::ParsedNote {
+            title: Some(stem(path).to_string()),
+            ..parse::parse_board(text)
         }
     } else {
         parse::parse(text)

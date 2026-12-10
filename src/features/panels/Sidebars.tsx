@@ -134,7 +134,7 @@ function usePanelContext() {
   return {
     file,
     isNote,
-    linkable: isNote || kind === "grid" || kind === "canvas",
+    linkable: isNote || kind === "grid" || kind === "canvas" || kind === "board",
     onHome: view === "dashboard" && (tabPath ?? "") === "",
     config,
   };

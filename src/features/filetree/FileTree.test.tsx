@@ -820,7 +820,7 @@ describe("FileTree menus (T-287)", () => {
     fireEvent.contextMenu(row("Bio"));
     expect(groups()).toEqual([
       ["Open in new tab", "Open in split screen", "Open in new window"],
-      ["New Note", "New Grid", "New Canvas", "New Folder"],
+      ["New Note", "New Grid", "New Canvas", "New Board", "New Folder"],
       ["Copy", "Move file", "Favorite"],
       ["AI"],
       ["Change Icon", "Change Colors", "Style"],
@@ -846,7 +846,7 @@ describe("FileTree menus (T-287)", () => {
     await setup({ "School/Bio.md": "" });
     fireEvent.contextMenu(row("School"));
     expect(groups()).toEqual([
-      ["New Note", "New Grid", "New Canvas", "New Folder"],
+      ["New Note", "New Grid", "New Canvas", "New Board", "New Folder"],
       ["Copy", "Move folder", "Search in folder", "Favorite"],
       ["AI"],
       ["Change Icon", "Change Colors", "Style"],
@@ -858,7 +858,7 @@ describe("FileTree menus (T-287)", () => {
   it("drops the word here from the empty space's menu", async () => {
     await setup({ "A.md": "" });
     fireEvent.contextMenu(tree());
-    expect(groups()).toEqual([["New Note", "New Grid", "New Canvas", "New Folder"]]);
+    expect(groups()).toEqual([["New Note", "New Grid", "New Canvas", "New Board", "New Folder"]]);
   });
 
   it("creates new items next to a file, in its folder", async () => {

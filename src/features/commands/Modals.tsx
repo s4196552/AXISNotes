@@ -9,6 +9,7 @@ import {
   Palette,
   Shapes,
   Sheet,
+  LayoutGrid,
 } from "lucide-react";
 import { backend, type VaultEntry } from "../../ipc";
 import { useAppStore } from "../../app/store";
@@ -125,7 +126,7 @@ function CommandPalette() {
   );
 }
 
-const KIND_ICONS = { markdown: FileText, grid: Sheet, canvas: Shapes } as const;
+const KIND_ICONS = { markdown: FileText, grid: Sheet, canvas: Shapes, board: LayoutGrid } as const;
 const folderOf = (path: string) =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : undefined;
 
@@ -133,7 +134,7 @@ const folderOf = (path: string) =>
 function boardFiles(entry: VaultEntry | null, out: VaultEntry[] = []): VaultEntry[] {
   for (const child of entry?.children ?? []) {
     if (child.kind === "dir") boardFiles(child, out);
-    else if (docKind(child.path) === "grid" || docKind(child.path) === "canvas") out.push(child);
+    else if (["grid", "canvas", "board"].includes(docKind(child.path) ?? "")) out.push(child);
   }
   return out;
 }
@@ -166,9 +167,14 @@ function QuickSwitcher() {
       })),
       ...boardFiles(tree).map((f) => ({
         id: f.path,
-        label: f.name.replace(/\.(axgrid|axcanvas)$/i, ""),
+        label: f.name.replace(/\.(axgrid|axcanvas|axboard)$/i, ""),
         detail: folderOf(f.path),
-        icon: docKind(f.path) === "grid" ? KIND_ICONS.grid : KIND_ICONS.canvas,
+        icon:
+          docKind(f.path) === "grid"
+            ? KIND_ICONS.grid
+            : docKind(f.path) === "board"
+              ? KIND_ICONS.board
+              : KIND_ICONS.canvas,
       })),
     ];
     // Recently opened files first (shown under "Recent" until you type).

@@ -6,6 +6,7 @@ import { useTimer } from "../time/timer";
 import {
   copyBlockLink,
   newBase,
+  newBoard,
   newCanvas,
   newGrid,
   newNote,
@@ -302,6 +303,11 @@ registerCommands([
   { id: "stop-timer", label: "Stop timer", run: () => void useTimer.getState().stop() },
   { id: "new-grid", label: "New grid (spreadsheet)", run: () => void newGrid() },
   { id: "new-canvas", label: "New canvas (whiteboard)", run: () => void newCanvas() },
+  {
+    id: "new-board",
+    label: "New board (buttons, images and tables on invisible cells)",
+    run: () => void newBoard(),
+  },
   { id: "new-base", label: "New base (database view)", run: () => void newBase() },
   {
     id: "version-history",

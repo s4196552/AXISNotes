@@ -406,7 +406,7 @@ export function createMemoryBackend(
   const versions = new Map<string, { id: string; savedMs: number; text: string }[]>();
   let versionSeq = 0;
   const keepVersion = (p: string, text: string) => {
-    if (!/\.(md|axgrid|axcanvas)$/i.test(p)) return false;
+    if (!/\.(md|axgrid|axcanvas|axboard)$/i.test(p)) return false;
     const list = versions.get(p.toLowerCase()) ?? [];
     if (list[0]?.text === text) return false;
     const savedMs = Date.now() + versionSeq++;

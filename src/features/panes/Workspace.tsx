@@ -29,6 +29,7 @@ const Grid = lazyNamed(
   "Grid",
 );
 const Canvas = lazyNamed(() => import("../canvas/Canvas"), "Canvas");
+const Board = lazyNamed(() => import("../board/Board"), "Board");
 const BaseView = lazyNamed(() => import("../bases/BaseView"), "BaseView");
 const PdfView = lazyNamed(() => import("../pdf/PdfView"), "PdfView");
 const GraphView = lazyNamed(() => import("../graph/GraphView"), "GraphView");
@@ -149,6 +150,7 @@ function View({
   const kind = docKind(path);
   if (kind === "grid") return <Grid key={path} path={path} />;
   if (kind === "canvas") return <Canvas key={path} path={path} />;
+  if (kind === "board") return <Board key={path} path={path} />;
   if (kind === "base") return <BaseView key={path} path={path} />;
   if (kind === "pdf") return <PdfView key={path} path={path} />;
   if (kind === "image" || kind === "media") return <ImageView key={path} path={path} />;

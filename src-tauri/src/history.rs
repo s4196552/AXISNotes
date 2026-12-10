@@ -33,10 +33,13 @@ pub struct Version {
     pub size: u64,
 }
 
-/// Files with history: notes, grids and canvases.
+/// Files with history: notes, grids, canvases and boards.
 pub fn has_history(path: &str) -> bool {
     let p = path.to_ascii_lowercase();
-    p.ends_with(".md") || p.ends_with(".axgrid") || p.ends_with(".axcanvas")
+    p.ends_with(".md")
+        || p.ends_with(".axgrid")
+        || p.ends_with(".axcanvas")
+        || p.ends_with(".axboard")
 }
 
 fn history_root(root: &Path) -> PathBuf {
