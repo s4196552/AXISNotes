@@ -1,5 +1,7 @@
 import { AxisAi } from "../../modules/axis-ai";
+import { AxisOnDevice } from "../../modules/axis-ondevice";
 import { endpointInfo } from "../core/ai/endpoint";
+import { readStatus, type OnDeviceRunner } from "../core/ai/onDevice";
 import type { AiTransport } from "../core/ai/run";
 
 // The phone's AI transport. With the native module (the app build), keys stay in the OS key
@@ -11,11 +13,21 @@ export const canSaveKeys = AxisAi !== null;
 
 const native = AxisAi;
 
+/** The phone's own model, where the app build has it (modules/axis-ondevice). */
+const onDevice: OnDeviceRunner | null = AxisOnDevice
+  ? {
+      status: async () => readStatus(await AxisOnDevice!.status()),
+      download: async () => readStatus(await AxisOnDevice!.download()),
+      generate: (request) => AxisOnDevice!.generate(request),
+    }
+  : null;
+
 export const aiTransport: AiTransport = native
   ? {
       endpoint: (url) => native.endpoint(url),
       keyOrigin: (id) => native.keyOrigin(id),
       send: (call) => native.send(call),
+      onDevice,
     }
   : {
       endpoint: endpointInfo,
@@ -32,6 +44,7 @@ export const aiTransport: AiTransport = native
         });
         return { status: res.status, body: await res.text() };
       },
+      onDevice,
     };
 
 /** Saves a provider's key for its current address. The key isn't kept anywhere else. */

@@ -1,0 +1,24 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'app.axis.ondevice'
+version = '1.0.0'
+
+android {
+  namespace "app.axis.ondevice"
+  defaultConfig {
+    versionCode 1
+    versionName "1.0.0"
+  }
+  lintOptions {
+    abortOnError false
+  }
+}
+
+dependencies {
+  // Gemini Nano through Android AICore (ML Kit GenAI Prompt API). Proprietary: ML Kit
+  // Terms of Service + ML Kit GenAI Additional Terms; see docs/DECISIONS.md (T-348).
+  implementation 'com.google.mlkit:genai-prompt:1.0.0'
+}
