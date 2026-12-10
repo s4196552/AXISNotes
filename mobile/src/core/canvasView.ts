@@ -384,3 +384,36 @@ export function cardPreview(text: string, maxLines = 8): string[] {
     .filter((l) => l.trim())
     .slice(0, maxLines);
 }
+
+/** How the scene sits on screen: screen = scene × k + (x, y). */
+export interface View2D {
+  k: number;
+  x: number;
+  y: number;
+}
+
+export const MIN_ZOOM = 0.05;
+export const MAX_ZOOM = 8;
+const clampZoom = (k: number) => Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, k));
+
+/** The view showing all of `bounds` in a `w`×`h` screen, centred, no larger than 1.5×. */
+export function fitView(bounds: Bounds, w: number, h: number): View2D {
+  const k = clampZoom(Math.min(w / bounds.w, h / bounds.h, 1.5));
+  return { k, x: (w - bounds.w * k) / 2 - bounds.x * k, y: (h - bounds.h * k) / 2 - bounds.y * k };
+}
+
+/**
+ * The view after the fingers' midpoint moved from `from` to `to` and their spread changed
+ * by `scale` (1 for one finger): the scene point that was under `from` is now under `to`.
+ */
+export function moveView(
+  start: View2D,
+  from: { x: number; y: number },
+  to: { x: number; y: number },
+  scale = 1,
+): View2D {
+  const k = clampZoom(start.k * scale);
+  const sx = (from.x - start.x) / start.k;
+  const sy = (from.y - start.y) / start.k;
+  return { k, x: to.x - sx * k, y: to.y - sy * k };
+}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { FlatList, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import type { Grade } from "ts-fsrs";
 import { interval } from "@axis/features/review/schedule";
 import { stem } from "../core/paths";
@@ -127,6 +128,7 @@ type Phase =
 export function ReviewScreen({ path }: { path?: string }) {
   const vault = useVault();
   const c = usePalette();
+  const insets = useSafeAreaInsets();
   const [phase, setPhase] = useState<Phase>({ kind: "loading" });
   const [busy, setBusy] = useState(false);
 
@@ -245,7 +247,16 @@ export function ReviewScreen({ path }: { path?: string }) {
               <Text style={{ color: c.faint }}>From {stem(current.path)}</Text>
             </Pressable>
           </ScrollView>
-          <View style={[s.actions, { borderTopColor: c.border, backgroundColor: c.surface }]}>
+          <View
+            style={[
+              s.actions,
+              {
+                borderTopColor: c.border,
+                backgroundColor: c.surface,
+                paddingBottom: 12 + insets.bottom,
+              },
+            ]}
+          >
             {!phase.shown ? (
               <Pressable
                 onPress={() => setPhase({ ...phase, shown: true })}

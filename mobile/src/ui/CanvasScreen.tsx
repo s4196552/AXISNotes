@@ -23,10 +23,13 @@ import {
   canvasShapes,
   cardPreview,
   darkColor,
+  fitView,
   hitAt,
+  moveView,
   parseCanvas,
   shapeBounds,
   type Shape,
+  type View2D,
 } from "../core/canvasView";
 import type { Vault } from "../core/vault";
 import { HeaderButton } from "./HeaderButton";
@@ -39,14 +42,6 @@ import { useVault } from "./vaultStore";
 // cards. Drag to move around, pinch to zoom, tap a note card to open its note. Drawing and
 // arranging stay on the computer.
 
-interface View2D {
-  k: number;
-  x: number;
-  y: number;
-}
-
-const MIN_K = 0.05;
-const MAX_K = 8;
 const TAP_SLOP = 8;
 
 export function CanvasScreen({ path }: { path: string }) {
@@ -84,15 +79,10 @@ export function CanvasScreen({ path }: { path: string }) {
 
   const shapes = useMemo(() => (file ? canvasShapes(file) : []), [file]);
   const bounds = useMemo(() => shapeBounds(shapes), [shapes]);
-  const fit = useCallback((): View2D | null => {
-    if (!size) return null;
-    const k = Math.min(MAX_K, Math.max(MIN_K, Math.min(size.w / bounds.w, size.h / bounds.h, 1.5)));
-    return {
-      k,
-      x: (size.w - bounds.w * k) / 2 - bounds.x * k,
-      y: (size.h - bounds.h * k) / 2 - bounds.y * k,
-    };
-  }, [size, bounds]);
+  const fit = useCallback(
+    (): View2D | null => (size ? fitView(bounds, size.w, size.h) : null),
+    [size, bounds],
+  );
   const shown = view ?? fit();
 
   // The gesture: one finger pans, two pinch about their midpoint; a short touch is a tap.
@@ -163,17 +153,13 @@ export function CanvasScreen({ path }: { path: string }) {
         x: touches.reduce((a, p) => a + p.x, 0) / touches.length,
         y: touches.reduce((a, p) => a + p.y, 0) / touches.length,
       };
-      let k = cur.start.k;
-      if (touches.length > 1) {
-        const d = Math.hypot(touches[0]!.x - touches[1]!.x, touches[0]!.y - touches[1]!.y);
-        k = Math.min(MAX_K, Math.max(MIN_K, (cur.start.k * d) / cur.dist));
-      }
+      const spread =
+        touches.length > 1
+          ? Math.hypot(touches[0]!.x - touches[1]!.x, touches[0]!.y - touches[1]!.y) / cur.dist
+          : 1;
       if (Math.hypot(mid.x - cur.mid.x, mid.y - cur.mid.y) > TAP_SLOP || touches.length > 1)
         cur.moved = true;
-      // Keep the scene point under the fingers' first midpoint under their midpoint now.
-      const sx = (cur.mid.x - cur.start.x) / cur.start.k;
-      const sy = (cur.mid.y - cur.start.y) / cur.start.k;
-      setView({ k, x: mid.x - sx * k, y: mid.y - sy * k });
+      setView(moveView(cur.start, cur.mid, mid, spread));
     },
     onResponderRelease: (e: GestureResponderEvent) => {
       if (g.current && !g.current.moved) tap(local(e.nativeEvent));

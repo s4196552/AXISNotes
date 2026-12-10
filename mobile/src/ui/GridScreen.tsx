@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { Stack, useFocusEffect } from "expo-router";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colName, refName } from "@axis/lib/formula/parser";
 import type { SheetData, Workbook } from "@axis/lib/formula/sheet";
 import { basename } from "../core/paths";
@@ -29,6 +30,7 @@ const OVERSCAN = 240;
 export function GridScreen({ path }: { path: string }) {
   const vault = useVault();
   const c = usePalette();
+  const insets = useSafeAreaInsets();
   const [book, setBook] = useState<Workbook | null>(null);
   const [error, setError] = useState("");
   const [sheetIx, setSheetIx] = useState(0);
@@ -73,26 +75,28 @@ export function GridScreen({ path }: { path: string }) {
         <SheetView key={sheetIx} sheet={sheet} c={c} />
       )}
       {sheets.length > 1 ? (
-        <ScrollView
-          horizontal
-          style={[s.tabs, { backgroundColor: c.surface, borderTopColor: c.border }]}
-          contentContainerStyle={s.tabsInner}
-          showsHorizontalScrollIndicator={false}
-        >
-          {sheets.map((sh, i) => (
-            <Pressable
-              key={i}
-              onPress={() => setSheetIx(i)}
-              style={[s.tab, i === sheetIx && { backgroundColor: c.bg }]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: i === sheetIx }}
-            >
-              <Text style={{ color: i === sheetIx ? c.text : c.muted, fontWeight: "600" }}>
-                {sheetLabel(sh, i)}
-              </Text>
-            </Pressable>
-          ))}
-        </ScrollView>
+        <View style={{ backgroundColor: c.surface, paddingBottom: insets.bottom }}>
+          <ScrollView
+            horizontal
+            style={[s.tabs, { backgroundColor: c.surface, borderTopColor: c.border }]}
+            contentContainerStyle={s.tabsInner}
+            showsHorizontalScrollIndicator={false}
+          >
+            {sheets.map((sh, i) => (
+              <Pressable
+                key={i}
+                onPress={() => setSheetIx(i)}
+                style={[s.tab, i === sheetIx && { backgroundColor: c.bg }]}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: i === sheetIx }}
+              >
+                <Text style={{ color: i === sheetIx ? c.text : c.muted, fontWeight: "600" }}>
+                  {sheetLabel(sh, i)}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        </View>
       ) : null}
     </View>
   );
@@ -113,16 +117,22 @@ function SheetView({ sheet, c }: { sheet: SheetData; c: Palette }) {
   const colsShown = [...new Set(cells.filter((p) => !p.merged).map((p) => p.c))];
   const rowsShown = [...new Set(cells.filter((p) => !p.merged).map((p) => p.r))];
   const raw = picked ? (sheet.cells[refName(picked.c, picked.r)] ?? "") : "";
+  // The picked cell's outline, drawn over every cell so neighbours can't cover it.
+  const pickedBox = picked && cells.find((p) => p.c === picked.c && p.r === picked.r);
 
   return (
     <View style={s.fill}>
       <View style={[s.bar, { backgroundColor: c.surface, borderBottomColor: c.border }]}>
-        <Text style={[s.barRef, { color: c.muted }]}>
-          {picked ? refName(picked.c, picked.r) : ""}
-        </Text>
-        <Text style={[s.barText, { color: c.text }]} numberOfLines={3} selectable>
-          {picked ? raw || " " : "Tap a cell to see what it holds."}
-        </Text>
+        {picked ? (
+          <>
+            <Text style={[s.barRef, { color: c.muted }]}>{refName(picked.c, picked.r)}</Text>
+            <Text style={[s.barText, { color: c.text }]} numberOfLines={3} selectable>
+              {raw || " "}
+            </Text>
+          </>
+        ) : (
+          <Text style={{ color: c.faint }}>Tap a cell to see what it holds.</Text>
+        )}
       </View>
       <View
         style={[
@@ -194,10 +204,24 @@ function SheetView({ sheet, c }: { sheet: SheetData; c: Palette }) {
                 layout={layout}
                 p={p}
                 c={c}
-                picked={picked?.c === p.c && picked.r === p.r}
                 onPress={() => setPicked({ c: p.c, r: p.r })}
               />
             ))}
+            {pickedBox ? (
+              <View
+                pointerEvents="none"
+                style={[
+                  s.picked,
+                  {
+                    left: pickedBox.x,
+                    top: pickedBox.y,
+                    width: pickedBox.w,
+                    height: pickedBox.h,
+                    borderColor: c.accent,
+                  },
+                ]}
+              />
+            ) : null}
           </ScrollView>
         </ScrollView>
       </View>
@@ -213,14 +237,12 @@ function Cell({
   layout,
   p,
   c,
-  picked,
   onPress,
 }: {
   sheet: SheetData;
   layout: ReturnType<typeof gridLayout>;
   p: ReturnType<typeof visibleCells>[number];
   c: Palette;
-  picked: boolean;
   onPress: () => void;
 }) {
   const look = cellLook(sheet, layout, p.c, p.r);
@@ -240,7 +262,9 @@ function Cell({
           top: p.y,
           width: p.w,
           height: p.h,
-          backgroundColor: look.fill ?? c.bg,
+          // No background unless filled: where Android rounds two cells onto the same pixel
+          // row, an opaque cell would hide its neighbour's gridline.
+          backgroundColor: look.fill,
           borderRightColor: right?.color ?? c.border,
           borderRightWidth: right?.width ?? StyleSheet.hairlineWidth,
           borderBottomColor: bottom?.color ?? c.border,
@@ -251,13 +275,6 @@ function Cell({
           borderLeftColor: left?.color,
           justifyContent:
             look.valign === "top" ? "flex-start" : look.valign === "middle" ? "center" : "flex-end",
-        },
-        picked && {
-          borderWidth: 2,
-          borderTopColor: c.accent,
-          borderRightColor: c.accent,
-          borderBottomColor: c.accent,
-          borderLeftColor: c.accent,
         },
       ]}
     >
@@ -315,6 +332,7 @@ const s = StyleSheet.create({
     borderRightWidth: StyleSheet.hairlineWidth,
   },
   headText: { fontSize: 12, fontWeight: "600" },
+  picked: { position: "absolute", borderWidth: 2 },
   cell: { position: "absolute", paddingHorizontal: 4, paddingVertical: 2, overflow: "hidden" },
   tabs: { flexGrow: 0, borderTopWidth: StyleSheet.hairlineWidth },
   tabsInner: { padding: 6, gap: 4 },

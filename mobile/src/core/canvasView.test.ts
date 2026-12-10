@@ -3,7 +3,10 @@ import {
   canvasShapes,
   cardPreview,
   darkColor,
+  fitView,
   hitAt,
+  MAX_ZOOM,
+  moveView,
   parseCanvas,
   shapeBounds,
 } from "./canvasView";
@@ -153,5 +156,19 @@ describe("phone canvas view", () => {
     expect(
       cardPreview("---\ntags: [x]\n---\n# Title\n\n- [ ] Do **it**\n- See [[Cells|cells]]\n"),
     ).toEqual(["Title", "☐ Do it", "• See cells"]);
+  });
+
+  it("fits the scene, pans with one finger and pinches about the fingers' midpoint", () => {
+    const fit = fitView({ x: 100, y: 0, w: 800, h: 400 }, 400, 800);
+    expect(fit).toEqual({ k: 0.5, x: -50, y: 300 }); // 400 wide, centred vertically
+    expect(moveView(fit, { x: 10, y: 10 }, { x: 40, y: -20 })).toEqual({ k: 0.5, x: -20, y: 270 });
+    // Pinching to twice the spread: the scene point under the midpoint stays put.
+    const mid = { x: 200, y: 400 };
+    const scene = { x: (mid.x - fit.x) / fit.k, y: (mid.y - fit.y) / fit.k };
+    const zoomed = moveView(fit, mid, mid, 2);
+    expect(zoomed.k).toBe(1);
+    expect(scene.x * zoomed.k + zoomed.x).toBeCloseTo(mid.x);
+    expect(scene.y * zoomed.k + zoomed.y).toBeCloseTo(mid.y);
+    expect(moveView(fit, mid, mid, 1000).k).toBe(MAX_ZOOM);
   });
 });
