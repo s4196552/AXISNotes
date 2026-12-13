@@ -1530,6 +1530,7 @@ The human asked for a format like Grid and Canvas where users add editable butto
 
 ## 2026-12-10 — Phone: the phone's own AI model (T-348)
 
+- **Human decision, 2026-12-13: the ML Kit GenAI terms below are accepted** for the Android app ("Accept, merge").
 - **New dependency, not open source: `com.google.mlkit:genai-prompt:1.0.0`** (ML Kit GenAI Prompt API, GA on 2026-12-08), Android only, in the new local module `mobile/modules/axis-ondevice`. It runs Gemini Nano through the OS's AICore service. It is distributed as a binary under the **ML Kit Terms of Service** (which incorporate the Google APIs Terms) plus the **ML Kit GenAI API Additional Terms** and Google's Generative AI Prohibited Use Policy — not MIT/Apache/BSD/ISC. Points the human should know:
   - The GenAI Additional Terms say users must be 18 or older and the app must not be directed at under-18s.
   - They forbid using the services "in clinical practice" or to give medical advice. A user asking about their own notes is not clinical practice, but AXIS must not market the phone's model for medical use.
