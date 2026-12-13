@@ -19,8 +19,9 @@ client of AXISNotes and records what the first slice does and does not do yet.
   Syncthing, OneDrive or Google Drive folders; an iOS Files-app folder kept with a bookmark).
 - Grid (`.axgrid`), canvas (`.axcanvas`), Bases, PDF and handwriting editing. The phone lists
   these files and says they open on the desktop.
-- On-device AI models (M5b). Since M5a the phone uses providers with the user's own keys under
-  the vault's AI rules; keys stay in the OS key store and never reach JavaScript.
+- AI streaming and images. Since M5a the phone uses providers with the user's own keys under the
+  vault's AI rules (keys stay in the OS key store and never reach JavaScript); since M5b it can
+  also use the phone's own model (Gemini Nano on Android, Apple's on-device model on iOS 26+).
 
 ## Stack
 
@@ -79,6 +80,8 @@ mobile/
                               # ReviewScreens, AiSettingsScreens, AiRunScreen
 modules/vault-bookmark/       # local Expo module (iOS): security-scoped folder bookmarks
 modules/axis-ai/              # local Expo module: AI keys in the OS key store; keyed requests
+modules/axis-ondevice/        # local Expo module: the phone's own model (Gemini Nano via AICore;
+                              # Apple Foundation Models, untested), loaded per request
 ```
 
 Deletes go to `<vault>/.trash/` like Obsidian's "move to Obsidian trash"; the phone never
@@ -98,7 +101,7 @@ desktop's conflict rule.
 | M3    | Open an outside folder (Android system picker with kept permission; iOS security-scoped bookmark), share-sheet capture (text and links), Android home-screen widget for today's note. iOS widget deferred (WidgetKit extension)                      | T-344    |
 | M4    | Read-only grid and canvas viewers; flashcard review sharing `.axisnotes/review`                                                                                                                                                                      | T-346    |
 | M5a   | AI with your own keys (native key store module), the vault's AI rules (folders, allowed models, note marks), Ask about a note and Fix spelling                                                                                                       | T-347    |
-| M5b   | On-device models where the platform allows (Android AICore / Gemini Nano, Apple Foundation Models)                                                                                                                                                   | todo     |
+| M5b   | On-device models where the platform allows: "On this phone" provider (Android AICore / Gemini Nano through ML Kit's Prompt API; Apple Foundation Models, untested), `ondevice/<model>` in allowlists                                                 | T-348    |
 | S6    | AXIS selective sync (with Deck/Calendar), conflict recovery — separate approved phase                                                                                                                                                                | deferred |
 
 ## Running it
@@ -138,8 +141,12 @@ the same emulator: grids (formats, merges, formulas, sheet tabs, tapping cells),
 (shapes, arrows, text, freehand, note cards opening their notes, panning, dark mode; pinch
 zoom is unit-tested, since the emulator can't be sent a two-finger gesture from here),
 links to both from a note, and a flashcard session saving to `.axisnotes/review/cards.json`.
-The iPhone code (bookmark module, share
-extension) has not been built or run yet.
+M5b's Android emulator image (Android 16, Google Play) has no AICore, so only the "not
+available" path was checked there: the "On this phone" provider explains why, and a "local
+models only" note is refused with that reason. Gemini Nano itself needs a supported phone
+(Pixel 9 or later, Galaxy S25 or later and others, locked bootloader) and has not been run.
+The iPhone code (bookmark module, share extension, Apple Foundation Models) has not been built
+or run yet.
 
 Store builds use EAS (`eas build -p android|ios`) and need the human's Expo/Apple/Google
 accounts; nothing in this repository signs or publishes a mobile build.

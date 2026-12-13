@@ -6,7 +6,7 @@
 // (`auth`), and the native module (`modules/axis-ai`) adds it.
 
 export type ProviderKind =
-  "openai" | "anthropic" | "gemini" | "openrouter" | "ollama" | "lmstudio" | "custom";
+  "openai" | "anthropic" | "gemini" | "openrouter" | "ollama" | "lmstudio" | "custom" | "ondevice";
 
 export const KIND_LABELS: Record<ProviderKind, string> = {
   openai: "OpenAI",
@@ -16,6 +16,7 @@ export const KIND_LABELS: Record<ProviderKind, string> = {
   ollama: "Ollama",
   lmstudio: "LM Studio",
   custom: "Other (OpenAI-compatible)",
+  ondevice: "On this phone",
 };
 
 export const KINDS = Object.keys(KIND_LABELS) as ProviderKind[];
@@ -23,7 +24,8 @@ export const KINDS = Object.keys(KIND_LABELS) as ProviderKind[];
 /** How a provider's key goes on the wire. */
 export type AuthStyle = "bearer" | "x-api-key" | "x-goog-api-key" | "none";
 
-type Format = "responses" | "chat" | "anthropic" | "gemini";
+// `ondevice` has no wire format: the OS runs the model (`onDevice.ts`, modules/axis-ondevice).
+type Format = "responses" | "chat" | "anthropic" | "gemini" | "ondevice";
 
 interface KindInfo {
   base: string;
@@ -61,6 +63,7 @@ const INFO: Record<ProviderKind, KindInfo> = {
   ollama: { base: "http://localhost:11434/v1", format: "chat", auth: "bearer", needsKey: false },
   lmstudio: { base: "http://localhost:1234/v1", format: "chat", auth: "bearer", needsKey: false },
   custom: { base: "", format: "chat", auth: "bearer", needsKey: false },
+  ondevice: { base: "", format: "ondevice", auth: "none", needsKey: false },
 };
 
 export interface ProviderConfig {
@@ -77,8 +80,11 @@ export const kindInfo = (kind: ProviderKind) => INFO[kind];
 export const defaultBase = (kind: ProviderKind) => INFO[kind].base;
 export const endpointOf = (p: ProviderConfig) => p.baseUrl.trim() || INFO[p.kind].base;
 export const needsKey = (p: ProviderConfig) => INFO[p.kind].needsKey;
+/** The phone's own model: no address, no key, no network. */
+export const isOnDevice = (p: { kind: ProviderKind }) => p.kind === "ondevice";
 
 export function uniqueId(kind: ProviderKind, taken: { id: string }[]): string {
+  if (kind === "ondevice") return kind; // there is only one
   if (!taken.some((p) => p.id === kind)) return kind;
   for (let i = 2; ; i++) if (!taken.some((p) => p.id === `${kind}-${i}`)) return `${kind}-${i}`;
 }
@@ -129,6 +135,8 @@ const geminiModel = (model: string) => `models/${model.replace(/^models\//, "")}
 /** The call for one completion. `hasKey` says whether a key is saved for the provider. */
 export function completionCall(p: ProviderConfig, hasKey: boolean, req: AiRequest): HttpCall {
   const { format, auth } = INFO[p.kind];
+  if (format === "ondevice")
+    throw new ProviderError("The phone's own model isn't called over HTTP.");
   const base = endpointOf(p);
   const key = hasKey ? { keyId: p.id, auth } : { keyId: null, auth: "none" as const };
   const system = req.messages.filter((m) => m.role === "system").map((m) => m.text);
@@ -191,6 +199,8 @@ export function completionCall(p: ProviderConfig, hasKey: boolean, req: AiReques
 /** The call that lists a provider's models (also the connection test). */
 export function modelsCall(p: ProviderConfig, hasKey: boolean): HttpCall {
   const { format, auth } = INFO[p.kind];
+  if (format === "ondevice")
+    throw new ProviderError("The phone's own model isn't called over HTTP.");
   const path =
     format === "anthropic"
       ? "models?limit=1000"
@@ -279,6 +289,8 @@ export function parseCompletion(kind: ProviderKind, body: unknown): Completion {
         usage: b.usage ? { input: num(u.input_tokens), output: num(u.output_tokens) } : undefined,
       };
     }
+    case "ondevice":
+      throw new ProviderError("The phone's own model doesn't answer over HTTP.");
     case "gemini": {
       const reason = str(obj(b.promptFeedback).blockReason);
       if (reason) throw new ProviderError(`prompt blocked by Gemini (${reason})`);

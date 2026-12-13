@@ -14,13 +14,15 @@ import { router, Stack, useFocusEffect } from "expo-router";
 import {
   defaultBase,
   endpointOf,
+  isOnDevice,
   KIND_LABELS,
   KINDS,
   needsKey,
   uniqueId,
   type ModelInfo,
 } from "../core/ai/providers";
-import { listModels } from "../core/ai/run";
+import { ON_DEVICE_ID, statusLine, type OnDeviceStatus } from "../core/ai/onDevice";
+import { listModels, onDeviceStatus } from "../core/ai/run";
 import {
   removeProvider,
   TASK_LABELS,
@@ -74,10 +76,46 @@ function useKeyOrigins(providers: PhoneProvider[]) {
   return [origins, refresh] as const;
 }
 
+const ON_DEVICE_PROBE: PhoneProvider = {
+  id: ON_DEVICE_ID,
+  kind: "ondevice",
+  name: "",
+  baseUrl: "",
+  enabled: true,
+  model: "",
+};
+
+/**
+ * Whether the phone's own model can run, checked when the screen comes into view and only
+ * if an on-device provider is set up and turned on (nothing is asked otherwise).
+ */
+function useOnDeviceStatus(providers: PhoneProvider[]) {
+  const [status, setStatus] = useState<OnDeviceStatus | undefined>();
+  const wanted = providers.some((p) => isOnDevice(p) && p.enabled);
+  const refresh = useCallback(() => {
+    let live = true;
+    void onDeviceStatus(aiTransport, wanted ? [ON_DEVICE_PROBE] : []).then((st) => {
+      if (live) setStatus(st);
+    });
+    return () => {
+      live = false;
+    };
+  }, [wanted]);
+  useFocusEffect(refresh);
+  return [status, setStatus, refresh] as const;
+}
+
+/** The model a provider would use, in words. */
+function modelLabel(p: PhoneProvider, chosen: string | undefined, onDevice?: OnDeviceStatus) {
+  if (isOnDevice(p)) return onDevice?.model || "the phone's own model";
+  return chosen || p.model || "no model chosen";
+}
+
 export function AiSettingsScreen() {
   const c = usePalette();
   const [settings, update] = useAiSettings();
   const [origins] = useKeyOrigins(settings.providers);
+  const [onDevice] = useOnDeviceStatus(settings.providers);
   const [log, setLog] = useState<LogEntry[]>(loadAiLog);
   const { showMenu, element } = useDialogs();
   useFocusEffect(useCallback(() => setLog(loadAiLog()), []));
@@ -85,7 +123,10 @@ export function AiSettingsScreen() {
   const add = () =>
     showMenu({
       title: "Add a provider",
-      actions: KINDS.map((kind) => ({
+      // The phone's own model can be added once.
+      actions: KINDS.filter(
+        (kind) => kind !== "ondevice" || !settings.providers.some((p) => p.id === ON_DEVICE_ID),
+      ).map((kind) => ({
         label: KIND_LABELS[kind],
         onPress: () => {
           const id = uniqueId(kind, loadAiSettings().providers);
@@ -112,7 +153,7 @@ export function AiSettingsScreen() {
         ...settings.providers
           .filter((p) => p.enabled)
           .map((p) => ({
-            label: `${p.name}${p.model ? ` · ${p.model}` : ""}`,
+            label: `${p.name}${isOnDevice(p) ? "" : p.model ? ` · ${p.model}` : ""}`,
             onPress: () =>
               update((s) => ({
                 ...s,
@@ -133,6 +174,7 @@ export function AiSettingsScreen() {
 
   const status = (p: PhoneProvider) => {
     if (!p.enabled) return "Turned off";
+    if (isOnDevice(p)) return onDevice ? statusLine(onDevice) : "Checking…";
     const key = origins.get(p.id);
     const endpoint = aiTransport.endpoint(endpointOf(p));
     if (endpoint.problem) return endpoint.problem;
@@ -181,9 +223,7 @@ export function AiSettingsScreen() {
               <Row
                 key={task}
                 label={TASK_LABELS[task]}
-                detail={
-                  p ? `${p.name} · ${choice?.model || p.model || "no model chosen"}` : "Not set"
-                }
+                detail={p ? `${p.name} · ${modelLabel(p, choice?.model, onDevice)}` : "Not set"}
                 onPress={() => chooseFor(task)}
               />
             );
@@ -263,6 +303,7 @@ export function AiProviderScreen({ id }: { id: string }) {
         <Stack.Screen options={{ title: "Provider" }} />
       </View>
     );
+  if (isOnDevice(p)) return <OnDeviceProviderScreen provider={p} />;
 
   const set = (patch: Partial<PhoneProvider>) =>
     update((x) => ({
@@ -437,6 +478,141 @@ export function AiProviderScreen({ id }: { id: string }) {
             noInput: true,
             onSubmit: async () => {
               await deleteKey(id);
+              update((x) => removeProvider(x, id));
+              router.back();
+            },
+          })
+        }
+        accessibilityRole="button"
+        style={{ marginTop: 18 }}
+      >
+        <Text style={[s.label, { color: c.danger }]}>Remove this provider</Text>
+      </Pressable>
+      {element}
+    </ScrollView>
+  );
+}
+
+/** The phone's own model: no address or key, just whether it can run here. */
+function OnDeviceProviderScreen({ provider: p }: { provider: PhoneProvider }) {
+  const c = usePalette();
+  const [settings, update] = useAiSettings();
+  const [status, setStatus, refresh] = useOnDeviceStatus(settings.providers);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState("");
+  const { ask, element } = useDialogs();
+  const id = p.id;
+  const fallback = settings.fallback.includes(id);
+  const set = (patch: Partial<PhoneProvider>) =>
+    update((x) => ({
+      ...x,
+      providers: x.providers.map((q) => (q.id === id ? { ...q, ...patch } : q)),
+    }));
+  const platformModel = Platform.OS === "ios" ? "apple-foundation" : "gemini-nano";
+  const engineName =
+    Platform.OS === "ios" ? "Apple's on-device model (Apple Intelligence)" : "Gemini Nano";
+
+  const download = async () => {
+    if (!aiTransport.onDevice) return;
+    setBusy(true);
+    setNote("");
+    try {
+      setStatus(await aiTransport.onDevice.download());
+    } catch (e) {
+      setNote(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const ready = status?.state === "available";
+  return (
+    <ScrollView style={{ backgroundColor: c.bg }} contentContainerStyle={s.body}>
+      <Stack.Screen options={{ title: p.name }} />
+      <Text style={[s.hint, { color: c.muted }]}>
+        Runs {engineName} on this phone. Notes never leave it, no key is needed and it works
+        offline. Notes marked “AI: local models only” may use it. The model is loaded only while a
+        request runs.
+      </Text>
+
+      <Text style={[s.section, { color: c.muted }]}>On this phone</Text>
+      <View style={[s.card, { backgroundColor: c.surface, borderColor: c.border }]}>
+        {!p.enabled ? (
+          <Text style={[s.hint, { color: c.muted }]}>
+            Turned off. Turn it on to check this phone.
+          </Text>
+        ) : status ? (
+          <>
+            <Text style={[s.label, { color: ready ? c.text : c.muted }]}>
+              {ready ? "Ready" : status.state === "unavailable" ? "Not available" : "Not ready yet"}
+            </Text>
+            <Text style={[s.hint, { color: c.muted }]}>{statusLine(status)}</Text>
+            {status.state === "unavailable" ? (
+              <Text style={[s.hint, { color: c.muted }]}>
+                The other providers still work. You can leave this turned on: it is skipped while
+                the phone can&apos;t run it.
+              </Text>
+            ) : null}
+          </>
+        ) : (
+          <ActivityIndicator color={c.accent} />
+        )}
+      </View>
+      {p.enabled && status?.state === "downloadable" ? (
+        <Button
+          label={busy ? "Downloading…" : "Download the model"}
+          onPress={() => void download()}
+          disabled={busy || !aiTransport.onDevice}
+        />
+      ) : null}
+      {busy ? (
+        <Text style={[s.hint, { color: c.muted }]}>
+          The phone downloads it once (it can be large); keep AXISNotes open.
+        </Text>
+      ) : null}
+      {p.enabled ? (
+        <Pressable onPress={refresh} accessibilityRole="button">
+          <Text style={[s.label, { color: c.accent }]}>Check again</Text>
+        </Pressable>
+      ) : null}
+      {note ? <Text style={[s.hint, { color: c.danger }]}>{note}</Text> : null}
+
+      <Text style={[s.section, { color: c.muted }]}>Vault rules</Text>
+      <Text style={[s.hint, { color: c.muted }]}>
+        In a folder&apos;s allowed models (ai.models, set on the desktop) this is “{ON_DEVICE_ID}/
+        {platformModel}”, or “{ON_DEVICE_ID}/*” for any phone&apos;s own model.
+      </Text>
+      {Platform.OS === "android" ? (
+        <Text style={[s.hint, { color: c.faint }]}>
+          Android runs it through Google&apos;s AICore and ML Kit, which may send Google usage
+          statistics (not your notes).
+        </Text>
+      ) : null}
+
+      <Text style={[s.section, { color: c.muted }]}>Use</Text>
+      <Toggle label="Turned on" value={p.enabled} onChange={(enabled) => set({ enabled })} />
+      <Toggle
+        label="Use as a fallback"
+        hint="Tried, in the order added, when the chosen provider fails. Each note's rules are checked again."
+        value={fallback}
+        onChange={(on) =>
+          update((x) => ({
+            ...x,
+            fallback: on
+              ? x.providers.map((q) => q.id).filter((q) => q === id || x.fallback.includes(q))
+              : x.fallback.filter((f) => f !== id),
+          }))
+        }
+      />
+      <Pressable
+        onPress={() =>
+          ask({
+            title: `Remove ${p.name}?`,
+            message: "The model stays on the phone; AXISNotes just stops using it.",
+            confirm: "Remove",
+            destructive: true,
+            noInput: true,
+            onSubmit: async () => {
               update((x) => removeProvider(x, id));
               router.back();
             },

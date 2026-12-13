@@ -11,8 +11,17 @@ import {
   type Source,
 } from "./gate";
 import {
+  NO_ON_DEVICE,
+  onDeviceRequest,
+  readStatus,
+  statusLine,
+  type OnDeviceRunner,
+  type OnDeviceStatus,
+} from "./onDevice";
+import {
   completionCall,
   endpointOf,
+  isOnDevice,
   errorMessage,
   modelsCall,
   parseCompletion,
@@ -34,6 +43,28 @@ export interface AiTransport {
   endpoint(url: string): EndpointInfo;
   keyOrigin(providerId: string): Promise<string | null>;
   send(call: HttpCall): Promise<{ status: number; body: string }>;
+  /** The phone's own model (modules/axis-ondevice); absent where there is none. */
+  onDevice?: OnDeviceRunner | null;
+}
+
+/**
+ * Whether the phone's own model can run now. Asked only when an on-device provider is
+ * turned on, so a phone that doesn't use it never touches the OS's model service.
+ */
+export async function onDeviceStatus(
+  transport: AiTransport,
+  providers: PhoneProvider[],
+): Promise<OnDeviceStatus | undefined> {
+  if (!providers.some((p) => p.enabled && isOnDevice(p))) return undefined;
+  if (!transport.onDevice) return NO_ON_DEVICE;
+  try {
+    return readStatus(await transport.onDevice.status());
+  } catch (e) {
+    return {
+      ...NO_ON_DEVICE,
+      detail: `The phone's own model couldn't be checked (${e instanceof Error ? e.message : String(e)}).`,
+    };
+  }
 }
 
 export interface Prepared {
@@ -80,6 +111,7 @@ export async function prepare(opts: {
       sources,
       endpoint: (url) => opts.transport.endpoint(url),
       keyOrigins: await keyOrigins(opts.transport, opts.settings.providers),
+      onDevice: await onDeviceStatus(opts.transport, opts.settings.providers),
     });
   } catch (e) {
     p = { ok: false, rule: "never", message: e instanceof Error ? e.message : String(e) };
@@ -162,6 +194,23 @@ async function complete(
   c: Candidate,
   req: Parameters<typeof completionCall>[2],
 ): Promise<Completion> {
+  if (isOnDevice(c.provider)) {
+    if (!transport.onDevice) throw new ProviderError(NO_ON_DEVICE.detail);
+    // The native side loads the model for this request and releases it afterwards.
+    const res = await transport.onDevice.generate(
+      onDeviceRequest(req.messages, req.maxOutputTokens),
+    );
+    const text = typeof res.text === "string" ? res.text : "";
+    if (!text.trim()) throw new ProviderError("The answer was empty.");
+    return {
+      text,
+      model: c.model,
+      usage:
+        typeof res.inputTokens === "number" && typeof res.outputTokens === "number"
+          ? { input: res.inputTokens, output: res.outputTokens }
+          : undefined,
+    };
+  }
   const res = await transport.send(completionCall(c.provider, c.withKey, req));
   const body = parseBody(res.body);
   if (res.status < 200 || res.status >= 300)
@@ -184,6 +233,11 @@ export async function listModels(
   transport: AiTransport,
   provider: PhoneProvider,
 ): Promise<ModelInfo[]> {
+  if (isOnDevice(provider)) {
+    const status = (await onDeviceStatus(transport, [{ ...provider, enabled: true }]))!;
+    if (status.state !== "available") throw new ProviderError(statusLine(status));
+    return [{ id: status.model, name: status.engine || status.model }];
+  }
   const endpoint = transport.endpoint(endpointOf(provider));
   if (endpoint.problem) throw new ProviderError(endpoint.problem);
   const origin = await transport.keyOrigin(provider.id).catch(() => null);

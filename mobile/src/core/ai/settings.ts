@@ -1,3 +1,4 @@
+import { ON_DEVICE_ID } from "./onDevice";
 import { KINDS, type ProviderConfig, type ProviderKind } from "./providers";
 
 // The phone's AI settings: per device, like the desktop's (vaults may be shared), and never
@@ -53,6 +54,9 @@ export function parseAiSettings(text: string): PhoneAiSettings {
     const id = str(o.id);
     const kind = str(o.kind) as ProviderKind;
     if (!id || seen.has(id) || !KINDS.includes(kind)) continue;
+    // `ondevice` names the phone's own model in vault allowlists, so only that provider
+    // may carry it, and it carries no other id.
+    if ((kind === "ondevice") !== (id === ON_DEVICE_ID)) continue;
     seen.add(id);
     providers.push({
       id,

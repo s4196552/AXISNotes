@@ -1,5 +1,6 @@
 import type { AiRule } from "@axis/ipc/types";
-import { endpointOf, needsKey, type ProviderConfig } from "./providers";
+import { NO_ON_DEVICE, unavailableReason, type OnDeviceStatus } from "./onDevice";
+import { endpointOf, isOnDevice, needsKey, type ProviderConfig } from "./providers";
 import { allows, allowlistsFor, ruleForNote, stricter, type VaultAiRules } from "./rules";
 import { KIND_LABELS } from "./providers";
 import type { AiTask, PhoneAiSettings, PhoneProvider } from "./settings";
@@ -17,6 +18,11 @@ export interface EndpointInfo {
   origin: string;
   /** Requests stay on this phone (localhost). Not proof of on-device inference. */
   local: boolean;
+  /**
+   * The model runs on this phone, in the OS (Gemini Nano, Apple's on-device model). Only
+   * the on-device provider is this: a localhost server could pass the request on.
+   */
+  onDevice?: boolean;
   /** Why the endpoint can't be used; empty when it can. */
   problem: string;
 }
@@ -41,7 +47,17 @@ export interface GateInput {
   endpoint: (url: string) => EndpointInfo;
   /** The origin each provider's saved key is bound to (absent: no key). */
   keyOrigins: Map<string, string>;
+  /** Whether the phone's own model can run now (absent: it can't). */
+  onDevice?: OnDeviceStatus;
 }
+
+/** Where the on-device provider's requests go: nowhere off the phone. */
+export const ON_DEVICE_ENDPOINT: EndpointInfo = {
+  origin: "ondevice:",
+  local: true,
+  onDevice: true,
+  problem: "",
+};
 
 const label = (p: ProviderConfig) => p.name || KIND_LABELS[p.kind];
 const notesLabel = (paths: string[]) =>
@@ -89,9 +105,32 @@ export function plan(input: GateInput): Plan {
 
   const candidates: Candidate[] = [];
   const skipped: string[] = [];
-  for (const { provider, model } of chain) {
-    const endpoint = input.endpoint(endpointOf(provider));
+  for (const { provider, model: chosenModel } of chain) {
     const name = label(provider);
+    if (isOnDevice(provider)) {
+      // No address, key or network. Its model is whatever the phone has, under one stable
+      // name per platform (onDevice.ts), so allowlists can name it.
+      const status = input.onDevice ?? NO_ON_DEVICE;
+      const why = unavailableReason(status);
+      if (why) {
+        skipped.push(`${name}: ${why}`);
+        continue;
+      }
+      const blocked = lists.find((l) => !allows(l.list, provider.id, status.model));
+      if (blocked) {
+        skipped.push(`${status.model} (${name}) isn't allowed for notes in “${blocked.at || "/"}”`);
+        continue;
+      }
+      candidates.push({
+        provider,
+        model: status.model,
+        endpoint: ON_DEVICE_ENDPOINT,
+        withKey: false,
+      });
+      continue;
+    }
+    const model = chosenModel;
+    const endpoint = input.endpoint(endpointOf(provider));
     if (endpoint.problem) {
       skipped.push(`${name}: ${endpoint.problem}`);
       continue;
@@ -148,6 +187,7 @@ export const estimateTokens = (text: string) => Math.ceil(text.length / 4);
 
 /** Where a candidate's request goes, in words. */
 export function destination(c: Candidate): string {
+  if (c.endpoint.onDevice) return "this phone's own model, offline";
   if (c.endpoint.local) return "a server on this phone";
   const host = c.endpoint.origin.replace(/^\w+:\/\//, "").replace(/:(443|80)$/, "");
   return `${host}, over the internet`;
