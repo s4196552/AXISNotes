@@ -246,6 +246,12 @@ body.filetree-drop-outside * {
   margin-left: 12px;
   color: var(--fg-muted);
 }
+.filetree-menu .menu-shortcut {
+  flex: none;
+  margin-left: 24px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
 .filetree-menu .menu-check {
   min-width: 1em;
   text-align: center;

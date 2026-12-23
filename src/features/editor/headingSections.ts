@@ -32,6 +32,7 @@ interface Structure {
   byTitleLine: Map<number, HeadingSection>;
   structural: Set<number>;
   callouts: CalloutBlock[];
+  fences: { first: number; last: number }[];
 }
 
 const cache = new WeakMap<Text, Structure>();
@@ -52,6 +53,7 @@ function structure(state: EditorState): Structure {
   const byTitleLine = new Map<number, HeadingSection>();
   const structural = new Set<number>();
   const stack: HeadingSection[] = [];
+  const fences: { first: number; last: number }[] = [];
   let fence: { marker: string; depth: number } | null = null;
   let comment = false;
   let start = 1;
@@ -85,6 +87,8 @@ function structure(state: EditorState): Structure {
     if (fence && depth < fence.depth) fence = null;
     const f = FENCE.exec(unquoted);
     if (fence) {
+      // Code in a quote or callout is part of that; its own block otherwise.
+      if (fence.depth === 0) fences[fences.length - 1]!.last = n;
       if (
         f &&
         depth === fence.depth &&
@@ -105,6 +109,7 @@ function structure(state: EditorState): Structure {
     }
     if (f && !(f[1]![0] === "`" && f[2]!.includes("`"))) {
       fence = { marker: f[1]!, depth };
+      if (depth === 0) fences.push({ first: n, last: n });
       continue;
     }
     structural.add(n);
@@ -162,7 +167,7 @@ function structure(state: EditorState): Structure {
     callouts.push({ first: n, last, head });
     n = last;
   }
-  const result = { headings, byLine, byTitleLine, structural, callouts };
+  const result = { headings, byLine, byTitleLine, structural, callouts, fences };
   cache.set(doc, result);
   return result;
 }
@@ -178,3 +183,6 @@ export const structuralLine = (state: EditorState, line: number) =>
 /** Every callout and toggle in the note, in order, outside code. */
 export const calloutBlocks = (state: EditorState): readonly CalloutBlock[] =>
   structure(state).callouts;
+/** Every fenced code block outside quotes and callouts, fences included, in order. */
+export const codeFences = (state: EditorState): readonly { first: number; last: number }[] =>
+  structure(state).fences;

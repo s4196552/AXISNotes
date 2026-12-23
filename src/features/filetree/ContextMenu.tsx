@@ -126,6 +126,8 @@ export function MenuItem(props: {
   danger?: boolean;
   /** For a choice among several (AI access): this one is the current one. */
   checked?: boolean;
+  /** The keys that do the same, shown at the right. */
+  shortcut?: string;
   onClick(): void;
 }) {
   const level = useContext(LevelContext);
@@ -145,6 +147,11 @@ export function MenuItem(props: {
     >
       <props.icon size={16} className="menu-icon" aria-hidden />
       <span className="menu-label">{props.label}</span>
+      {props.shortcut && (
+        <span className="menu-shortcut" aria-hidden>
+          {props.shortcut}
+        </span>
+      )}
       {radio && (
         <span className="menu-check" aria-hidden>
           {props.checked ? "✓" : ""}

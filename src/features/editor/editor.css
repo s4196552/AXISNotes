@@ -2179,6 +2179,22 @@ img.cm-image-invert {
 .cm-editor > .cm-scroller > .cm-selectionLayer {
   display: none;
 }
+/* Blocks selected as whole blocks (T-355, blockSelection.ts): a tinted box over each one,
+   in place of the text selection and the cursor. */
+.cm-blockSelected {
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.cm-editor.cm-blocks-selected .cm-line::selection,
+.cm-editor.cm-blocks-selected .cm-line ::selection {
+  background-color: transparent !important;
+}
+.cm-editor.cm-blocks-selected .cm-blurredSelection {
+  background-color: transparent;
+}
+.cm-editor.cm-blocks-selected > .cm-scroller > .cm-cursorLayer {
+  display: none;
+}
 /* While the editor isn't focused, the browser's selection is elsewhere (the AI chat, the
    search box), so the selected text is marked instead (T-305, blurredSelection.ts), a
    little lighter, as an inactive selection. */

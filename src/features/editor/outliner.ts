@@ -1,6 +1,12 @@
 import { foldService } from "@codemirror/language";
 import type { EditorState, Line, Text, TransactionSpec } from "@codemirror/state";
-import { calloutBlocks, headingSectionAt, headingTitleAt, structuralLine } from "./headingSections";
+import {
+  calloutBlocks,
+  codeFences,
+  headingSectionAt,
+  headingTitleAt,
+  structuralLine,
+} from "./headingSections";
 import { tableSpanAt } from "./tableSpans";
 
 // Outliner operations on plain Markdown: list items (with their nested children) and
@@ -95,6 +101,9 @@ export function blockAt(state: EditorState, lineNo: number): Block | null {
 
 /** The unit selected or moved by a line handle. It shares the folding boundaries. */
 export function handledBlockAt(state: EditorState, lineNo: number) {
+  // A code block moves as one block.
+  const code = codeFences(state).find((f) => f.first === lineNo);
+  if (code) return { ...code, insertAfter: code.last };
   if (!structuralLine(state, lineNo)) return null;
   // A table moves as one block (its lines show as one table: tables.ts).
   const table = tableSpanAt(state, lineNo);

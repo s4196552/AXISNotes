@@ -15,6 +15,7 @@ import {
   foldEffect,
   unfoldEffect,
 } from "@codemirror/language";
+import { blockSelectionField } from "./blockSelectionState";
 import { calloutBlocks, headingSectionAt, headingSections, TOGGLE_HEAD } from "./headingSections";
 import { listFoldRange, listItemSpans } from "./outliner";
 export { TOGGLE_HEAD } from "./headingSections";
@@ -369,10 +370,14 @@ interface ToggleState {
 
 /** Closed toggles hide their inside, unless the selection is in it (e.g. after a search). */
 function fold(state: EditorState, toggles: Toggle[]): ToggleState {
+  // Selected as a whole block (T-355), it stays closed.
+  const blocks = !!state.field(blockSelectionField, false);
+  const opens = (r: { from: number; to: number }, t: Toggle) =>
+    r.to > t.to && r.from <= t.bodyTo && !(blocks && r.from <= t.from && r.to >= t.bodyTo);
   const sel = state.selection.ranges;
   const ranges = toggles
     .filter((t) => !t.open && t.bodyTo > t.to)
-    .filter((t) => !sel.some((r) => r.to > t.to && r.from <= t.bodyTo))
+    .filter((t) => !sel.some((r) => opens(r, t)))
     .map((t) => ({ from: t.to, to: t.bodyTo }));
   // Keep only outer ranges when persisted toggle headings are nested.
   const merged: { from: number; to: number }[] = [];
