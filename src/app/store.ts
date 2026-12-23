@@ -544,7 +544,9 @@ export const useAppStore = create<AppState>((set, get) => ({
   notify(message) {
     if (noticeTimer) clearTimeout(noticeTimer);
     set({ notice: message });
-    noticeTimer = setTimeout(() => set({ notice: null }), 3000);
+    // Long messages stay long enough to read.
+    const ms = Math.min(12_000, 3000 + Math.max(0, message.length - 40) * 70);
+    noticeTimer = setTimeout(() => set({ notice: null }), ms);
   },
 }));
 

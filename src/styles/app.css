@@ -465,11 +465,23 @@ body.pointer-dragging * {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 16px;
   padding: 0 10px;
   font-size: 12px;
+  white-space: nowrap;
   color: var(--fg-muted);
   border-top: 1px solid var(--border);
   background: var(--bg-sidebar);
+}
+/* A long file name gives way to a message before the message is cut. */
+.statusbar-path,
+.notice {
+  overflow: hidden;
+  min-width: 0;
+  text-overflow: ellipsis;
+}
+.statusbar-path {
+  flex-shrink: 4;
 }
 .notice {
   color: var(--accent);

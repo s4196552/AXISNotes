@@ -84,6 +84,41 @@ const SEEDS: Record<string, (dir: string) => void> = {
     fs.writeFileSync(path.join(dir, "dot.png"), DOT_PNG);
     write(dir, "Paste here.md", "# Paste here\n\nScreenshot:");
   },
+  convert(dir) {
+    write(
+      dir,
+      "School/Cells.md",
+      "# Cells\n\nEvery living thing is made of **cells**.\n\n- Plant\n  - Has a wall\n- [x] Animal\n\n| Part | Job |\n| --- | --- |\n| Wall | Protects |\n\n![[dot.png|40]]\n",
+    );
+    fs.writeFileSync(path.join(dir, "dot.png"), DOT_PNG);
+    write(
+      dir,
+      "Private/Sketch.axcanvas",
+      JSON.stringify({
+        type: "excalidraw",
+        version: 2,
+        source: "axis",
+        elements: [
+          { id: "i1", type: "image", x: 0, y: 0, width: 64, height: 64, fileId: "f1" },
+          { id: "t1", type: "text", x: 0, y: 128, width: 90, height: 25, text: "• Buy milk" },
+        ],
+        appState: {},
+        files: {
+          f1: {
+            id: "f1",
+            mimeType: "image/png",
+            dataURL: `data:image/png;base64,${DOT_PNG.toString("base64")}`,
+            created: 1,
+          },
+        },
+      }),
+    );
+    write(
+      dir,
+      ".axisnotes/config.json",
+      JSON.stringify({ ai: { folders: { Private: "never" }, models: {} } }),
+    );
+  },
   dashboard(dir) {
     const now = new Date();
     const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()]

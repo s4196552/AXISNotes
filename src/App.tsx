@@ -319,13 +319,17 @@ export default function App() {
       {noteWindow === null && <CaptureShortcut />}
       {noteWindow === null && <TaskReminders />}
       <footer className="statusbar">
-        <span>{activePath ?? ""}</span>
+        <span className="statusbar-path">{activePath ?? ""}</span>
         {indexing && (
           <span className="muted" role="status">
             Indexing notes… {indexing.done.toLocaleString()} of {indexing.total.toLocaleString()}
           </span>
         )}
-        {notice && !error && <span className="notice">{notice}</span>}
+        {notice && !error && (
+          <span className="notice" title={notice}>
+            {notice}
+          </span>
+        )}
         <RunningTimer />
         {error && (
           <span className="error" role="alert">
