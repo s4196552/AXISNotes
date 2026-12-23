@@ -105,7 +105,7 @@ export interface QuickCommandConfig {
   runCommand(id: string): void;
   /** Commands that do something else here (a table in a freeform is one of its own), by id. */
   replace?: Readonly<Record<string, () => void>>;
-  /** Leave out the skills, whose answers need room. */
+  /** Leave out the skills, which read the note they are run in. */
   noSkills?: boolean;
 }
 

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { AnswerText } from "./AnswerText";
 
@@ -99,5 +99,20 @@ describe("Markdown answers", () => {
     expect(h.followLink).toHaveBeenLastCalledWith("Bio|Known", "Bio.md", { newTab: true });
     fireEvent.click(screen.getByRole("button", { name: "Known" }));
     expect(onFollow).toHaveBeenCalled();
+  });
+
+  it("sets formulas and icons in the text, and leaves prices alone", async () => {
+    const { container } = render(
+      <AnswerText
+        from="Bio.md"
+        text={"Area $\\pi r^2$ and $$x$$, `$code$`, $5 and $10 ![Star](<lucide:Star>) ![[Pic.png]]"}
+      />,
+    );
+    await waitFor(() => expect(container.querySelectorAll(".katex")).toHaveLength(2));
+    expect(container.querySelector("[role=math]")).toHaveAttribute("aria-label", "\\pi r^2");
+    expect(container.querySelector("code")).toHaveTextContent("$code$");
+    expect(container).toHaveTextContent("$5 and $10");
+    expect(container.querySelector('[aria-label="Star"] svg')).not.toBeNull();
+    expect(container.querySelector("img")).toBeNull();
   });
 });

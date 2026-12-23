@@ -93,7 +93,7 @@ export default function CellEditor(props: CellEditorProps) {
     return quickCommandConfig.of({
       ...c,
       disabled: [...c.disabled, ...leaveOut],
-      noSkills: props.inTable,
+      noSkills: true,
       replace: Object.fromEntries(
         FREEFORM_COMMANDS.map((id) => [
           id,

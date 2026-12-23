@@ -453,7 +453,12 @@ const textWidth = (text: string) =>
 
 /** Everything on the board, or null when it is empty. `drawn` counts text at about its drawn
  *  size, else as the one cell that holds it. */
-export function contentBounds(board: Board, drawn = false): Rect | null {
+export function contentBounds(
+  board: Board,
+  drawn = false,
+  /** The cells a text takes when drawn, where that isn't plain from the text. */
+  sizeOf?: (text: string) => { w: number; h: number } | null,
+): Rect | null {
   let out: Rect | null = null;
   const add = (c: number, r: number, w: number, h: number) => {
     out = out
@@ -467,7 +472,9 @@ export function contentBounds(board: Board, drawn = false): Rect | null {
   };
   for (const [k, text] of Object.entries(board.cells)) {
     const p = parseKey(k)!;
-    if (drawn) add(p.c, p.r, Math.min(40, textWidth(text)), text.split("\n").length);
+    const size = drawn && sizeOf?.(text);
+    if (size) add(p.c, p.r, size.w, size.h);
+    else if (drawn) add(p.c, p.r, Math.min(40, textWidth(text)), text.split("\n").length);
     else add(p.c, p.r, 1, 1);
   }
   for (const i of board.items) add(i.c, i.r, i.w, i.h);

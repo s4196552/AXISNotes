@@ -106,7 +106,7 @@ const DIGIT = /\d/;
  * closing `$` isn't followed by a digit, so `$5 and $10` stays text. The first unescaped
  * `$` decides; the span stays on one line.
  */
-function closeInline(masked: string, start: number): number {
+export function closeInline(masked: string, start: number): number {
   const first = masked[start];
   if (first === undefined || first === "$" || SPACE.test(first)) return -1;
   for (let j = start; j < masked.length; j++) {

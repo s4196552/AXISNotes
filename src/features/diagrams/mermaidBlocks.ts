@@ -8,7 +8,7 @@ import {
   type ViewUpdate,
   WidgetType,
 } from "@codemirror/view";
-import { isDarkTheme, renderMermaid } from "./mermaid";
+import { isDarkAt, renderMermaid } from "./mermaid";
 import { diagramWidth, isMermaidInfo, setDiagramWidth } from "./mermaidInfo";
 import { resizeDiagram } from "./resizeDiagram";
 import { linkHost } from "../editor/links";
@@ -172,7 +172,7 @@ class MermaidWidget extends WidgetType {
       }
       view.requestMeasure();
     };
-    const dark = isDarkTheme();
+    const dark = isDarkAt(view.dom);
     const key = `${dark}\n${this.code}`;
     const cached = cache.get(key);
     if (cached) show(cached);

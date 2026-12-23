@@ -9,7 +9,7 @@ import {
   shownCells,
   tableColLeft,
 } from "../../lib/board";
-import { richKind } from "./richText";
+import { isBlock } from "./richText";
 import { headingLevel, plainLabel } from "./textFormat";
 
 // Zoomed far out, a freeform shows thousands of cells whose text is only a few pixels high.
@@ -65,7 +65,7 @@ export function FarText(props: {
     let last = "";
     for (const cell of cells) {
       if (`${cell.c},${cell.r}` === skip || (lifted && inRect(cell, lifted))) continue;
-      if (skipBlocks && richKind(cell.text) === "block") continue;
+      if (skipBlocks && isBlock(cell.text)) continue;
       write(cell.text, cell.c, cell.r, cell.span, Math.min(3, headingLevel(cell.text)));
     }
     for (const t of items) {

@@ -26,7 +26,7 @@ import { allCommands } from "../commands/registry";
 import CellEditor from "./CellEditor";
 import { box, isPlain } from "./drawing";
 import { RichCell } from "./RichCell";
-import { richKind } from "./richText";
+import { BLOCK_WIDTH, isBlock } from "./richText";
 
 // What a freeform draws (T-354). Each layer, cell, item and table row is memoized and gets
 // only what it shows, so scrolling, selecting, dragging and typing redraw the few things
@@ -78,9 +78,7 @@ const CellText = memo(function CellText(props: {
   inTable?: boolean;
 }) {
   const { text, from } = props;
-  const rich = richKind(text);
-  if (rich && !(rich === "block" && props.inTable))
-    return <RichCell text={text} from={from} wrap={rich === "block"} />;
+  if (!props.inTable && isBlock(text)) return <RichCell text={text} from={from} />;
   if (!isPlain(text)) return <AnswerText text={text} from={from} />;
   return (
     <div className="answer-text">
@@ -90,7 +88,7 @@ const CellText = memo(function CellText(props: {
 });
 
 /** How wide a diagram, card or embed is: the room there is, but neither tiny nor huge. */
-const blockSpan = (span: number) => Math.max(6, Math.min(span, 14));
+const blockSpan = (span: number) => Math.max(6, Math.min(span, BLOCK_WIDTH));
 
 const CellView = memo(function CellView(props: {
   c: number;
@@ -101,7 +99,7 @@ const CellView = memo(function CellView(props: {
   focused: boolean;
 }) {
   const { c, r } = props;
-  const block = richKind(props.text) === "block";
+  const block = isBlock(props.text);
   return (
     <div
       className={`board-cell${block ? " block" : ""}${props.focused ? " focused" : ""}`}
@@ -139,7 +137,7 @@ export const CellsLayer = memo(function CellsLayer(props: {
       {cells.map((cell) => {
         const k = `${cell.c},${cell.r}`;
         if (k === props.skip) return null;
-        if (props.blocksOnly && richKind(cell.text) !== "block") return null;
+        if (props.blocksOnly && !isBlock(cell.text)) return null;
         if (lifted && inRect(cell, lifted)) return null;
         if (only && !inRect(cell, only)) return null;
         return <CellView key={k} {...cell} from={props.path} focused={k === props.focus} />;

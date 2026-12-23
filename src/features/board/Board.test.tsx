@@ -493,6 +493,21 @@ describe("Freeform", () => {
     expect(screen.getByLabelText("Cell text")).toHaveValue("# Typed");
   });
 
+  it("shows several lines in the text bar without letting it join them", async () => {
+    await open();
+    fireEvent.keyDown(body(), { key: "ArrowDown" });
+    fireEvent.keyDown(body(), { key: "F2" });
+    const { input, view } = editing("Edit A2");
+    write(view, "> [!tip] One\n> two");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(address()).toBe("A2"); // the callout reaches over A3
+    const bar = screen.getByLabelText("Cell text");
+    expect(bar).toHaveValue("> [!tip] One ↵ > two");
+    expect(bar).toHaveAttribute("readonly");
+    fireEvent.focus(bar);
+    expect(document.querySelector(".board-edit")).toBeNull();
+  });
+
   it("draws diagrams, cards and callouts as a note does", async () => {
     const cards = "```flashcards\nQ: Cell?\nA: Unit of life\n```";
     h.b = createMemoryBackend({
@@ -509,6 +524,11 @@ describe("Freeform", () => {
     });
     await open();
     expect(document.querySelector('[data-cell="0,0"] .board-rich')).toBeNull();
+    expect(cell("0,20").querySelector(".board-rich")).toBeNull();
+    await waitFor(() => expect(cell("0,20").querySelector(".katex")).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelectorAll(".board-rich .cm-editor")).toHaveLength(2),
+    );
     for (const k of ["0,2", "0,8"])
       expect(
         document.querySelector(`[data-cell="${k}"].block .board-rich .cm-editor`),

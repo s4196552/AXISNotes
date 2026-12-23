@@ -1,12 +1,22 @@
 import { describe, expect, it } from "vitest";
 import { contrast } from "../../app/appColors";
 import { BACKGROUNDS, backgroundVars } from "./background";
-import { linesOf, richKind } from "./richText";
+import { isBlock, linesOf } from "./richText";
 
-describe("richKind", () => {
-  it("leaves plain and simple Markdown to the light drawing", () => {
-    for (const t of ["Plain", "# Heading!", "- [ ] task", "`code`", "a $5 and $10 note", "> quote"])
-      expect(richKind(t), t).toBe(false);
+describe("isBlock", () => {
+  it("leaves what fits in a line of text to the light drawing", () => {
+    for (const t of [
+      "Plain",
+      "# Heading!",
+      "- [ ] task",
+      "`code`",
+      "a $5 and $10 note",
+      "> quote",
+      "Area $x^2$",
+      "see $$y$$",
+      "![Rocket](<lucide:Rocket>) Launch",
+    ])
+      expect(isBlock(t), t).toBe(false);
   });
   it("finds what only a note's rendering can draw", () => {
     for (const t of [
@@ -16,9 +26,7 @@ describe("richKind", () => {
       "![](a.png)",
       "$$\nx^2\n$$",
     ])
-      expect(richKind(t), t).toBe("block");
-    expect(richKind("Area $x^2$")).toBe("inline");
-    expect(richKind("![Rocket](<lucide:Rocket>) Launch")).toBe("inline");
+      expect(isBlock(t), t).toBe(true);
     expect(linesOf("![[Plan]]")).toBeGreaterThan(1);
     expect(linesOf("Plain")).toBe(1);
   });

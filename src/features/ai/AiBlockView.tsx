@@ -190,7 +190,8 @@ export function AiBlock({ id, path, view }: AiBlockProps) {
       attach: cur.useNote ? [path] : [],
       // Follow-ups re-send earlier answers: hold them to those answers' rule.
       ...(cur.turns?.length && cur.convRule ? { atLeast: cur.convRule } : {}),
-      sources: sel ? [path] : [],
+      // Asked from a freeform's cell, the freeform's AI rule always holds.
+      sources: sel || !isNotePath(path) ? [path] : [],
     };
   };
   const request = useMemo(

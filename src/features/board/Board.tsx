@@ -97,11 +97,11 @@ import { STATUS_TEXT, useFileDocument } from "../files/useFileDocument";
 import { currentVault } from "../files/unsavedWork";
 import { COMMAND_MENU_EVENT, getCellEditor } from "../editor/activeEditor";
 import { openCommandMenu } from "../editor/quickCommands";
-import { useBackgroundStyle } from "./background";
+import { Scheme, schemeOf, useBackgroundStyle } from "./background";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { BoardMenu } from "./BoardMenu";
 import CellEditor from "./CellEditor";
-import { linesOf, richKind } from "./richText";
+import { blockSize, linesOf, isBlock } from "./richText";
 import { ItemPanel } from "./ItemPanel";
 import { box } from "./drawing";
 import { FarText } from "./FarText";
@@ -402,7 +402,7 @@ export function Board({ path }: { path: string }) {
 
   /** Zoom and scroll so that everything is on screen (never closer than 100%). */
   const showAll = () => {
-    const b = contentBounds(board, true);
+    const b = contentBounds(board, true, blockSize);
     if (!b) return setView(HOME);
     const w = (b.c1 - b.c0 + 3) * CELL;
     const h = (b.r1 - b.r0 + 3) * CELL;
@@ -455,10 +455,7 @@ export function Board({ path }: { path: string }) {
     });
 
   const index = useMemo(() => indexCells(board.cells, linesOf), [board.cells]);
-  const blocks = useMemo(
-    () => index.tall.filter((t) => richKind(t.text) === "block").length,
-    [index],
-  );
+  const blocks = useMemo(() => index.tall.filter((t) => isBlock(t.text)).length, [index]);
   const itemById = (id: string) => board.items.find((i) => i.id === id);
   const selItem = sel.kind === "item" ? itemById(sel.id) : undefined;
   const focusCell: Pos =
@@ -1351,6 +1348,7 @@ export function Board({ path }: { path: string }) {
   const panelItem = panelFor ? itemById(panelFor) : undefined;
   const barTarget = target();
   const barValue = edit ? edit.value : barTarget ? rawOf(barTarget) : "";
+  const barLines = barValue.includes("\n");
   const isEmpty = !board.items.length && !Object.keys(board.cells).length;
   const address = area
     ? `${cellName({ c: area.c0, r: area.r0 })}:${cellName({ c: area.c1, r: area.r1 })}`
@@ -1443,10 +1441,11 @@ export function Board({ path }: { path: string }) {
           className="board-bar-input"
           aria-label="Cell text"
           placeholder={barTarget ? "Type Markdown…" : ""}
-          value={barValue}
-          readOnly={readOnly || !barTarget}
+          // One line can't hold several: those are edited in their cell.
+          value={barLines ? barValue.replace(/\n/g, " ↵ ") : barValue}
+          readOnly={readOnly || !barTarget || barLines}
           onFocus={() => {
-            if (!edit) beginEdit(undefined, "bar", false);
+            if (!edit && !barLines) beginEdit(undefined, "bar", false);
           }}
           onChange={(e) => rewrite(e.target.value)}
           onKeyDown={(e) => {
@@ -1516,91 +1515,93 @@ export function Board({ path }: { path: string }) {
               skipBlocks={farBlocks}
             />
           )}
-          <div className={`board-plane${far ? " far" : ""}`} style={plane}>
-            <div ref={hoverRef} className="board-hover" aria-hidden />
-            {(!far || farBlocks) && (
-              <CellsLayer
-                blocksOnly={far}
-                index={index}
-                items={board.items}
-                visible={visible}
-                path={path}
-                focus={focusKey}
-                skip={editingKey}
-                lifted={lifted}
-              />
-            )}
-
-            {range && !drag && (far || !focusHasText) && !editingKey && (
-              <div
-                className={`board-range${area ? " area" : ""}`}
-                style={box(range.c0, range.r0, range.c1 - range.c0 + 1, range.r1 - range.r0 + 1)}
-              >
-                <div
-                  className="board-focus"
-                  style={box(
-                    sel.kind === "cells" ? sel.anchor.c - range.c0 : 0,
-                    sel.kind === "cells" ? sel.anchor.r - range.r0 : 0,
-                  )}
-                />
-              </div>
-            )}
-
-            <ItemsLayer
-              items={board.items}
-              visible={visible}
-              path={path}
-              readOnly={readOnly}
-              selected={sel.kind === "item" ? sel : null}
-              far={far}
-              area={area}
-              moving={moving}
-              edit={edit?.table ? edit : null}
-              on={on}
-            />
-
-            {landing && <div className="board-landing" style={landing} />}
-            {drag && lifted && (
-              <div
-                className="board-lifted"
-                style={{ transform: `translate(${drag.dx}px, ${drag.dy}px)` }}
-              >
+          <Scheme value={schemeOf(board.background)}>
+            <div className={`board-plane${far ? " far" : ""}`} style={plane}>
+              <div ref={hoverRef} className="board-hover" aria-hidden />
+              {(!far || farBlocks) && (
                 <CellsLayer
+                  blocksOnly={far}
                   index={index}
                   items={board.items}
                   visible={visible}
                   path={path}
                   focus={focusKey}
-                  skip={null}
-                  only={lifted}
+                  skip={editingKey}
+                  lifted={lifted}
                 />
-              </div>
-            )}
+              )}
 
-            {editingCell && edit && (
-              <div
-                className="board-edit-at"
-                style={{ left: editingCell.c * CELL, top: editingCell.r * CELL }}
-              >
-                <CellEditor
-                  key={editingKey}
-                  className={`board-edit h${headingLevel(edit.value)}`}
-                  label={`Edit ${cellName(editingCell)}`}
-                  path={path}
-                  cellId={editingKey!}
-                  value={edit.value}
-                  rev={edit.rev ?? 0}
-                  autoFocus={edit.from === "cell"}
-                  menu={edit.menu}
-                  onChange={on.editText}
-                  onKey={on.editKey}
-                  onLeave={(text, forGood) => edit.from === "cell" && on.editLeave(text, forGood)}
-                  onCommand={on.editCommand}
-                  onPasteFiles={on.editFiles}
-                />
-              </div>
-            )}
-          </div>
+              {range && !drag && (far || !focusHasText) && !editingKey && (
+                <div
+                  className={`board-range${area ? " area" : ""}`}
+                  style={box(range.c0, range.r0, range.c1 - range.c0 + 1, range.r1 - range.r0 + 1)}
+                >
+                  <div
+                    className="board-focus"
+                    style={box(
+                      sel.kind === "cells" ? sel.anchor.c - range.c0 : 0,
+                      sel.kind === "cells" ? sel.anchor.r - range.r0 : 0,
+                    )}
+                  />
+                </div>
+              )}
+
+              <ItemsLayer
+                items={board.items}
+                visible={visible}
+                path={path}
+                readOnly={readOnly}
+                selected={sel.kind === "item" ? sel : null}
+                far={far}
+                area={area}
+                moving={moving}
+                edit={edit?.table ? edit : null}
+                on={on}
+              />
+
+              {landing && <div className="board-landing" style={landing} />}
+              {drag && lifted && (
+                <div
+                  className="board-lifted"
+                  style={{ transform: `translate(${drag.dx}px, ${drag.dy}px)` }}
+                >
+                  <CellsLayer
+                    index={index}
+                    items={board.items}
+                    visible={visible}
+                    path={path}
+                    focus={focusKey}
+                    skip={null}
+                    only={lifted}
+                  />
+                </div>
+              )}
+
+              {editingCell && edit && (
+                <div
+                  className="board-edit-at"
+                  style={{ left: editingCell.c * CELL, top: editingCell.r * CELL }}
+                >
+                  <CellEditor
+                    key={editingKey}
+                    className={`board-edit h${headingLevel(edit.value)}`}
+                    label={`Edit ${cellName(editingCell)}`}
+                    path={path}
+                    cellId={editingKey!}
+                    value={edit.value}
+                    rev={edit.rev ?? 0}
+                    autoFocus={edit.from === "cell"}
+                    menu={edit.menu}
+                    onChange={on.editText}
+                    onKey={on.editKey}
+                    onLeave={(text, forGood) => edit.from === "cell" && on.editLeave(text, forGood)}
+                    onCommand={on.editCommand}
+                    onPasteFiles={on.editFiles}
+                  />
+                </div>
+              )}
+            </div>
+          </Scheme>
 
           {isEmpty && !edit && file.text !== null && !readOnly && (
             <div className="board-empty">
@@ -1752,7 +1753,8 @@ export function Board({ path }: { path: string }) {
       return true;
     };
     if (e.ctrlKey || e.metaKey) return false;
-    if (e.key === "Enter") return done(() => step(0, 1));
+    // A diagram or card reaches over the cells below it, so the selection stays on it.
+    if (e.key === "Enter") return done(() => (edit.cell && isBlock(text) ? undefined : step(0, 1)));
     if (e.key === "Tab") return done(() => tab(e.shiftKey ? -1 : 1));
     if (e.key === "Escape") {
       cancelEdit();

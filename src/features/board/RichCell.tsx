@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useContext, useLayoutEffect, useRef } from "react";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { languages } from "@codemirror/language-data";
 import { EditorState } from "@codemirror/state";
@@ -19,23 +19,48 @@ import { isKnownTarget } from "../editor/targets";
 import { axisTheme } from "../editor/theme";
 import { toggles } from "../editor/toggles";
 import { studyBlocks } from "../studyBlocks/studyBlocks";
+import { Scheme } from "./background";
 import "../editor/editor.css";
 
-/** Cell text drawn as a note draws it: diagrams, study cards, embeds, callouts, math. It is
- *  only shown; a double-click on the cell edits the text. `wrap` for text with a width of
- *  its own, rather than one line as long as it is. */
-export function RichCell({ text, from, wrap }: { text: string; from: string; wrap: boolean }) {
+const waiting: (() => void)[] = [];
+const channel = new MessageChannel();
+const TURN_MS = 8;
+
+/** Do the work soon but not all at once, so a screen full of diagrams and cards fills in
+ *  while the board still scrolls. Never from inside a React effect, which their widgets
+ *  couldn't render in. */
+function inTurn(work: () => void) {
+  if (waiting.push(work) === 1) channel.port2.postMessage(null);
+}
+channel.port1.onmessage = () => {
+  const start = performance.now();
+  while (waiting.length && performance.now() - start < TURN_MS) {
+    try {
+      waiting[0]!();
+    } catch (e) {
+      reportError(e); // one cell that fails doesn't hold up the others
+    }
+    waiting.shift();
+  }
+  if (waiting.length) channel.port2.postMessage(null);
+};
+
+/** Cell text drawn as a note draws it: diagrams, study cards, embeds, callouts, code. It is
+ *  only shown; a double-click on the cell edits the text. */
+export function RichCell({ text, from }: { text: string; from: string }) {
   const host = useRef<HTMLDivElement>(null);
   const editor = useRef<EditorView | null>(null);
   const shown = useRef(text);
+  // Diagrams are drawn for a light or a dark background: again when that changes.
+  const scheme = useContext(Scheme);
 
   useLayoutEffect(() => {
     let gone = false;
     // Its widgets render with React at once, which can't be done from inside an effect.
-    queueMicrotask(() => {
+    inTurn(() => {
       if (gone) return;
       const store = useAppStore.getState;
-      editor.current = new EditorView({
+      const view = new EditorView({
         parent: host.current!,
         state: EditorState.create({
           doc: shown.current,
@@ -43,7 +68,7 @@ export function RichCell({ text, from, wrap }: { text: string; from: string; wra
             EditorState.readOnly.of(true),
             EditorView.editable.of(false),
             showOnly.of(true),
-            wrap ? EditorView.lineWrapping : [],
+            EditorView.lineWrapping,
             markdown({ base: markdownLanguage, codeLanguages: languages }),
             livePreview,
             inlineCodeLanguage,
@@ -65,17 +90,20 @@ export function RichCell({ text, from, wrap }: { text: string; from: string; wra
           ],
         }),
       });
+      // React may have moved on while the widgets rendered.
+      if (gone) view.destroy();
+      else editor.current = view;
     });
     return () => {
       gone = true;
       editor.current?.destroy();
       editor.current = null;
     };
-  }, [from, wrap]);
+  }, [from, scheme]);
 
   useLayoutEffect(() => {
     shown.current = text;
-    queueMicrotask(() => {
+    inTurn(() => {
       const view = editor.current;
       if (view && view.state.doc.toString() !== shown.current)
         view.dispatch({

@@ -1,5 +1,5 @@
-import { type CSSProperties, useEffect, useMemo, useState } from "react";
-import { autoText, surface } from "../../app/appColors";
+import { createContext, type CSSProperties, useEffect, useMemo, useState } from "react";
+import { autoText, isLight, mix, surface } from "../../app/appColors";
 import { onThemeChange } from "../../app/appearance";
 import { ensureContrast, MIN_LARGE_CONTRAST } from "../../app/palette";
 import { colorToHex, cssColor } from "../../lib/cssColor";
@@ -28,6 +28,11 @@ export const BACKGROUNDS: readonly { color: string; label: string }[] = [
   { color: "#3b1219", label: "Wine" },
 ];
 
+/** "light" or "dark" on a freeform with its own background, for what is drawn to suit it. */
+export const Scheme = createContext<"light" | "dark" | undefined>(undefined);
+export const schemeOf = (background: string | undefined) =>
+  background ? (isLight(background) ? "light" : "dark") : undefined;
+
 const FALLBACK_ACCENT = "#4f5bd5";
 
 /** The theme's colour tokens, rebuilt for `background`. */
@@ -41,6 +46,7 @@ export function backgroundVars(background: string, accent: string): Record<strin
     colorScheme: scheme!,
     ...Object.fromEntries(headings),
     "--bg": background,
+    "--bg-sidebar": mix(background, fg, 0.05),
     "--accent": ensureContrast(accent, background, MIN_LARGE_CONTRAST),
     "--link": ensureContrast(accent, background),
     backgroundColor: background,

@@ -38,7 +38,7 @@ import { ImageRow, imageSelecting, imageTools } from "./imageEditor";
 import { inlineIcons, inlineIconTarget } from "./inlineIcons";
 import { readImageLayout } from "../../lib/imageLayout";
 import { rowCells } from "../../lib/imageRow";
-import { isDarkTheme } from "../diagrams/mermaid";
+import { isDarkAt } from "../diagrams/mermaid";
 import { textSelections } from "./blockSelectionState";
 
 // Note/section/block embeds (`![[Note]]`, `![[Note#Heading]]`, `![[Note#^id]]`) rendered as
@@ -593,7 +593,7 @@ class MediaWidget extends WidgetType {
         ? `${path ?? url}\nDouble-click to open`
         : `${path ?? url}\nDouble-click to open. Drag to move (hold Ctrl to copy); drag a corner to resize. Right-click for more.`;
       if (this.width) img.width = this.width;
-      if (this.invert && isDarkTheme()) img.classList.add("cm-image-invert");
+      if (this.invert && isDarkAt(view.dom)) img.classList.add("cm-image-invert");
       img.addEventListener("load", () => view.requestMeasure());
       img.addEventListener("error", failed);
       const open = (newTab: boolean) => {
@@ -752,7 +752,7 @@ class ListMediaWidget extends WidgetType {
       img.title = `${path ?? url}\nClick to edit`;
       img.draggable = false;
       if (this.width) img.width = this.width;
-      if (this.invert && isDarkTheme()) img.classList.add("cm-image-invert");
+      if (this.invert && isDarkAt(view.dom)) img.classList.add("cm-image-invert");
       img.addEventListener("load", () => view.requestMeasure());
       img.addEventListener("error", () => missing(`Couldn't load ${this.target}`));
       wrap.append(img);
