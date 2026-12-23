@@ -23,10 +23,12 @@ export function SkillResultsSidebar() {
         <strong>Skill results</strong>
         <span className="ask-ai-spacer" />
         <button
+          className="icon-btn"
           aria-label="Close skill results"
+          title="Close skill results"
           onClick={() => useSkillResults.setState({ open: false })}
         >
-          <X size={14} />
+          <X size={16} />
         </button>
       </div>
       {run && state?.sourcePath && skill ? (

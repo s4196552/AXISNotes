@@ -10,13 +10,14 @@ import {
   Hash,
   House,
   ListChecks,
-  Network,
+  Info,
   Search,
   Settings as SettingsIcon,
   Star,
+  Waypoints,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
-import { PomodoroIcon, SoundsIcon } from "../icons/selectedIcons";
+import { PomodoroIcon, SkillsIcon, SoundsIcon } from "../icons/selectedIcons";
 import { lazyNamed } from "../../app/lazy";
 
 // The local graph (and its graph library) loads right after the first paint.
@@ -95,7 +96,7 @@ const VIEWS: { label: string; title: string; Icon: typeof Search; open(): void }
   {
     label: "Graph view",
     title: "Graph view (Ctrl+G)",
-    Icon: Network,
+    Icon: Waypoints,
     open: () => useAppStore.getState().setMainView("graph"),
   },
   {
@@ -183,9 +184,9 @@ function SectionToggle({
       onClick={onToggle}
     >
       {open ? (
-        <ChevronDown size={13} aria-hidden="true" />
+        <ChevronDown size={14} aria-hidden="true" />
       ) : (
-        <ChevronRight size={13} aria-hidden="true" />
+        <ChevronRight size={14} aria-hidden="true" />
       )}
       {icon && createElement(icon, { size: 14, "aria-hidden": true })}
       {title}
@@ -379,7 +380,7 @@ function PanelTab({
       {...handle}
       onClick={onSelect}
     >
-      <Icon size={15} />
+      <Icon size={16} />
     </button>
   );
 }
@@ -420,7 +421,7 @@ export function LeftSidebar() {
             title="Settings (Ctrl+,)"
             onClick={() => useUi.getState().open({ kind: "settings" })}
           >
-            <SettingsIcon size={15} />
+            <SettingsIcon size={16} />
           </button>
         </header>
         {/* Panel tabs on the left; buttons that open a view in a tab after a divider. */}
@@ -443,7 +444,7 @@ export function LeftSidebar() {
             <div className="sidebar-views" role="toolbar" aria-label="Open a view">
               {VIEWS.map(({ label, title, Icon, open }) => (
                 <button key={label} aria-label={label} title={title} onClick={open}>
-                  <Icon size={15} />
+                  <Icon size={16} />
                 </button>
               ))}
             </div>
@@ -540,33 +541,46 @@ export function RightSidebar() {
             type="button"
             role="tab"
             aria-selected={!chat && !results && !hub}
+            title="Note details"
+            aria-label="Note details"
             onClick={() => selectPanel("details")}
           >
-            Note details
+            <Info size={16} aria-hidden="true" /> <span>Note details</span>
           </button>
           <button
             type="button"
             role="tab"
             aria-selected={chat && !results}
+            title="AI chat"
+            aria-label="AI chat"
             onClick={() => {
               useSkillResults.setState({ open: false });
               openSidebarChat(null);
             }}
           >
-            <AiIcon size={14} /> AI chat
+            <AiIcon size={16} aria-hidden /> <span>AI chat</span>
           </button>
           {hubEnabled && (
-            <button type="button" role="tab" aria-selected={hub} onClick={() => selectPanel("hub")}>
-              <Grid2X2 size={14} aria-hidden="true" /> AXIS Hub
+            <button
+              type="button"
+              role="tab"
+              aria-selected={hub}
+              title="AXIS Hub"
+              aria-label="AXIS Hub"
+              onClick={() => selectPanel("hub")}
+            >
+              <Grid2X2 size={16} aria-hidden="true" /> <span>AXIS Hub</span>
             </button>
           )}
           <button
             type="button"
             role="tab"
             aria-selected={results}
+            title="Skill results"
+            aria-label="Skill results"
             onClick={() => showSkillResults()}
           >
-            Skill results
+            <SkillsIcon size={16} aria-hidden /> <span>Skill results</span>
           </button>
         </div>
         <AddPanelButton side="right" className="sidebar-add-panel" />

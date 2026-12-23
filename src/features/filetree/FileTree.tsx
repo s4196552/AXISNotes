@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import {
+  ArrowLeftRight,
   AppWindow,
   ArrowDownAZ,
   Ban,
@@ -54,6 +55,7 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
+import { CONVERT_KINDS, convertFiles, convertKind } from "../convert/convertFile";
 import { ContextMenu, MenuGroup, MenuItem, SubMenu } from "./ContextMenu";
 import { StyleMenu } from "./StyleMenu";
 import { type AiRule, backend, isBackendError, type VaultEntry } from "../../ipc";
@@ -1153,6 +1155,7 @@ export function FileTree() {
                   />
                   <SkillsMenu paths={many} />
                 </SubMenu>
+                <ConvertMenu paths={many} />
                 <MenuItem
                   label={`Add ${many.length} items to favorites`}
                   icon={Star}
@@ -1301,6 +1304,7 @@ function EntryMenu(props: {
             onClick={() => useAppStore.getState().search(folderQuery(entry.path))}
           />
         )}
+        {!dir && <ConvertMenu paths={[entry.path]} />}
         <FavoriteItem path={entry.path} />
       </MenuGroup>
       <MenuGroup>
@@ -1372,6 +1376,27 @@ function AiMenu({ entry }: { entry: VaultEntry }) {
         </>
       )}
       <AiAccessMenu path={path} />
+    </SubMenu>
+  );
+}
+
+const KIND_ICONS = { markdown: FileText, grid: Sheet, canvas: Shapes, board: LayoutGrid };
+
+/** "Convert to ▸": a new file of another kind, with the originals kept (T-351). */
+function ConvertMenu({ paths }: { paths: string[] }) {
+  const kinds = paths.map(convertKind);
+  const targets = CONVERT_KINDS.filter((k) => kinds.some((from) => from && from !== k.kind));
+  if (!targets.length) return null;
+  return (
+    <SubMenu label="Convert to" icon={ArrowLeftRight}>
+      {targets.map(({ kind, label }) => (
+        <MenuItem
+          key={kind}
+          label={label}
+          icon={KIND_ICONS[kind]}
+          onClick={() => void convertFiles(paths, kind)}
+        />
+      ))}
     </SubMenu>
   );
 }
@@ -1627,10 +1652,10 @@ const TreeRow = memo(function TreeRow({
       {customIcon ? (
         <EntryIcon
           icon={customIcon}
-          fallback={<Icon size={15} className="filetree-icon" aria-hidden />}
+          fallback={<Icon size={16} className="filetree-icon" aria-hidden />}
         />
       ) : (
-        <Icon size={15} className="filetree-icon" aria-hidden />
+        <Icon size={16} className="filetree-icon" aria-hidden />
       )}
       {renaming ? (
         <RenameInput entry={entry} actions={actions} />
@@ -1656,9 +1681,9 @@ const TreeRow = memo(function TreeRow({
           title={aiRule === "never" ? "AI: never" : "AI: local models only"}
         >
           {aiRule === "never" ? (
-            <Lock size={11} aria-hidden />
+            <Lock size={12} aria-hidden />
           ) : (
-            <HardDrive size={11} aria-hidden />
+            <HardDrive size={12} aria-hidden />
           )}
           <span className="visually-hidden">
             {aiRule === "never" ? ", AI: never" : ", AI: local models only"}

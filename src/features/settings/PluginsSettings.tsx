@@ -153,7 +153,7 @@ function MinutesControl(props: {
           disabled={value <= range.min}
           onClick={() => set(value - 1)}
         >
-          <Minus size={13} />
+          <Minus size={14} />
         </button>
         <output className="plugin-value">{value} min</output>
         <button
@@ -163,7 +163,7 @@ function MinutesControl(props: {
           disabled={value >= range.max}
           onClick={() => set(value + 1)}
         >
-          <Plus size={13} />
+          <Plus size={14} />
         </button>
         <input
           type="range"

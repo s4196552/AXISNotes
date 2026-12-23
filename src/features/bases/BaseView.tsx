@@ -517,7 +517,7 @@ export function BaseView({ path }: { path: string }) {
       <header className="graph-toolbar view-header">
         <span className="view-header-title">
           <span className="view-header-icon" aria-hidden="true">
-            <Database size={15} />
+            <Database size={16} />
           </span>
           <h1>{stem(path)}</h1>
         </span>
@@ -577,7 +577,7 @@ export function BaseView({ path }: { path: string }) {
             title="Edit the base's settings (YAML)"
             onClick={() => setYaml((y) => (y === null ? text : null))}
           >
-            <Code size={15} />
+            <Code size={16} />
           </button>
         </div>
       </header>

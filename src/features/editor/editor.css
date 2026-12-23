@@ -34,8 +34,13 @@
   }
 }
 .editor-tool {
+  display: inline-flex;
   flex: none;
-  padding: 3px 6px;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--header-btn);
+  height: var(--header-btn);
+  padding: 0 6px;
   border: none;
   background: transparent;
   color: var(--fg-muted);
@@ -109,10 +114,6 @@ input.editor-title::placeholder {
 }
 .editor-title-row .editor-title {
   margin-right: 8px;
-}
-.editor-day {
-  display: inline-grid;
-  place-items: center;
 }
 .editor-doc-status {
   display: inline-flex;

@@ -121,7 +121,7 @@ function PomodoroWindow() {
         <PomodoroIcon size={14} aria-hidden="true" />
         <span>Pomodoro</span>
         <button type="button" aria-label="Hide Pomodoro window" title="Hide" onClick={close}>
-          <X size={13} />
+          <X size={14} />
         </button>
       </div>
       <PomodoroFace compact />

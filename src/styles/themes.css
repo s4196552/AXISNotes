@@ -206,6 +206,7 @@
 :root[data-glass="liquid"] :is(.tabbar-row, .sidebar-header, .sidebar-right-head, .statusbar) {
   border-color: transparent;
   background: transparent;
+  box-shadow: none;
 }
 /* Compact windows: the panel over the note frosts what it covers. */
 :root[data-glass="liquid"] .shell.compact .sidebar::before {
@@ -222,8 +223,10 @@
 /* Capsules: tabs, the Files/Search/Tags segments, the view buttons and primary buttons. */
 :root[data-glass="liquid"] .tab,
 :root[data-glass="liquid"] .tab.active {
+  align-self: center;
   height: 28px;
-  margin-bottom: 5px;
+  margin-bottom: 0;
+  padding-bottom: 0;
   border: none;
   border-radius: 999px;
 }

@@ -9,16 +9,16 @@ export function NewTab() {
     <div className="new-tab">
       <div className="new-tab-actions">
         <button onClick={() => void newNote()}>
-          <FilePlus size={15} aria-hidden /> Create new note <kbd>Ctrl+N</kbd>
+          <FilePlus size={16} aria-hidden /> Create new note <kbd>Ctrl+N</kbd>
         </button>
         <button onClick={() => useUi.getState().open({ kind: "switcher" })}>
-          <Search size={15} aria-hidden /> Open a note <kbd>Ctrl+O</kbd>
+          <Search size={16} aria-hidden /> Open a note <kbd>Ctrl+O</kbd>
         </button>
         <button onClick={() => useAppStore.getState().openDashboard("")}>
-          <House size={15} aria-hidden /> Go to Home
+          <House size={16} aria-hidden /> Go to Home
         </button>
         <button onClick={() => useAppStore.getState().closeTab()}>
-          <X size={15} aria-hidden /> Close tab <kbd>Ctrl+W</kbd>
+          <X size={16} aria-hidden /> Close tab <kbd>Ctrl+W</kbd>
         </button>
       </div>
     </div>

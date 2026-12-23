@@ -821,7 +821,7 @@ describe("FileTree menus (T-287)", () => {
     expect(groups()).toEqual([
       ["Open in new tab", "Open in split screen", "Open in new window"],
       ["New Note", "New Grid", "New Canvas", "New Board", "New Folder"],
-      ["Copy", "Move file", "Favorite"],
+      ["Copy", "Move file", "Convert to", "Favorite"],
       ["AI"],
       ["Change Icon", "Change Colors", "Style"],
       ["Rename", "Copy", "Cut", "Delete"],

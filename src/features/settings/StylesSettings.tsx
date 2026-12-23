@@ -79,7 +79,7 @@ function StyleCard(p: { style: Style; note?: string; active: boolean; onApply():
       </span>
       <span className="style-card-name">
         {p.style.name}
-        {p.active && <Check size={13} aria-hidden="true" />}
+        {p.active && <Check size={14} aria-hidden="true" />}
       </span>
       {p.note && <span className="style-card-note muted">{p.note}</span>}
     </button>
@@ -206,7 +206,7 @@ export function StylesSettings({ config, set }: SectionProps) {
                   title="Duplicate and edit"
                   onClick={() => duplicate(s)}
                 >
-                  <Copy size={13} aria-hidden="true" />
+                  <Copy size={14} aria-hidden="true" />
                 </button>
               </span>
             </div>
@@ -214,7 +214,7 @@ export function StylesSettings({ config, set }: SectionProps) {
         </div>
         {before && (
           <button type="button" className="style-undo" onClick={undo}>
-            <Undo2 size={13} aria-hidden="true" /> Undo
+            <Undo2 size={14} aria-hidden="true" /> Undo
           </button>
         )}
       </Field>
@@ -235,7 +235,7 @@ export function StylesSettings({ config, set }: SectionProps) {
                       title="Edit"
                       onClick={() => setEditor({ initial: structuredClone(s), editing: s.name })}
                     >
-                      <Pencil size={13} aria-hidden="true" />
+                      <Pencil size={14} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -243,7 +243,7 @@ export function StylesSettings({ config, set }: SectionProps) {
                       title="Duplicate"
                       onClick={() => duplicate(s)}
                     >
-                      <Copy size={13} aria-hidden="true" />
+                      <Copy size={14} aria-hidden="true" />
                     </button>
                     <button
                       type="button"
@@ -251,7 +251,7 @@ export function StylesSettings({ config, set }: SectionProps) {
                       title="Delete"
                       onClick={() => remove(s)}
                     >
-                      <Trash2 size={13} aria-hidden="true" />
+                      <Trash2 size={14} aria-hidden="true" />
                     </button>
                   </span>
                 </div>
@@ -265,10 +265,10 @@ export function StylesSettings({ config, set }: SectionProps) {
                 setEditor({ initial: captureStyle(config, freeStyleName("My style", own)) })
               }
             >
-              <Plus size={13} aria-hidden="true" /> New style from the current look…
+              <Plus size={14} aria-hidden="true" /> New style from the current look…
             </button>
             <button type="button" disabled={busy} onClick={() => void fromImage()}>
-              <ImagePlus size={13} aria-hidden="true" />{" "}
+              <ImagePlus size={14} aria-hidden="true" />{" "}
               {busy ? "Reading…" : "New style from an image…"}
             </button>
           </span>
@@ -302,7 +302,7 @@ export function StylesSettings({ config, set }: SectionProps) {
                     set((c) => ({ ...c, pageStyles: setPageStyle(c.pageStyles, path, null) }))
                   }
                 >
-                  <X size={13} aria-hidden="true" />
+                  <X size={14} aria-hidden="true" />
                 </button>
               </li>
             ))}

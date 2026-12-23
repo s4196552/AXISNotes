@@ -309,7 +309,7 @@ function MonthView(props: {
                 onClick={() => onDay(day)}
               >
                 {dateOf(day).getDate()}
-                {info?.note && <FileText size={11} aria-label="Has a daily note" />}
+                {info?.note && <FileText size={12} aria-label="Has a daily note" />}
               </button>
               <ul>
                 {shown.map((e) =>
@@ -490,7 +490,7 @@ function TimeGrid(props: {
               aria-label={`Open daily note for ${formatDate(dateOf(day), "MMMM D")}`}
               onClick={() => void openDailyNote(dateOf(day))}
             >
-              <FileText size={13} />
+              <FileText size={14} />
             </button>
           </div>
         ))}

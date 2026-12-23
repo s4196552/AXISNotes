@@ -733,7 +733,7 @@ function sectionHeader(section: CompletionSection): HTMLElement {
   const category = skillSectionCategory(section.name);
   // A skill collection's section (Matt Pocock's skills…) shows a library.
   const icon = SECTION_ICONS[section.name] ?? (category ? Library : undefined);
-  if (icon) el.append(lucideSvg(icon, 13));
+  if (icon) el.append(lucideSvg(icon, 14));
   const label = document.createElement("span");
   label.textContent = category ?? section.name;
   if (category) el.dataset.skillCategory = category;

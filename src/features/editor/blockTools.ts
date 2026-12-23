@@ -132,7 +132,7 @@ class LineToolsWidget extends WidgetType {
       row.className = "cm-line-tool-row";
       const face = doc.createElement("span");
       face.className = "cm-line-tool-face";
-      face.append(lucideSvg(icon, 13));
+      face.append(lucideSvg(icon, 14));
       row.append(face);
       el.append(row);
       controls.append(el);

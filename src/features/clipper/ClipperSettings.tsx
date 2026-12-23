@@ -64,7 +64,7 @@ export function ClipperSettings() {
       <p className="clipper-status" role="status">
         {status.running ? (
           <span className="ai-ok">
-            <Link2 size={13} /> Listening on 127.0.0.1:{status.port}
+            <Link2 size={14} /> Listening on 127.0.0.1:{status.port}
           </span>
         ) : status.error ? (
           <span className="ai-error">{status.error}</span>

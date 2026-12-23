@@ -43,9 +43,9 @@ export function WindowControls({ dragStrip = false }: { dragStrip?: boolean }) {
         </button>
         <button aria-label={size} title={size} onClick={() => void frame.toggleMaximize()}>
           {maximized ? (
-            <Copy size={13} strokeWidth={1.5} aria-hidden className="window-restore" />
+            <Copy size={14} strokeWidth={1.5} aria-hidden className="window-restore" />
           ) : (
-            <Square size={13} strokeWidth={1.5} aria-hidden />
+            <Square size={14} strokeWidth={1.5} aria-hidden />
           )}
         </button>
         <button
@@ -54,7 +54,7 @@ export function WindowControls({ dragStrip = false }: { dragStrip?: boolean }) {
           title="Close"
           onClick={() => void frame.requestClose()}
         >
-          <X size={17} strokeWidth={1.5} aria-hidden />
+          <X size={18} strokeWidth={1.5} aria-hidden />
         </button>
       </div>
     </>

@@ -101,7 +101,7 @@ function sync(view: EditorView) {
       b.title = s.name;
       b.setAttribute("aria-label", s.name);
       const icon = SECTION_ICONS[s.name];
-      if (icon) b.append(lucideSvg(icon, 15));
+      if (icon) b.append(lucideSvg(icon, 16));
       else b.textContent = s.name.charAt(0);
       // Keep the editor focused, so typing and the arrow keys still drive the menu.
       b.addEventListener("mousedown", (e) => e.preventDefault());

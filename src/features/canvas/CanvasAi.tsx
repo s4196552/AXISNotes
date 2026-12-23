@@ -235,7 +235,7 @@ export function CanvasAi({ path, host, open, onOpenChange, disabled }: CanvasAiP
           }}
         >
           <div className="canvas-ai-row">
-            <AiIcon size={15} className="canvas-ai-mark" />
+            <AiIcon size={16} className="canvas-ai-mark" />
             <textarea
               ref={input}
               className="canvas-ai-input"
@@ -297,7 +297,7 @@ export function CanvasAi({ path, host, open, onOpenChange, disabled }: CanvasAiP
               </span>
             ) : plan ? (
               <span className="muted">
-                {plan.local && <HardDrive size={11} aria-label="On this device" />} →{" "}
+                {plan.local && <HardDrive size={12} aria-label="On this device" />} →{" "}
                 {plan.providerName} · {plan.model}
               </span>
             ) : null}

@@ -46,7 +46,7 @@ export function TagsPanel() {
             <span className="panel-chevron" />
           )}
           <button className="panel-tag" onClick={() => search(`tag:${n.tag}`)}>
-            <Hash size={13} aria-hidden />
+            <Hash size={14} aria-hidden />
             {n.name}
           </button>
           <span className="panel-count muted">{n.total}</span>

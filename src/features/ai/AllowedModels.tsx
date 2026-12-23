@@ -87,7 +87,7 @@ export function AllowedModels({ path, onClose }: { path: string; onClose(): void
                     {p.local && (
                       <span className="muted">
                         {" "}
-                        <HardDrive size={11} aria-hidden /> on this computer
+                        <HardDrive size={12} aria-hidden /> on this computer
                       </span>
                     )}
                   </legend>

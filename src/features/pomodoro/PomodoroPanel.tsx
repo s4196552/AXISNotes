@@ -66,7 +66,7 @@ export function PomodoroFace({ compact = false }: { compact?: boolean }) {
           title={`Back to ${formatClock(phaseMs(state.phase, lengths))}`}
           disabled={!started}
         >
-          <RotateCcw size={15} />
+          <RotateCcw size={16} />
         </button>
         <button
           type="button"
@@ -74,7 +74,7 @@ export function PomodoroFace({ compact = false }: { compact?: boolean }) {
           aria-label={state.phase === "focus" ? "Skip to break" : "Skip to focus"}
           title={state.phase === "focus" ? "Skip to break" : "Skip to focus"}
         >
-          <SkipForward size={15} />
+          <SkipForward size={16} />
         </button>
       </div>
       {!compact && (
@@ -98,7 +98,7 @@ export function PomodoroPanel() {
         className="pomodoro-settings-link"
         onClick={() => useUi.getState().open({ kind: "settings", section: "plugins" })}
       >
-        <Settings2 size={13} aria-hidden="true" /> Timer settings
+        <Settings2 size={14} aria-hidden="true" /> Timer settings
       </button>
     </div>
   );

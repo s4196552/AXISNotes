@@ -232,9 +232,9 @@ export function HandwritingDialog({
         onKeyDown={(e) => e.key === "Escape" && !reading && onClose()}
       >
         <header className="ask-ai-header">
-          <PenLine size={15} /> <strong>Handwriting to text</strong>
+          <PenLine size={16} /> <strong>Handwriting to text</strong>
           <button className="ai-icon" aria-label="Close" onClick={onClose} disabled={reading}>
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
 
@@ -259,10 +259,10 @@ export function HandwritingDialog({
                   onClick={() => setStrokes((s) => s.slice(0, -1))}
                   disabled={!strokes.length}
                 >
-                  <Undo2 size={13} /> Undo
+                  <Undo2 size={14} /> Undo
                 </button>
                 <button onClick={() => setStrokes([])} disabled={!strokes.length}>
-                  <Eraser size={13} /> Clear
+                  <Eraser size={14} /> Clear
                 </button>
                 <span className="muted">Write with a pen, finger or mouse.</span>
               </div>
@@ -351,7 +351,7 @@ export function HandwritingDialog({
             </button>
           ) : (
             <button className="primary" onClick={convert} disabled={!strokes.length}>
-              <PenLine size={13} /> Convert to text
+              <PenLine size={14} /> Convert to text
             </button>
           )}
         </footer>

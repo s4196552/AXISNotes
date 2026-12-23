@@ -122,7 +122,7 @@ export function Ribbon() {
       {...focusProps(item.id)}
       {...drag(item.id)}
     >
-      <item.Icon size={17} aria-hidden="true" />
+      <item.Icon size={18} aria-hidden="true" />
     </button>
   );
 
@@ -152,7 +152,7 @@ export function Ribbon() {
           {...focusProps(e.id)}
         >
           {f.open ? (
-            <Folder size={17} aria-hidden="true" className="ribbon-folder-icon" />
+            <Folder size={18} aria-hidden="true" className="ribbon-folder-icon" />
           ) : (
             <span className="ribbon-folder-grid" aria-hidden="true">
               {e.items.slice(0, 4).map((i) => (

@@ -2,7 +2,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 5px 8px;
+  min-height: var(--header-h);
+  padding: 3px 6px 3px 8px;
   border-bottom: 1px solid var(--border);
 }
 /* Sidebar panel tabs: a segmented control, one of them always selected. */
@@ -24,7 +25,9 @@
 .sidebar-tabs button {
   display: inline-grid;
   place-items: center;
-  padding: 4px 7px;
+  min-width: 28px;
+  height: 26px;
+  padding: 0 5px;
   border: none;
   background: transparent;
   color: var(--fg-muted);
@@ -44,8 +47,30 @@
 }
 .sidebar-right .sidebar-tabs button {
   display: flex;
+  flex: none;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  gap: 6px;
+  height: var(--header-btn);
+  padding: 0 6px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+/* One row at every width (T-350): each tab is its icon, the open one also has its name,
+   and all of them do when the panel is wide enough. */
+.sidebar-right > .sidebar-tabs {
+  container: right-tabs / inline-size;
+}
+.sidebar-right-tabs [role="tab"]:not([aria-selected="true"]) > span {
+  display: none;
+}
+.sidebar-right-tabs [aria-selected="true"] {
+  padding: 0 8px;
+}
+@container right-tabs (min-width: 460px) {
+  .sidebar-right-tabs [role="tab"]:not([aria-selected="true"]) > span {
+    display: inline;
+  }
 }
 .sidebar-right .sidebar-tabs [aria-selected="true"] {
   color: var(--accent);
@@ -199,7 +224,7 @@ mark {
 .sidebar-header {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
 }
 .sidebar-vault {
   flex: 1;
@@ -208,7 +233,12 @@ mark {
   text-overflow: ellipsis;
 }
 .sidebar-settings {
-  padding: 3px 5px;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--header-btn);
+  height: var(--header-btn);
+  padding: 0;
   border: none;
   background: transparent;
   color: var(--fg-muted);
@@ -346,7 +376,8 @@ mark {
     gap: 4px;
   }
   .sidebar-tabs button {
-    padding: 4px 4px;
+    min-width: 26px;
+    padding: 0 4px;
   }
   .sidebar-views {
     padding-left: 4px;
@@ -524,15 +555,12 @@ body:not(.drag-lined) :is(.side-section, .side-panel)[data-drop="after"] {
 /* The right sidebar's tabs, then its Add panel button. */
 .sidebar-right-tabs {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 2px;
   min-width: 0;
 }
 .sidebar-right .sidebar-tabs .sidebar-add-panel {
-  flex: none;
   margin-left: auto;
-  padding: 4px 6px;
 }
 .panel-menu button:disabled {
   opacity: 0.45;
@@ -630,7 +658,6 @@ body:not(.drag-lined) .fav-row[data-drop="after"] {
 }
 .sidebar-right > .sidebar-tabs:has(.sidebar-right-tabs) {
   flex-wrap: nowrap;
-  align-items: flex-start;
 }
 .sidebar-right-tabs {
   flex: 1 1 0;

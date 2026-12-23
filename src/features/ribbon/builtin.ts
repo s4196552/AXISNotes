@@ -3,11 +3,11 @@ import {
   Clock,
   Command,
   FilePlus,
+  FileSearch,
   House,
   ListChecks,
-  Network,
   Search,
-  SquareArrowOutUpRight,
+  Waypoints,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
 import { allCommands } from "../commands/registry";
@@ -66,7 +66,7 @@ for (const item of [
   {
     id: "core:graph",
     label: "Graph view",
-    Icon: Network,
+    Icon: Waypoints,
     run: () => useAppStore.getState().setMainView("graph"),
   },
   {
@@ -84,7 +84,7 @@ for (const item of [
   {
     id: "core:switcher",
     label: "Quick switcher",
-    Icon: SquareArrowOutUpRight,
+    Icon: FileSearch,
     run: command("switcher"),
   },
   {

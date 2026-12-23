@@ -338,9 +338,9 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
         onKeyDown={(e) => e.key === "Escape" && !running && onClose()}
       >
         <header className="ask-ai-header">
-          <AiIcon size={15} /> <strong>{vault ? "Ask your vault" : "Ask AI"}</strong>
+          <AiIcon size={16} /> <strong>{vault ? "Ask your vault" : "Ask AI"}</strong>
           <button className="ai-icon" aria-label="Close" onClick={onClose} disabled={running}>
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
 
@@ -602,10 +602,10 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
                   }).then(onClose, (e: unknown) => setPhase(errorOf(e)))
                 }
               >
-                <FileText size={13} /> Open as draft
+                <FileText size={14} /> Open as draft
               </button>
               <button onClick={() => void navigator.clipboard?.writeText(answer)}>
-                <Copy size={13} /> Copy
+                <Copy size={14} /> Copy
               </button>
               {canInsert && <button onClick={insert}>Insert at cursor</button>}
               {path && !isFolder && <button onClick={() => void append()}>Append to note</button>}
@@ -621,14 +621,14 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
                     }).then(onClose, (e: unknown) => setPhase(errorOf(e)))
                   }
                 >
-                  <MessagesSquare size={13} /> Save conversation
+                  <MessagesSquare size={14} /> Save conversation
                 </button>
               )}
             </>
           )}
           {locked && !running && (
             <button onClick={restart} title="Forget this conversation and start over">
-              <RotateCcw size={13} /> New question
+              <RotateCcw size={14} /> New question
             </button>
           )}
           <span className="ask-ai-spacer" />
@@ -643,7 +643,7 @@ export function AskAi({ path, selection, folder, vault = false, onClose }: AskAi
               onClick={() => void send()}
               title="Ctrl+Enter"
             >
-              <Send size={13} /> Ask
+              <Send size={14} /> Ask
             </button>
           )}
         </footer>

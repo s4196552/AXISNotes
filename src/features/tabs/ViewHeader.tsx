@@ -25,7 +25,7 @@ export function ViewHeader({ icon: Icon, title, children, actions }: ViewHeaderP
     <header className="graph-toolbar view-header">
       <span className="view-header-title">
         <span className="view-header-icon" aria-hidden="true">
-          <Icon size={15} />
+          <Icon size={16} />
         </span>
         <h1>{title}</h1>
       </span>

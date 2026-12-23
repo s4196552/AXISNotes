@@ -143,7 +143,7 @@ export function MenuItem(props: {
         props.onClick();
       }}
     >
-      <props.icon size={15} className="menu-icon" aria-hidden />
+      <props.icon size={16} className="menu-icon" aria-hidden />
       <span className="menu-label">{props.label}</span>
       {radio && (
         <span className="menu-check" aria-hidden>
@@ -217,7 +217,7 @@ export function SubMenu(props: { label: string; icon: LucideIcon; children: Reac
           else show(true);
         }}
       >
-        <props.icon size={15} className="menu-icon" aria-hidden />
+        <props.icon size={16} className="menu-icon" aria-hidden />
         <span className="menu-label">{props.label}</span>
         <ChevronRight size={14} className="menu-more" aria-hidden />
       </button>

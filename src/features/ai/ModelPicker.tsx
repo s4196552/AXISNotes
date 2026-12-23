@@ -151,7 +151,7 @@ export function ModelPicker({
               <div key={p.id} className="ai-model-group" role="group" aria-label={p.name}>
                 <div className="ai-model-provider">
                   {p.name}
-                  {p.local && <HardDrive size={11} aria-label="On this device" />}
+                  {p.local && <HardDrive size={12} aria-label="On this device" />}
                 </div>
                 {blocked && (
                   <p className="ai-model-reason muted">This note allows local models only.</p>

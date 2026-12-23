@@ -31,7 +31,7 @@ export function PanelToggle({ side, className }: { side: "left" | "right"; class
       title={key ? `${label} (${formatHotkey(key)})` : label}
       onClick={toggle}
     >
-      <Icon size={15} />
+      <Icon size={16} />
     </button>
   );
 }

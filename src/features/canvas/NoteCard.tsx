@@ -64,7 +64,7 @@ export function NoteCard({ path }: { path: string }) {
           title="Open note"
           {...openOnClick((newTab) => useAppStore.getState().openFile(path, undefined, { newTab }))}
         >
-          <ExternalLink size={13} />
+          <ExternalLink size={14} />
         </button>
       </header>
       <div className="canvas-card-body">

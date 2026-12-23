@@ -755,7 +755,7 @@ class TableController {
     move.tabIndex = -1;
     move.title = "Drag to move the table · Double-click to select it";
     move.setAttribute("aria-label", "Move table");
-    move.append(lucideSvg(GripVertical, 13));
+    move.append(lucideSvg(GripVertical, 14));
     this.root.replaceChildren(scroll, add("column"), add("row"), move);
   }
 }

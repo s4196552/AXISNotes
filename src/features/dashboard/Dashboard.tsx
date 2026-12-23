@@ -346,7 +346,7 @@ function NoDashboard({ folder, entry }: { folder: string; entry: VaultEntry | nu
       {files.length > 0 && (
         <section className="dashboard-widget wide" aria-label="Recently changed">
           <h2 className="dashboard-widget-title">
-            <History size={15} aria-hidden /> Recently changed
+            <History size={16} aria-hidden /> Recently changed
           </h2>
           <CardGrid paths={files.map((f) => f.path)} />
         </section>
@@ -399,7 +399,7 @@ function WidgetFrame(props: {
           </span>
         )}
         <h2 className="dashboard-widget-title">
-          <Icon size={15} aria-hidden />
+          <Icon size={16} aria-hidden />
           {editing ? (
             <input
               className="dashboard-title-input"
@@ -499,7 +499,7 @@ function AddWidget({ folder }: { folder: string }) {
   return (
     <section className="dashboard-widget wide dashboard-add" aria-label="Add a widget">
       <h2 className="dashboard-widget-title">
-        <Plus size={15} aria-hidden /> Add a widget
+        <Plus size={16} aria-hidden /> Add a widget
       </h2>
       <div className="dashboard-add-list">
         {WIDGET_TYPES.filter(({ type }) => type !== "hub" || hubEnabled).map(
@@ -591,7 +591,7 @@ function FolderModule({ entry }: { entry: VaultEntry }) {
         </span>
         {hasDashboard && (
           <LayoutDashboard
-            size={13}
+            size={14}
             aria-label="Has a dashboard"
             className="dashboard-card-badge"
           />
@@ -1156,7 +1156,7 @@ function Card(props: {
           {meta}
           {hasDashboard && (
             <LayoutDashboard
-              size={11}
+              size={12}
               aria-label=", has a dashboard"
               className="dashboard-card-badge"
             />
@@ -1174,7 +1174,7 @@ function Card(props: {
                 disabled={move.first}
                 onClick={() => move.onMove(-1)}
               >
-                <ArrowLeft size={13} />
+                <ArrowLeft size={14} />
               </button>
               <button
                 aria-label={`Move ${name} later`}
@@ -1183,7 +1183,7 @@ function Card(props: {
                 disabled={move.last}
                 onClick={() => move.onMove(1)}
               >
-                <ArrowRight size={13} />
+                <ArrowRight size={14} />
               </button>
             </>
           )}
@@ -1193,7 +1193,7 @@ function Card(props: {
               title="Relink"
               onClick={() => props.onRelink!(path)}
             >
-              <RotateCcw size={13} />
+              <RotateCcw size={14} />
             </button>
           )}
           <button
@@ -1202,7 +1202,7 @@ function Card(props: {
             onClick={() => props.onRemove!(path)}
             data-always={props.editing ? "" : undefined}
           >
-            <X size={13} />
+            <X size={14} />
           </button>
         </div>
       )}

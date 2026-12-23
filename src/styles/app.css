@@ -2,6 +2,41 @@
   box-sizing: border-box;
 }
 
+:root {
+  /* The top row of every pane: 38px and its divider. An even height, so the 28px buttons
+     and 16px icons in it sit on whole pixels at its exact middle (T-350). */
+  --header-h: 39px;
+  --header-btn: 28px;
+}
+/* One line weight for icons at every size: Lucide scales its lines with the icon, which
+   made large ones heavy beside small ones. Icons with their own weight keep it. */
+.lucide[stroke-width="2"]:is([width="16"], [width="17"]) {
+  stroke-width: 1.75;
+}
+.lucide[stroke-width="2"][width="12"] {
+  stroke-width: 2.25;
+}
+.lucide[stroke-width="2"]:is([width="18"], [width="20"], [width="22"]) {
+  stroke-width: 1.6;
+}
+/* A button that is only an icon, in a header or toolbar. */
+.icon-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--header-btn);
+  height: var(--header-btn);
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg-muted);
+}
+.icon-btn:hover:not(:disabled) {
+  background: var(--bg-hover);
+  color: var(--fg);
+}
+
 html,
 body,
 #root {
@@ -203,8 +238,8 @@ input {
 .sidebar-header {
   /* Level with the tab row, which is the window's title bar. */
   flex: none;
-  height: 38px;
-  padding: 0 12px;
+  height: var(--header-h);
+  padding: 0 6px 0 12px;
   font-weight: 600;
   border-bottom: 1px solid var(--border);
   overflow: hidden;
@@ -392,16 +427,16 @@ body.pointer-dragging * {
 .side-panels-toggle {
   position: absolute;
   top: 5px;
-  right: 10px;
+  right: 8px;
   z-index: 5;
   display: grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: var(--header-btn);
+  height: var(--header-btn);
   padding: 0;
   color: var(--fg-muted);
-  background: var(--bg);
-  border: 1px solid var(--border);
+  background: transparent;
+  border: none;
   border-radius: 6px;
   cursor: pointer;
 }
@@ -414,11 +449,11 @@ body.pointer-dragging * {
 }
 .side-panels-toggle.left {
   right: auto;
-  left: 10px;
+  left: 8px;
 }
 /* Zen mode's button, just left of the right panel's. */
 .side-panels-toggle.zen-toggle {
-  right: 44px;
+  right: 38px;
 }
 .empty {
   display: grid;

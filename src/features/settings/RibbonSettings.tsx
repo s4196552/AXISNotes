@@ -31,14 +31,14 @@ export function RibbonSettings({ config, set }: SectionProps) {
           disabled={i === 0 && !folder}
           onClick={() => step(-1)}
         >
-          <ArrowUp size={13} aria-hidden="true" />
+          <ArrowUp size={14} aria-hidden="true" />
         </button>
         <button
           aria-label={`Move ${label} down`}
           disabled={i === level.length - 1 && !folder}
           onClick={() => step(1)}
         >
-          <ArrowDown size={13} aria-hidden="true" />
+          <ArrowDown size={14} aria-hidden="true" />
         </button>
       </>
     );
@@ -140,7 +140,7 @@ export function RibbonSettings({ config, set }: SectionProps) {
                     onChange={(ev) => r.updateFolder(e.id, { name: ev.target.value })}
                   />
                   <button aria-label={`Ungroup ${e.folder.name}`} onClick={() => r.ungroup(e.id)}>
-                    <Ungroup size={13} aria-hidden="true" />
+                    <Ungroup size={14} aria-hidden="true" />
                   </button>
                   {arrows(e.id, e.folder.name, top)}
                 </div>
