@@ -65,7 +65,10 @@ describe("Markdown editing in live preview", () => {
     await open("Wrapped");
     await $(".cm-content").click();
     await browser.keys([Key.Ctrl, Key.Home]);
-    const cursor = () => $(".cm-cursor-primary").getLocation("y");
+    const cursor = () =>
+      browser.execute(
+        () => document.querySelector(".cm-cursor-primary")!.getBoundingClientRect().top,
+      );
     const top = await cursor();
     await browser.keys(Key.ArrowDown);
     await browser.waitUntil(async () => (await cursor()) > top);

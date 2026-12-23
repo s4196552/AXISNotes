@@ -116,7 +116,21 @@ describe("Obsidian tables and image layout on the real app (T-125)", () => {
             contained:
               scroll.getBoundingClientRect().right <= document.documentElement.clientWidth + 1,
             scrolls: scroll.scrollWidth > scroll.clientWidth,
-            noteFits: editor.scrollWidth <= editor.clientWidth + 1,
+            // What sticks out of the note sideways, if anything does.
+            tooWide:
+              editor.scrollWidth <= editor.clientWidth + 1
+                ? []
+                : [
+                    `${editor.scrollWidth} in ${editor.clientWidth}`,
+                    ...[...editor.querySelectorAll("*")]
+                      .filter(
+                        (e) =>
+                          !scroll.contains(e) &&
+                          e.getBoundingClientRect().right >
+                            editor.getBoundingClientRect().left + editor.clientWidth + 1,
+                      )
+                      .map((e) => `${e.className} ${e.getBoundingClientRect().right}`),
+                  ],
             aligned: rows.every((row) =>
               row.every((width, i) => Math.abs(width - rows[0]![i]!) < 1),
             ),
@@ -127,7 +141,7 @@ describe("Obsidian tables and image layout on the real app (T-125)", () => {
         contained: true,
         scrolls: true,
         aligned: true,
-        noteFits: true,
+        tooWide: [],
       });
       await $('.cm-markdown-table td[aria-label="Row 2, column 4"]').click();
       expect((await measure()).aligned).toBe(true);

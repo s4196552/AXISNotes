@@ -24,7 +24,20 @@ describe("Images, video and audio in notes", () => {
   it("plays a vault audio file and shows a vault image (asset protocol + CSP)", async () => {
     await openNote("Media.md", "Media");
     const audio = $(".cm-media-embed audio");
-    await audio.waitForExist();
+    if (!(await audio.waitForExist().catch(() => false)))
+      throw new Error(
+        await browser.execute(async () => {
+          const src = document.querySelector<HTMLImageElement>(".cm-media-embed img")?.src ?? "";
+          const probe = new Audio();
+          const played = await new Promise((done) => {
+            probe.onerror = () => done(`${probe.error?.code} ${probe.error?.message}`);
+            probe.onloadedmetadata = () => done(`${probe.duration} s`);
+            probe.src = src.replace("dot.png", "tone.wav");
+            setTimeout(() => done("nothing"), 3000);
+          });
+          return `${document.querySelector(".cm-content")?.textContent} | ${probe.src} | ${String(played)} | wav: ${probe.canPlayType("audio/wav")}`;
+        }),
+      );
     // Loading its length proves the file streams in under the page's media policy.
     await until(
       async () =>

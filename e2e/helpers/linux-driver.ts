@@ -97,13 +97,17 @@ export function fitLinuxDriver() {
   browser.overwriteCommand(
     "getText",
     async function (this: WebdriverIO.Element, original) {
-      return (await original()) || visibleText(this);
+      // Whichever says more: the driver leaves out some of what is painted.
+      const [text, seen] = [await original(), (await visibleText(this)).trim()];
+      const letters = (s: string) => s.replace(/\s/g, "").length;
+      return letters(seen) > letters(text) ? seen : text;
     },
     true,
   );
   browser.overwriteCommand("keys", async function (original, value) {
     const chunks: string[] = typeof value === "string" ? [value] : value;
-    if (chunks.some((c) => MODIFIERS.has(c))) return original(value);
+    // Keys held together, or a key by its name ("Tab"): not text.
+    if (chunks.some((c) => MODIFIERS.has(c) || c in Key)) return original(value);
     const typing = browser.action("key");
     for (const character of chunks.flatMap((c) => [...c])) typing.down(character).up(character);
     await typing.perform(true);

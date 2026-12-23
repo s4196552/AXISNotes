@@ -174,8 +174,9 @@ describe("Icon and image packs on the real app (T-091)", () => {
     await expect($('[aria-label="Image packs"]').$("span=Trip photos")).toBeDisplayed();
     await snapshot("05-settings-packs");
     await icons.$("button=Remove").click();
-    // Moving a folder to the Recycle Bin can take a few seconds.
-    await expect(icons.$("button=Removing…")).toExist();
+    // Moving a folder to the Recycle Bin can take a few seconds, and says so meanwhile. On
+    // Linux it can be done before anyone could look.
+    if (process.platform === "win32") await expect(icons.$("button=Removing…")).toExist();
     await until(
       () => !fs.existsSync(onDisk(".axisnotes/packs/icons/Line Icons")),
       "pack not removed",

@@ -81,9 +81,10 @@ describe("Updates from a folder", () => {
     await browser.waitUntil(async () => (await $(".cm-content").getText()).includes("Hello"));
 
     // An edit that collides with a change made in another program: a conflict banner.
-    await $(".cm-content").click();
-    await browser.keys([Key.Ctrl, Key.End]);
-    await browser.keys(" mine");
+    // On the text: a click below it starts a new line.
+    await $(".cm-line=Hello from disk").click();
+    await browser.keys([Key.Ctrl, Key.End, Key.Enter]);
+    await browser.keys("mine");
     fs.writeFileSync(welcome, "# Welcome\n\ntheirs\n");
     await expect($(".editor-banner")).toHaveText(expect.stringContaining("changed on disk"));
 
@@ -100,7 +101,8 @@ describe("Updates from a folder", () => {
     // Resolved, installing goes ahead — an edit still in the autosave delay is saved first.
     await $(".editor-banner").$("button=Keep my version").click();
     await browser.waitUntil(() => onDisk().includes("mine"));
-    await $(".cm-content").click();
+    await $(".cm-line=mine").click();
+    await browser.keys([Key.Ctrl, Key.End]);
     await browser.keys(" more");
     await banner.$("button=Install anyway").click();
     // This development build refuses at the installer step, after the guard has passed.

@@ -28,7 +28,7 @@ async function chooseTheme(theme: string, liquid = false) {
     );
   }
   // Themes keep precisely their preview palette and fonts; pane geometry must not replace them.
-  const matches = await browser.execute((id) => {
+  const differences = await browser.execute((id) => {
     const selector =
       id === "system"
         ? `[data-theme-preview="${matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"}"]`
@@ -36,11 +36,12 @@ async function chooseTheme(theme: string, liquid = false) {
     const preview = document.querySelector(`label[data-theme-id="${id}"] ${selector}`)!;
     const root = getComputedStyle(document.documentElement);
     const sample = getComputedStyle(preview);
-    return ["--bg", "--fg", "--accent", "--font-note"].every(
-      (name) => root.getPropertyValue(name).trim() === sample.getPropertyValue(name).trim(),
-    );
+    return ["--bg", "--fg", "--accent", "--font-note"]
+      .map((name) => [name, ...[root, sample].map((s) => s.getPropertyValue(name).trim())])
+      .filter(([, on, shown]) => on !== shown)
+      .map((names) => `${id} ${names.join(" | ")}`);
   }, theme);
-  if (!liquid) expect(matches).toBe(true);
+  if (!liquid) expect(differences).toEqual([]);
   await browser.keys(Key.Escape);
   await $('[role="dialog"]').waitForExist({ reverse: true });
 }

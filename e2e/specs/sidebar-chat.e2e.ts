@@ -37,9 +37,9 @@ function invoke<T>(command: string, args: object): Promise<T> {
   ) as Promise<T>;
 }
 
-/** Format and View are under the chat header's "Chat options" button (T-291). */
+/** View is under the chat header's "Chat options" button (T-291). */
 async function openChatOptions() {
-  if (!(await $('[aria-label="Answer format"]').isDisplayed()))
+  if (!(await $('[aria-label="Answer display"]').isDisplayed()))
     await $('.sidebar-chat [aria-label="Chat options"]').click();
 }
 
@@ -227,7 +227,9 @@ describe("Sidebar AI chat", () => {
     const dpr = await browser.execute(() => window.devicePixelRatio);
     await browser.switchFrame(frame);
     await expect($("h1")).toHaveText("Energy page");
-    await $("button").click();
+    // The chat is zoomed by now, and the Linux driver misses in a zoomed frame. A real press
+    // in an answer is in skill-destinations.
+    await browser.execute(() => document.querySelector("button")!.click());
     await expect($("button")).toHaveText("Correct!");
     expect(
       await browser.execute(() => {
