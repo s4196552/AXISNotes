@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { $, $$, browser, expect } from "@wdio/globals";
+import { eventually } from "../helpers/eventually";
 
 describe("Code block copy", () => {
   it("copies just the code from the top-right button in preview and while editing", async function () {
@@ -50,12 +51,16 @@ describe("Code block copy", () => {
     await expect(feedback).toHaveText("");
     await (await buttons())[1]!.click();
     await (await buttons())[2]!.click();
-    expect(await copies()).toEqual([code, "second block", "  quoted"]);
+    await eventually(async () =>
+      expect(await copies()).toEqual([code, "second block", "  quoted"]),
+    );
 
     await $(".cm-lp-code-first + .cm-lp-codeblock").click();
     await expect($(".cm-lp-code-first")).toHaveText("````python");
     await (await buttons())[0]!.click();
-    expect(await copies()).toEqual([code, "second block", "  quoted", code]);
+    await eventually(async () =>
+      expect(await copies()).toEqual([code, "second block", "  quoted", code]),
+    );
     await expect($(".cm-lp-code-first")).toHaveText(expect.stringContaining("````python"));
     await expect(feedback).toHaveText("Copied");
     expect(fs.readFileSync(note, "utf8")).toBe(source);

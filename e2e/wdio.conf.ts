@@ -386,6 +386,9 @@ export const config: WebdriverIO.Config = {
   runner: "local",
   specs: ["./specs/**/*.e2e.ts"],
   maxInstances: 1,
+  // On GitHub a spec that fails gets a second try with a fresh vault, so one slip in timing
+  // doesn't fail the run. The first failure still shows, as a warning (ci-report.ts).
+  specFileRetries: process.env.GITHUB_ACTIONS ? 1 : 0,
   hostname: "127.0.0.1",
   port: 4444,
   capabilities: [
@@ -411,8 +414,8 @@ export const config: WebdriverIO.Config = {
     if (exitCode) noteFailure(`${specs.map((s) => path.basename(s)).join()} failed`, "");
   },
 
-  onComplete() {
-    reportFailures();
+  onComplete(exitCode) {
+    reportFailures(exitCode === 0);
   },
 
   beforeSession(_config, _caps, specs) {

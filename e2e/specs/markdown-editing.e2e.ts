@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
+import { eventually } from "../helpers/eventually";
 
 const file = (name: string) => path.join(process.env.AXIS_E2E_VAULT!, `${name}.md`);
 const row = (name: string) => $(`[data-path="${name}.md"]`);
@@ -205,7 +206,7 @@ describe("Markdown editing in live preview", () => {
     await expect(guides).toBeDisplayed();
     const start = await guideX();
     await pointer().move({ origin: "pointer", x: -65, y: 0, duration: 250 }).perform(true);
-    expect(await guideX()).toBeLessThan(start);
+    await eventually(async () => expect(await guideX()).toBeLessThan(start));
     const guideExtendsBelowDiagram = await browser.execute(() => {
       const guide = document.querySelector<HTMLElement>(".cm-mermaid-guides")!;
       const bounds = guide.getBoundingClientRect();

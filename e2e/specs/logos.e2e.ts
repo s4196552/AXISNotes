@@ -116,16 +116,20 @@ describe("Custom app logo and default pack", () => {
     expect(result.error).toBeUndefined();
     expect(fs.readFileSync(path.join(vault, result.path))).toEqual(fs.readFileSync(source));
     const configPath = path.join(vault, ".axisnotes/config.json");
+    // The app saves the logo restored above a moment later, which would undo this change.
+    await browser.waitUntil(() => !fs.readFileSync(configPath, "utf8").includes("axis-neon"));
     const config = JSON.parse(fs.readFileSync(configPath, "utf8"));
     config.appearance ??= {};
     config.appearance.logo = result.path;
     fs.writeFileSync(configPath, JSON.stringify(config));
     await browser.refresh();
     await settings();
-    await loaded();
-    expect(await $('[aria-label="App logo"] img.app-logo').getAttribute("src")).toContain(
-      "Branding",
+    // The standard logo shows until the vault's settings are read.
+    await expect($('[aria-label="App logo"] img.app-logo')).toHaveAttribute(
+      "src",
+      expect.stringContaining("Branding"),
     );
+    await loaded();
     if (process.platform === "win32")
       await browser.waitUntil(() => windowIcon() === nativeIcons["AXIS Risograph"]);
     await browser.saveScreenshot(path.join(qa, "custom-logo.png"));

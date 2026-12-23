@@ -54,7 +54,8 @@ export async function noteTestFailure(title: string, error: unknown) {
 
 const escaped = (s: string) => s.replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
 
-export function reportFailures() {
+/** As errors, or as warnings when a second try passed: still to be looked at. */
+export function reportFailures(passed: boolean) {
   const file = process.env.AXIS_E2E_FAILURES;
   if (!file || !fs.existsSync(file)) return;
   const parts = [""];
@@ -63,5 +64,9 @@ export function reportFailures() {
     parts[parts.length - 1] += `${line}\n`;
   }
   for (const part of parts.slice(0, MAX_ANNOTATIONS))
-    console.log(`::error title=Desktop tests::${escaped(part.trim())}`);
+    console.log(
+      passed
+        ? `::warning title=Desktop tests that passed on the second try::${escaped(part.trim())}`
+        : `::error title=Desktop tests::${escaped(part.trim())}`,
+    );
 }

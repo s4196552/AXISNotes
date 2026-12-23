@@ -3,6 +3,7 @@ import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { expectNoteTitle } from "../noteTitle";
 import { Key } from "webdriverio";
+import { eventually } from "../helpers/eventually";
 
 // T-083 on the real app: PNG/JPEG covers served from the vault through the asset protocol,
 // repositioning by drag and keys, copying an image in from outside the vault (all but the
@@ -105,7 +106,9 @@ describe("Page covers and icons on the real app (T-083)", () => {
     const y = Number(/center ([\d.]+)%/.exec(dragged)![1]);
     expect(y).toBeGreaterThan(20);
     await browser.keys(Key.ArrowDown);
-    expect(await objectPosition()).toBe(`center ${Math.round(y + 5)}%`);
+    await eventually(async () =>
+      expect(await objectPosition()).toBe(`center ${Math.round(y + 5)}%`),
+    );
     await snapshot("02-repositioning");
     // A real mouse click on Save (it sits on the cover, which captures drags).
     await $(".page-cover-actions").$("button=Save position").click();
