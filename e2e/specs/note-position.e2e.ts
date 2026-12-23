@@ -39,18 +39,26 @@ describe("Returning to the same note position", () => {
     await $(".cm-content").click();
     await browser.keys([Key.Ctrl, Key.Home]);
     await browser.keys(Key.Ctrl);
-    await browser.execute(() => {
-      const scroller = document.querySelector<HTMLElement>(".cm-scroller")!;
-      scroller.scrollTop = 3000;
-      scroller.dispatchEvent(new Event("scroll"));
-    });
-    await browser.waitUntil(async () => (await offset()) > 2500);
+    // Ctrl + Home brings the caret into view on a later frame, which can undo a scroll made
+    // right after it: scroll until it stays.
     let before = 0;
-    await browser.waitUntil(async () => {
-      const was = before;
-      before = await topRow();
-      return before > 10 && before === was;
-    });
+    await browser.waitUntil(
+      async () => {
+        if ((await offset()) < 2500) {
+          await browser.execute(() => {
+            const scroller = document.querySelector<HTMLElement>(".cm-scroller")!;
+            scroller.scrollTop = 3000;
+            scroller.dispatchEvent(new Event("scroll"));
+          });
+          before = 0;
+          return false;
+        }
+        const was = before;
+        before = await topRow();
+        return before > 10 && before === was;
+      },
+      { interval: 250, timeoutMsg: "the note didn't stay scrolled" },
+    );
     await second().click();
     await expect($(".cm-content")).toHaveText(expect.stringContaining("A second note."));
     await welcome().click();
