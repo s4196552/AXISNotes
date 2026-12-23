@@ -214,6 +214,14 @@ describe("Grid", () => {
     // Switching back shows the first sheet as it was.
     fireEvent.click(screen.getByRole("tab", { name: "Income" }));
     expect(cell("A3")).toHaveTextContent("6");
+
+    // Undo and redo show the sheet they change (T-349).
+    fireEvent.keyDown(grid(), { key: "z", ctrlKey: true });
+    expect(screen.getByRole("tab", { name: "Costs" })).toHaveAttribute("aria-selected", "true");
+    expect(cell("A2")).toHaveTextContent("20");
+    fireEvent.click(screen.getByRole("tab", { name: "Income" }));
+    fireEvent.keyDown(grid(), { key: "y", ctrlKey: true });
+    expect(cell("A2")).toHaveTextContent("10");
   });
 
   it("draws named, row and column formats, and turning bold off overrides a style", async () => {

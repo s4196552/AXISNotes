@@ -13,6 +13,7 @@ import {
 import { backend } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { PATH_MIME } from "../../lib/fileKinds";
+import { droppedPaths } from "../filetree/treeDrop";
 import { useUi } from "../commands/ui";
 import {
   addSources,
@@ -123,10 +124,10 @@ function TopicPanel({ topic }: { topic: Topic }) {
   };
   const onDrop = (e: DragEvent) => {
     setOver(false);
-    const path = e.dataTransfer.getData(PATH_MIME);
-    if (!path) return;
+    const paths = droppedPaths(e.dataTransfer);
+    if (!paths.length) return;
     e.preventDefault();
-    void addSources(topic.id, [path]);
+    void addSources(topic.id, paths);
   };
 
   const saveTitle = () => {

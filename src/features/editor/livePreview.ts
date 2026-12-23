@@ -121,9 +121,18 @@ class BulletWidget extends WidgetType {
   eq() {
     return true;
   }
-  toDOM() {
+  toDOM(view: EditorView) {
     const span = document.createElement("span");
     span.className = "cm-lp-bullet";
+    // A press on the dot puts the cursor at the start of the item's text (T-349).
+    span.addEventListener("mousedown", (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      const line = view.state.doc.lineAt(view.posAtDOM(span));
+      const marker = /^[\s>]*[-*+][ \t]*/.exec(line.text)?.[0].length ?? 0;
+      view.dispatch({ selection: { anchor: line.from + marker }, userEvent: "select.pointer" });
+      view.focus();
+    });
     return span;
   }
 }
@@ -136,6 +145,10 @@ class RuleWidget extends WidgetType {
     const hr = document.createElement("span");
     hr.className = "cm-lp-hr";
     return hr;
+  }
+  // A click puts the cursor on the rule's line, like any other (T-349).
+  ignoreEvent() {
+    return false;
   }
 }
 

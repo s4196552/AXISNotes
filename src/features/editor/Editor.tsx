@@ -10,7 +10,13 @@ import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
 import { yamlFrontmatter } from "@codemirror/lang-yaml";
 import { languages } from "@codemirror/language-data";
 import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search";
-import { Annotation, Compartment, EditorSelection, EditorState } from "@codemirror/state";
+import {
+  Annotation,
+  Compartment,
+  EditorSelection,
+  EditorState,
+  type Transaction,
+} from "@codemirror/state";
 import { drawSelection, EditorView, keymap } from "@codemirror/view";
 import { codeCaret } from "./codeCaret";
 import { blurredSelection } from "./blurredSelection";
@@ -38,6 +44,8 @@ import { usePane } from "../../app/paneContext";
 import { links, refreshLinks, wikilinkCompletions } from "./links";
 import { anchorCompletions, embeds, isEmbedLine } from "./embeds";
 import { mediaInput } from "./media";
+import { lineClicks, lineOnly, noteText } from "./lineClicks";
+import { lineHint } from "./lineHint";
 import { findTarget, isKnownTarget, minimalChange } from "./targets";
 import { livePreview } from "./livePreview";
 import { paperLayout } from "./paperLayout";
@@ -64,7 +72,8 @@ import { useEditorPrefs } from "./prefs";
 import { TimerButton } from "../time/TimerControls";
 import { dailyDateOf, followLink, openAskAi, openFixText } from "../commands/actions";
 import { formatDate } from "../../lib/dates";
-import { allCommands } from "../commands/registry";
+import { allCommands, shortcutOf } from "../commands/registry";
+import { formatHotkey } from "../commands/hotkeys";
 import { configuredSpellcheck, recheck, type SpellingFix, spellingAt } from "../spellcheck";
 import { bionicReading } from "./bionic";
 import { headingIndicator } from "./headingIndicator";
@@ -93,6 +102,16 @@ import { math } from "./math";
 import { aiBlocks } from "../ai/aiBlock";
 import { DraftBanner } from "../drafts/DraftBanner";
 import { isDraft } from "../drafts/drafts";
+
+/** What the cursor's blank line offers: typing, or the command menu by its key now. */
+function blankLineHint(): string {
+  const menu = allCommands().find((c) => c.id === "command-menu");
+  const shortcut = menu && shortcutOf(menu);
+  const key =
+    useConfig.getState().config.quickCommands.slashTrigger ||
+    (shortcut ? formatHotkey(shortcut) : "");
+  return key ? `Type here, or ${key} for commands` : "Type here";
+}
 
 function quickConfig(): QuickCommandConfig {
   const config = useConfig.getState().config;
@@ -152,6 +171,9 @@ type Banner = null | "conflict" | "removed";
 
 /** Marks document replacements that come from disk, so they don't count as edits. */
 const fromDisk = Annotation.define<boolean>();
+/** Whether a transaction changes what the file should hold. */
+const isEdit = (tr: Transaction) =>
+  tr.docChanged && !tr.annotation(fromDisk) && !tr.annotation(lineOnly);
 
 const STATUS_TEXT: Record<SaveStatus, string> = {
   loading: "Loading…",
@@ -316,7 +338,7 @@ export function Editor({ path }: EditorProps) {
       // flush); each waits for whichever write is current, then checks it's still needed.
       while (saving.current) await saving.current;
       if (!force && (!dirty.current || paused.current)) return;
-      const content = v.state.doc.toString();
+      const content = noteText(v.state);
       setStatus("saving");
       const op = (async () => {
         try {
@@ -325,7 +347,7 @@ export function Editor({ path }: EditorProps) {
           noteSaved(path, v); // the same note in another pane follows
           // Panels reload only if links, tags, headings, ... changed (T-279).
           useAppStore.getState().noteWritten(path, res.structureChanged);
-          if (v.state.doc.toString() === content) {
+          if (noteText(v.state) === content) {
             dirty.current = false;
             setStatus("saved");
           } else {
@@ -425,6 +447,8 @@ export function Editor({ path }: EditorProps) {
             codeCaret,
             blurredSelection,
             currentLine,
+            lineClicks,
+            lineHint(blankLineHint),
             search({ top: true }),
             highlightSelectionMatches(),
             autocompletion({
@@ -509,7 +533,7 @@ export function Editor({ path }: EditorProps) {
               if (u.docChanged || u.selectionSet) activeEditorChanged(u.view);
               if (u.docChanged) syncProps(u.state);
               if (u.docChanged || u.selectionSet) scheduleCount(u.state);
-              if (u.docChanged && !u.transactions.some((tr) => tr.annotation(fromDisk))) {
+              if (u.transactions.some(isEdit)) {
                 dirty.current = true;
                 setStatus("dirty");
                 scheduleSave();
@@ -554,7 +578,7 @@ export function Editor({ path }: EditorProps) {
       // they are kept in an "(unsaved …)" file instead.
       clearTimer();
       if (created && dirty.current) {
-        const content = created.state.doc.toString();
+        const content = noteText(created.state);
         trackClosingWrite(path, content, vault, async () => {
           while (saving.current) await saving.current; // it may have saved this already
           if (!dirty.current) return;

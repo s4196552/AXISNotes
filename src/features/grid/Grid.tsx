@@ -169,9 +169,19 @@ export function Grid({ path }: { path: string }) {
     markDirty(() => serializeWorkbook(next));
   };
 
+  /** Undo covers the whole workbook: go to the sheet it changed, so it can be seen (T-349). */
+  const showChanged = (next: Workbook) => {
+    const i = next.sheets.findIndex((s, j) => s !== book.sheets[j]);
+    if (i < 0 || i === sheetIndex) return;
+    setActive(i);
+    setSel({ anchor: { c: 0, r: 0 }, focus: { c: 0, r: 0 } });
+    bodyRef.current?.scrollTo?.({ top: 0, left: 0 });
+  };
+
   const undo = () => {
     const prev = docState.undo.at(-1);
     if (!prev || readOnly) return;
+    showChanged(prev);
     setDocState({ book: prev, undo: docState.undo.slice(0, -1), redo: [...docState.redo, book] });
     markDirty(() => serializeWorkbook(prev));
   };
@@ -179,6 +189,7 @@ export function Grid({ path }: { path: string }) {
   const redo = () => {
     const next = docState.redo.at(-1);
     if (!next || readOnly) return;
+    showChanged(next);
     setDocState({ book: next, undo: [...docState.undo, book], redo: docState.redo.slice(0, -1) });
     markDirty(() => serializeWorkbook(next));
   };

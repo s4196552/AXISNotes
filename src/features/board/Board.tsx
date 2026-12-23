@@ -55,6 +55,7 @@ import {
   updateItem,
 } from "../../lib/board";
 import { PATH_MIME } from "../../lib/fileKinds";
+import { droppedPaths } from "../filetree/treeDrop";
 import { isImagePath } from "../../lib/attachments";
 import { AnswerText } from "../ai/AnswerText";
 import { allCommands } from "../commands/registry";
@@ -78,6 +79,8 @@ interface Doc {
   board: BoardData;
   undo: BoardData[];
   redo: BoardData[];
+  /** The field being typed in, and when it last changed. */
+  typing?: { field: string; at: number };
 }
 
 /** What the keyboard acts on: a range of board cells, or an item (with a table cell). */
@@ -256,13 +259,22 @@ export function Board({ path }: { path: string }) {
 
   // ---- Mutations (undoable) ----
 
-  const apply = (fn: (b: BoardData) => BoardData) => {
+  /** Change the board. Changes to the same `field` within a second of each other (typing a
+   *  button's name) are one undo step. */
+  const apply = (fn: (b: BoardData) => BoardData, field?: string) => {
     if (readOnly) return;
+    const now = Date.now();
     setDocState((d) => {
       const next = fn(d.board);
       if (next === d.board) return d;
       markDirty(() => serializeBoard(next));
-      return { board: next, undo: [...d.undo.slice(-HISTORY + 1), d.board], redo: [] };
+      const typing = !!field && d.typing?.field === field && now - d.typing.at < 1000;
+      return {
+        board: next,
+        undo: typing ? d.undo : [...d.undo.slice(-HISTORY + 1), d.board],
+        redo: [],
+        typing: field ? { field, at: now } : undefined,
+      };
     });
   };
 
@@ -716,12 +728,17 @@ export function Board({ path }: { path: string }) {
   // ---- Drops from the file tree ----
 
   const onDrop = (e: React.DragEvent) => {
-    const dropped = e.dataTransfer.getData(PATH_MIME);
-    if (!dropped || readOnly) return;
+    const paths = droppedPaths(e.dataTransfer);
+    if (!paths.length || readOnly) return;
     e.preventDefault();
-    const at = cellAt(e.clientX, e.clientY);
-    if (isImagePath(dropped)) void insertImage(dropped, at);
-    else {
+    const start = cellAt(e.clientX, e.clientY);
+    // The first image goes where it was dropped, the rest in the free space after it.
+    const images = paths.filter(isImagePath);
+    void (async () => {
+      for (const [i, src] of images.entries()) await insertImage(src, i === 0 ? start : undefined);
+    })();
+    for (const [i, dropped] of paths.filter((p) => !isImagePath(p)).entries()) {
+      const at = { c: start.c, r: start.r + i };
       const name = dropped.slice(dropped.lastIndexOf("/") + 1).replace(/\.md$/i, "");
       setSel({ kind: "cells", anchor: at, focus: at });
       const item: ButtonItem = {
@@ -1064,7 +1081,12 @@ export function Board({ path }: { path: string }) {
             path={path}
             tableCell={sel.kind === "item" && sel.id === panelItem.id ? sel : undefined}
             style={panelPosition(panelItem, view, size)}
-            onChange={(patch) => apply((b) => updateItem(b, panelItem.id, patch))}
+            onChange={(patch) =>
+              apply(
+                (b) => updateItem(b, panelItem.id, patch),
+                `${panelItem.id} ${Object.keys(patch).join()}`,
+              )
+            }
             onReplace={(next) => apply((b) => updateItem(b, panelItem.id, next))}
             onDelete={() => {
               apply((b) => removeItem(b, panelItem.id));

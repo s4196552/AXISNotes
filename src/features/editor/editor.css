@@ -544,9 +544,19 @@ input.editor-title::placeholder {
   font-size: 0.92em;
   cursor: pointer;
 }
+/* Space above and below a block (image, table, maths, embed…) is padding, never margin:
+   CodeMirror measures a block without its margins, so a margin here puts every click and
+   caret further down the note on the wrong line (T-349; blockSpacing.test.ts checks). A
+   block with a border has it on an element inside, so the space stays outside the border. */
+.cm-content {
+  --block-gap: 6px;
+}
+.cm-lp-props {
+  padding: min(var(--block-gap), 2px) 0 min(var(--block-gap) * 2, 8px);
+}
 .cm-lp-props-chip {
-  display: inline-block;
-  margin: 2px 0 8px;
+  display: block;
+  width: fit-content;
   padding: 1px 8px;
   border: 1px dashed var(--border);
   border-radius: var(--radius);
@@ -673,16 +683,12 @@ input.editor-title::placeholder {
   height: 0;
   overflow: hidden;
 }
-/* Images, tables, math and embeds: CodeMirror leaves margins out of its height map, so
-   paperLayout.ts pads them to the next row with padding-bottom instead. */
-.page-paper .cm-content > :not(.cm-line, .cm-gap) {
-  margin-top: 0;
-  margin-bottom: 0;
+/* Images, tables, math and embeds have no space of their own: paperLayout.ts pads each to
+   the next row with padding-bottom. */
+.page-paper .cm-content {
+  --block-gap: 0px;
 }
-.page-paper .cm-content > .cm-lp-props-chip {
-  /* A block, so no line box around it moves it off the row. */
-  display: block;
-  width: fit-content;
+.page-paper .cm-lp-props > .cm-lp-props-chip {
   box-sizing: border-box;
   height: var(--paper-row);
   padding-block: 0;
@@ -724,7 +730,7 @@ input.editor-title::placeholder {
   background-repeat: no-repeat, no-repeat, repeat;
 }
 /* The properties chip sits across the margin, so keep the red line out of its text. */
-.page-cornell .cm-content > .cm-lp-props-chip {
+.page-cornell .cm-lp-props > .cm-lp-props-chip {
   background: var(--bg);
 }
 .page-cornell .cm-content > .cm-cornell-cue {
@@ -932,8 +938,10 @@ input.editor-title::placeholder {
 }
 
 /* Embeds */
+.cm-embed-block {
+  padding: var(--block-gap) 0;
+}
 .cm-embed {
-  margin: 6px 0;
   border: 1px solid var(--border);
   border-left: 3px solid var(--accent);
   border-radius: var(--radius-md);
@@ -989,7 +997,7 @@ input.editor-title::placeholder {
 }
 
 .cm-image-embed {
-  margin: 6px 0;
+  padding: var(--block-gap) 0;
   cursor: pointer;
 }
 .cm-image-embed img {
@@ -997,6 +1005,25 @@ input.editor-title::placeholder {
   max-width: 100%;
   height: auto;
   border-radius: var(--radius);
+}
+/* Images side by side (T-349): one line of the note, `![[a.png]] ![[b.png]]`. They shrink
+   together, each by its share, so images of one height stay so in a narrower note. */
+.cm-image-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px; /* ROW_GAP in imageEditor.ts */
+  padding: var(--block-gap) 0;
+}
+.cm-image-row > .cm-image-embed {
+  flex: 0 1 auto;
+  min-width: 0;
+  padding: 0;
+}
+.cm-image-row > .cm-image-embed:not([data-kind="image"], .missing) {
+  flex: 1 1 280px;
+}
+.cm-image-row > .cm-media-embed > .cm-media-edit {
+  top: 6px;
 }
 /* Video, audio and web players: they keep their own clicks, so "Edit link" shows the
    embed's text (on hover, or when tabbed to). */
@@ -1038,6 +1065,9 @@ input.editor-title::placeholder {
   opacity: 0;
   transition: opacity 0.15s;
 }
+.cm-media-embed > .cm-media-edit {
+  top: calc(var(--block-gap) + 6px);
+}
 .cm-media-embed[data-kind="audio"] .cm-media-edit {
   position: static;
 }
@@ -1045,8 +1075,11 @@ input.editor-title::placeholder {
 .cm-media-edit:focus-visible {
   opacity: 1;
 }
-.cm-image-embed.missing {
-  display: inline-block;
+.cm-image-missing {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 4px 8px;
   border: 1px dashed var(--border);
   border-radius: var(--radius);
@@ -1122,7 +1155,8 @@ input.editor-title::placeholder {
   display: grid;
   grid-template-columns: minmax(0, max-content) 16px;
   grid-template-rows: auto 16px;
-  margin: 4px 0 4px -14px;
+  margin: 0 0 0 -14px;
+  padding: min(var(--block-gap), 4px) 0;
   /* The editor is a flex item: exclude the table's minimum width from its
      intrinsic size so overflow belongs to the table, not the entire note. */
   contain: inline-size;
@@ -1278,7 +1312,7 @@ input.editor-title::placeholder {
 /* The whole table's six-dot grip, where a line's grip would be (T-314). */
 .cm-table-block-grip {
   position: absolute;
-  top: 2px;
+  top: calc(min(var(--block-gap), 4px) + 2px);
   left: -21px;
   display: grid;
   place-items: center;
@@ -1393,6 +1427,10 @@ input.editor-title::placeholder {
   gap: 6px;
   margin: 6px 0;
 }
+.cm-content > .cm-table-tools {
+  margin: 0;
+  padding: var(--block-gap) 0;
+}
 .cm-table-tools button,
 .cm-image-tools button {
   font: inherit;
@@ -1443,6 +1481,8 @@ input.editor-title::placeholder {
   opacity: 0;
   transition: opacity 0.12s;
   touch-action: none;
+  /* Out of reach until they show: they stick out over the lines around the image. */
+  pointer-events: none;
 }
 /* A larger, invisible hit area (18px for a corner), so a press just beside the small square
    still resizes images and Mermaid diagrams. It reaches at most 8px past the edge: a
@@ -1456,6 +1496,7 @@ input.editor-title::placeholder {
 .cm-image-selected .cm-image-handle,
 .cm-image-resizing .cm-image-handle {
   opacity: 1;
+  pointer-events: auto;
 }
 .cm-image-dragging .cm-image-handle {
   opacity: 0;
@@ -1518,6 +1559,11 @@ input.editor-title::placeholder {
   border-radius: 2px;
   background: var(--accent);
   pointer-events: none;
+}
+/* Beside another image: upright, as tall as the row. */
+.cm-image-drop-line.beside {
+  width: 3px;
+  margin-top: 0;
 }
 .cm-image-drop-line[hidden] {
   display: none;
@@ -1650,11 +1696,13 @@ img.cm-image-invert {
 }
 /* ```query blocks: live search results */
 .cm-query-block {
+  padding: var(--block-gap) 0;
+  font-size: 0.92em;
+}
+.cm-query-box {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: 6px 10px;
-  margin: 6px 0;
-  font-size: 0.92em;
 }
 .cm-query-head {
   color: var(--fg-muted);
@@ -1912,8 +1960,7 @@ img.cm-image-invert {
 }
 .cm-math-display {
   display: block;
-  margin: 6px 0;
-  padding: 4px 0;
+  padding: calc(var(--block-gap) + 4px) 0;
   overflow-x: auto;
   text-align: center;
 }
@@ -1983,6 +2030,27 @@ img.cm-image-invert {
 }
 :root[data-caret-blink="off"] .cm-editor .cm-cursorLayer {
   animation: none !important;
+}
+
+/* What an empty line is, faintly, after the cursor (lineHint.ts, T-349). Settings →
+   Appearance → Cursor → Hints on empty lines. */
+.cm-line-hint {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--fg-muted);
+  font-weight: normal;
+  opacity: 0.55;
+  pointer-events: none;
+  text-overflow: ellipsis;
+  vertical-align: top;
+  white-space: nowrap;
+}
+.cm-line-hint::before {
+  content: attr(data-hint);
+}
+:root[data-line-hint="off"] .cm-line-hint {
+  display: none;
 }
 
 /* The heading indicator (Settings → Appearance → Theme & layout): one line per heading at

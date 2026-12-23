@@ -34,9 +34,10 @@ import { axisTheme } from "./theme";
 import { tables } from "./tables";
 import { outlineFolding } from "./outliner";
 import { toggles } from "./toggles";
-import { imageSelecting, imageTools } from "./imageEditor";
+import { ImageRow, imageSelecting, imageTools } from "./imageEditor";
 import { inlineIcons, inlineIconTarget } from "./inlineIcons";
 import { readImageLayout } from "../../lib/imageLayout";
+import { rowCells } from "../../lib/imageRow";
 import { isDarkTheme } from "../diagrams/mermaid";
 
 // Note/section/block embeds (`![[Note]]`, `![[Note#Heading]]`, `![[Note#^id]]`) rendered as
@@ -375,6 +376,9 @@ class EmbedWidget extends WidgetType {
   }
   toDOM(view: EditorView) {
     const link = parseWikilinkInner(this.inner);
+    // The space around the box belongs to the block, so CodeMirror measures it (T-349).
+    const block = document.createElement("div");
+    block.className = "cm-embed-block";
     const root = document.createElement("div");
     root.className = "cm-embed";
     root.setAttribute("role", "group");
@@ -395,7 +399,7 @@ class EmbedWidget extends WidgetType {
     edit.className = "cm-embed-edit";
     edit.textContent = "Edit link";
     edit.addEventListener("click", () => {
-      const pos = view.posAtDOM(root);
+      const pos = view.posAtDOM(block);
       view.dispatch({ selection: { anchor: view.state.doc.lineAt(pos).from } });
       view.focus();
     });
@@ -408,11 +412,14 @@ class EmbedWidget extends WidgetType {
     body.textContent = "Loading…";
     root.append(header, body);
     controllers.set(root, new EmbedController(body, status, actions, this.inner, this.from, view));
-    return root;
+    block.append(root);
+    return block;
   }
   destroy(dom: HTMLElement) {
-    controllers.get(dom)?.destroy();
-    controllers.delete(dom);
+    const root = dom.firstElementChild as HTMLElement | null;
+    if (!root) return;
+    controllers.get(root)?.destroy();
+    controllers.delete(root);
   }
   ignoreEvent() {
     return true;
@@ -539,7 +546,11 @@ class MediaWidget extends WidgetType {
       other.readOnly === this.readOnly
     );
   }
-  toDOM(view: EditorView) {
+  toDOM(view: EditorView): HTMLElement {
+    return this.draw(view);
+  }
+  /** The embed's element; in a row, `place` says which row, and where in it. */
+  draw(view: EditorView, place?: { row: ImageRow; root: HTMLElement; cell: number }) {
     const wrap = document.createElement("div");
     wrap.className = "cm-image-embed cm-media-embed";
     wrap.dataset.kind = this.shown;
@@ -548,22 +559,29 @@ class MediaWidget extends WidgetType {
     const url = web ? this.target.trim() : path ? backend.fileUrl(path) : null;
     const name = this.label || this.target;
     const editLink = () => {
-      const pos = view.posAtDOM(wrap);
-      view.dispatch({ selection: { anchor: view.state.doc.lineAt(pos).to } });
+      const line = view.state.doc.lineAt(view.posAtDOM(place?.root ?? wrap));
+      const cell = place && rowCells(line.text)?.[place.cell];
+      view.dispatch({ selection: { anchor: cell ? line.from + cell.to : line.to } });
       view.focus();
     };
-    const failed = () => {
-      wrap.replaceChildren(`Couldn't load ${this.target}`);
-      wrap.classList.add("missing");
-    };
-    if (!url) {
-      wrap.classList.add("missing");
-      const icon = MEDIA_ICON[this.shown];
-      wrap.textContent = path ? `${icon} ${this.target}` : `${icon} ${this.target} (not found)`;
-      wrap.addEventListener("mousedown", (e) => {
+    /** Say why there's nothing to show; a click shows the embed's text to put right. */
+    const missing = (text: string) => {
+      const note = document.createElement("div");
+      note.className = "cm-image-missing";
+      note.textContent = text;
+      note.addEventListener("mousedown", (e) => {
         e.preventDefault();
         editLink();
       });
+      wrap.replaceChildren(note);
+      wrap.classList.add("missing");
+    };
+    const failed = () => {
+      missing(`Couldn't load ${this.target}`);
+      view.requestMeasure();
+    };
+    if (!url) {
+      missing(`${MEDIA_ICON[this.shown]} ${this.target}${path ? "" : " (not found)"}`);
       return wrap;
     }
     if (this.shown === "image") {
@@ -581,7 +599,8 @@ class MediaWidget extends WidgetType {
         if (path) useAppStore.getState().openFile(path, undefined, { newTab });
         else openWebPage(url);
       };
-      imageCleanups.set(wrap, imageTools(view, wrap, img, this.source, { editLink, open }));
+      const actions = { editLink, open };
+      imageCleanups.set(wrap, imageTools(view, wrap, img, this.source, actions, place));
       return wrap;
     }
     let media: HTMLElement;
@@ -607,7 +626,10 @@ class MediaWidget extends WidgetType {
       el.addEventListener("error", failed);
       media = el;
     }
-    if (this.width) media.style.width = `${this.width}px`;
+    if (this.width) {
+      media.style.width = `${this.width}px`;
+      if (place) wrap.style.flex = `0 1 ${this.width}px`;
+    }
     const edit = document.createElement("button");
     edit.className = "cm-media-edit";
     edit.textContent = "Edit link";
@@ -628,6 +650,44 @@ class MediaWidget extends WidgetType {
   }
   get estimatedHeight() {
     return this.shown === "audio" ? 54 : this.shown === "image" ? 200 : 300;
+  }
+}
+
+/** Media side by side: a line of several embeds, `![[a.png|300]] ![[b.png|300]]` (T-349).
+ *  They keep one line's width between them, shrinking together when it's narrower. */
+class RowWidget extends WidgetType {
+  constructor(
+    readonly source: string,
+    readonly cells: readonly MediaWidget[],
+  ) {
+    super();
+  }
+  eq(other: RowWidget) {
+    return (
+      other.source === this.source &&
+      other.cells.length === this.cells.length &&
+      other.cells.every((cell, i) => cell.eq(this.cells[i]!))
+    );
+  }
+  toDOM(view: EditorView) {
+    const root = document.createElement("div");
+    root.className = "cm-image-row";
+    root.contentEditable = "false";
+    const row = new ImageRow();
+    root.append(...this.cells.map((media, cell) => media.draw(view, { row, root, cell })));
+    return root;
+  }
+  ignoreEvent() {
+    return true;
+  }
+  destroy(dom: HTMLElement) {
+    for (const el of dom.children) {
+      imageCleanups.get(el as HTMLElement)?.();
+      imageCleanups.delete(el as HTMLElement);
+    }
+  }
+  get estimatedHeight() {
+    return Math.max(...this.cells.map((cell) => cell.estimatedHeight));
   }
 }
 
@@ -784,8 +844,14 @@ export function listMediaDecorations(
     .map(({ at, end, widget }) => Decoration.replace({ widget }).range(at, end));
 }
 
-/** The widget for a line that is only an embed (`![[…]]` or `![…](…)`), if it is one. */
+/** The widget for a line that is only an embed (`![[…]]` or `![…](…)`), or several pieces
+ *  of media side by side, if it is one. */
 function embedWidgetFor(text: string, from: string, readOnly: boolean): WidgetType | null {
+  const row = rowCells(text);
+  if (row) {
+    const cells = row.map((cell) => embedWidgetFor(cell.text, from, readOnly));
+    return cells.every((cell) => cell instanceof MediaWidget) ? new RowWidget(text, cells) : null;
+  }
   const { embed } = readImageLayout(text);
   const wiki = EMBED_LINE_RE.exec(embed);
   if (wiki) {
