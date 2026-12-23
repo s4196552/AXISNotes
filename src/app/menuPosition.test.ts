@@ -61,6 +61,14 @@ describe("fitToViewport", () => {
     expect(el.style.left).toBe("40px");
   });
 
+  it("opens upwards from the top of the button it belongs to, not over it", () => {
+    vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
+    vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);
+    const el = menuAt(box(40, 700, 180, 450));
+    fitToViewport(el, 40, 700, 676);
+    expect(el.style.top).toBe("226px");
+  });
+
   it("leaves a menu that fits where it was opened", () => {
     vi.spyOn(window, "innerHeight", "get").mockReturnValue(800);
     vi.spyOn(window, "innerWidth", "get").mockReturnValue(1000);

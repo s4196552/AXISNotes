@@ -1575,3 +1575,11 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **Dropped text never covers other text or items:** it settles in the first free row below. A table that grows moves what is below (or right of) it.
 - **Copied items** use the clipboard type `application/x-axis-freeform` next to plain text, so other apps still get text.
 - **Ctrl + wheel zooms a view's content only.** Titles, properties, toolbars and filter rows undo the main view's zoom in CSS (`app.css`, one list); a new view's header row belongs in that list. Freeforms, like canvases and graphs, have their own zoom and ignore it.
+
+## 2026-12-23 — Blocks can be selected and have a menu (T-355)
+
+- **Notes stay lines of Markdown.** A block is worked out from the text (`noteBlocks.ts`): a line, a list item with its children, a heading, a callout, a code block, a table. Nothing is stored about blocks, and no ids are added except by "Copy link to block".
+- **A block selection sits on top of the editor's own selection** of the same text (`blockSelectionState.ts`), so copy, Ask AI and formatting need no special cases. It ends when the text or selection changes.
+- **Views that show Markdown while it is edited ask `textSelections()`,** not the selection: it is empty while blocks are selected, so selecting a block changes nothing in how it looks.
+- **Typing never replaces a selected block** (Notion does the same); it goes on at the cursor.
+- **Move to another note writes the other note first** and removes the block only if this note has not changed meanwhile, so a failure can leave a copy but never lose text.

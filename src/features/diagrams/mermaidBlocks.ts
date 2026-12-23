@@ -12,6 +12,7 @@ import { isDarkTheme, renderMermaid } from "./mermaid";
 import { diagramWidth, isMermaidInfo, setDiagramWidth } from "./mermaidInfo";
 import { resizeDiagram } from "./resizeDiagram";
 import { linkHost } from "../editor/links";
+import { textSelections } from "../editor/blockSelectionState";
 
 // A click selects the rendered diagram for resizing. Double-click or move the caret
 // into the block to edit its source.
@@ -249,7 +250,7 @@ function build(state: EditorState): DecorationSet {
       if (!isMermaidInfo(lang)) return false;
       const first = state.doc.lineAt(node.from);
       const last = state.doc.lineAt(node.to);
-      if (state.selection.ranges.some((sel) => sel.from <= last.to && sel.to >= first.from))
+      if (textSelections(state).some((sel) => sel.from <= last.to && sel.to >= first.from))
         return false; // being edited
       const closed = last.number > first.number && /^\s*(```|~~~)/.test(last.text);
       const codeEnd = closed ? last.from - 1 : last.to;

@@ -21,6 +21,8 @@ export type Modal =
   | { kind: "history"; path: string }
   | { kind: "review"; path?: string }
   | { kind: "move"; path: string }
+  /** Choose a note (other than `except`), e.g. to move a block into (T-355). */
+  | { kind: "pick-note"; title: string; except: string; onPick(path: string): void }
   | { kind: "heatmap-add"; topic: string }
   | { kind: "heatmap-topic"; paths: string[] }
   | { kind: "heatmap-insert" }

@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { type CalloutBlock, calloutBlocks } from "./headingSections";
 import { lucideSvg } from "./lucideSvg";
+import { textSelections } from "./blockSelectionState";
 
 // Obsidian Markdown extensions that plain CommonMark doesn't style, so imported vaults
 // look right: ==highlights==, %%comments%% and > [!type] callouts. Like the rest of the
@@ -238,7 +239,7 @@ export function buildObsidian(
   const out: Range<Decoration>[] = [];
   const active = new Set<number>();
   if (focused)
-    for (const r of state.selection.ranges)
+    for (const r of textSelections(state))
       for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++)
         active.add(n);
   const callouts = calloutBlocks(state);

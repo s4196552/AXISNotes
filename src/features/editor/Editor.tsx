@@ -62,7 +62,9 @@ import { takeEditorFocus } from "./focusRequest";
 import { countWords, wordCount } from "./wordCount";
 import { useStatusSlot } from "./statusSlot";
 import { outlinerKeys, outlineView } from "./outlinerView";
-import { blockTools } from "./blockTools";
+import { BlockMenu, type BlockMenuAt } from "./BlockMenu";
+import { blockSelectionKeys } from "./blockSelection";
+import { blockMenu, blockTools } from "./blockTools";
 import { listAutoformat } from "./listAutoformat";
 import { verticalNavigation } from "./verticalNavigation";
 import { symbolAutoformat } from "./symbolAutoformat";
@@ -229,6 +231,9 @@ const OWN_MENU =
 export function Editor({ path }: EditorProps) {
   const [noteMenu, setNoteMenu] = useState<NoteMenu | null>(null);
   const closeNoteMenu = useCallback(() => setNoteMenu(null), []);
+  /** The menu of the block whose handle was clicked (T-355). */
+  const [handleMenu, setHandleMenu] = useState<BlockMenuAt | null>(null);
+  const closeHandleMenu = useCallback(() => setHandleMenu(null), []);
   const host = useRef<HTMLDivElement>(null);
   // Keep React-owned metadata outside the editable document, but inside its scroller.
   // A stable portal target preserves title/picker state when the editor loads.
@@ -474,6 +479,10 @@ export function Editor({ path }: EditorProps) {
             quickCompartment.current.of(quickCommandConfig.of(quickConfig())),
             outlinerKeys,
             blockTools,
+            blockMenu.of((v, at) => {
+              if (at) setActiveEditor(v, path);
+              setHandleMenu(at && { view: v, path, ...at });
+            }),
             inlineCodeLanguage,
             symbolAutoformat,
             listAutoformat,
@@ -511,6 +520,7 @@ export function Editor({ path }: EditorProps) {
             }),
             axisTheme,
             verticalNavigation,
+            blockSelectionKeys,
             // Ctrl+/ is the command menu (a remappable app command), not "toggle comment".
             keymap.of([
               ...defaultKeymap.filter((k) => k.key !== "Mod-/"),
@@ -797,6 +807,7 @@ export function Editor({ path }: EditorProps) {
       }}
     >
       {noteMenu && <NoteContextMenu {...noteMenu} onClose={closeNoteMenu} />}
+      {handleMenu && <BlockMenu {...handleMenu} onClose={closeHandleMenu} />}
       {createPortal(pageTop, pageTopHost)}
       {statusSlot && focused && createPortal(docStatus, statusSlot)}
 

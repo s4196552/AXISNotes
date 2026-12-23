@@ -14,6 +14,7 @@ import type { NoteRef } from "../../ipc";
 type Tree = ReturnType<typeof syntaxTree>;
 import { parseWikilinkInner, splitFrontmatter } from "../../lib/markdown";
 import { taggedCode } from "./inlineCodeLanguage";
+import { textSelections } from "./blockSelectionState";
 
 // Wikilinks, #tags and frontmatter in the editor: live-preview rendering, click-to-open,
 // and `[[` autocomplete. Host callbacks come in through the `linkHost` facet.
@@ -64,7 +65,7 @@ function inCodeOrMeta(tree: Tree, pos: number): boolean {
 
 function activeLineNumbers(state: EditorState): Set<number> {
   const out = new Set<number>();
-  for (const r of state.selection.ranges) {
+  for (const r of textSelections(state)) {
     for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++)
       out.add(n);
   }

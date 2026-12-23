@@ -1,10 +1,9 @@
-import { forwardRef, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { EditorView } from "@codemirror/view";
 import {
   Bold,
   BookPlus,
-  Circle,
   ClipboardPaste,
   ClipboardType,
   Copy,
@@ -22,7 +21,6 @@ import {
   ListOrdered,
   ListTodo,
   type LucideIcon,
-  type LucideProps,
   Palette,
   Pilcrow,
   Scissors,
@@ -45,7 +43,8 @@ import { ContextMenu, MenuGroup, MenuItem, SubMenu } from "../filetree/ContextMe
 import "../filetree/filetree.css";
 import type { SpellingFix } from "../spellcheck";
 import { getActiveEditor } from "./activeEditor";
-import { CODE_COLORS, type CodeColor, codeColorClass } from "./codeColors";
+import { CODE_COLORS } from "./codeColors";
+import { COLOR_NAMES, swatch } from "./colorSwatch";
 import { pastedMedia, pasteFiles } from "./media";
 import {
   copyRange,
@@ -73,35 +72,6 @@ const HEADINGS: [ParagraphKind, LucideIcon][] = [
   ["h5", Heading5],
   ["h6", Heading6],
 ];
-
-const COLOR_NAMES: Record<CodeColor, string> = {
-  green: "Green",
-  yellow: "Yellow",
-  orange: "Orange",
-  red: "Red",
-  violet: "Violet",
-  blue: "Blue",
-};
-
-/** A filled dot in a text colour, as a menu icon. */
-const swatches = new Map<CodeColor, LucideIcon>();
-function swatch(color: CodeColor): LucideIcon {
-  let icon = swatches.get(color);
-  if (!icon) {
-    icon = forwardRef<SVGSVGElement, LucideProps>(function Swatch(props, ref) {
-      return (
-        <Circle
-          ref={ref}
-          {...props}
-          fill="currentColor"
-          className={`${props.className ?? ""} ${codeColorClass(color)}`}
-        />
-      );
-    }) as LucideIcon;
-    swatches.set(color, icon);
-  }
-  return icon;
-}
 
 /**
  * Image, video or audio files on the clipboard, when the page may read them without a

@@ -753,7 +753,7 @@ class TableController {
     move.type = "button";
     move.className = "cm-table-block-grip";
     move.tabIndex = -1;
-    move.title = "Drag to move the table · Double-click to select it";
+    move.title = "Drag to move the table · Click for actions";
     move.setAttribute("aria-label", "Move table");
     move.append(lucideSvg(GripVertical, 14));
     this.root.replaceChildren(scroll, add("column"), add("row"), move);

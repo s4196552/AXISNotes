@@ -276,6 +276,46 @@ function MovePicker({ path }: { path: string }) {
   );
 }
 
+/** Choose one of the vault's notes. */
+function NotePicker(p: { title: string; except: string; onPick(path: string): void }) {
+  const close = useUi((s) => s.close);
+  const notes = useAppStore((s) => s.notes);
+  const items = useMemo<PickerItem[]>(() => {
+    const recent = recentIds("files");
+    const place = (path: string) => {
+      const at = recent.indexOf(path);
+      return at === -1 ? recent.length : at;
+    };
+    return notes
+      .filter((n) => n.path !== p.except)
+      .map((n) => ({
+        id: n.path,
+        label: n.name,
+        detail: folderOf(n.path),
+        keywords: [n.title ?? "", ...n.aliases].join(" "),
+        icon: FILE_ICONS.markdown,
+      }))
+      .sort(
+        (a, b) =>
+          place(a.id) - place(b.id) || a.label.localeCompare(b.label, undefined, { numeric: true }),
+      );
+  }, [notes, p.except]);
+  return (
+    <Picker
+      title={p.title}
+      placeholder="Choose a note…"
+      items={items}
+      limit={100}
+      footer={["↑↓ choose", "Enter move", "Esc close"]}
+      onClose={close}
+      onPick={(item) => {
+        close();
+        p.onPick(item.id);
+      }}
+    />
+  );
+}
+
 /** Choose one of the built-in themes. */
 function ThemeChooser() {
   const close = useUi((s) => s.close);
@@ -423,6 +463,8 @@ function renderModal(modal: NonNullable<ReturnType<typeof useUi.getState>["modal
       return <QuickCapture onClose={() => useUi.getState().close()} />;
     case "move":
       return <MovePicker path={modal.path} />;
+    case "pick-note":
+      return <NotePicker title={modal.title} except={modal.except} onPick={modal.onPick} />;
     case "heatmap-add":
       return <AddSourcePicker topic={modal.topic} />;
     case "heatmap-topic":

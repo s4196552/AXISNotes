@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
 import { useAppStore } from "../../app/store";
+import { useUi } from "../commands/ui";
 import { AUTOSAVE_DELAY_MS, Editor } from "./Editor";
 import { commandMenuAnchor } from "./quickCommands";
 import { PaneContext } from "../../app/paneContext";
@@ -287,6 +288,91 @@ describe("Editor", () => {
     fireEvent.doubleClick(heading.querySelector(".cm-line-grip")!);
     const { from, to } = view.state.selection.main;
     expect(view.state.sliceDoc(from, to)).toBe("# Start\n## Subheading\nBody");
+  });
+
+  describe("the menu on a block's handle", () => {
+    const grip = (view: EditorView, text: string) =>
+      [...view.contentDOM.querySelectorAll(".cm-line")]
+        .find((line) => line.textContent?.includes(text))!
+        .querySelector(".cm-line-grip")!;
+    const press = (el: Element) => {
+      fireEvent.pointerDown(el, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+      fireEvent.pointerUp(window, { button: 0, pointerId: 1, clientX: 5, clientY: 5 });
+    };
+    const item = (name: string | RegExp) => screen.getByRole("menuitem", { name });
+
+    it("opens on a click with the block selected, and turns it into another", async () => {
+      h.b = createMemoryBackend({ "Note.md": "# Start\nBody\nLast" });
+      const { view } = await open();
+      press(grip(view, "Body"));
+      const menu = screen.getByRole("menu", { name: "Block actions" });
+      const items = within(menu)
+        .getAllByRole("menuitem")
+        .map((el) => el.querySelector(".menu-label")!.textContent);
+      expect(items).toEqual([
+        "Turn into",
+        "Color",
+        "Copy link to block",
+        "Duplicate",
+        "Move to…",
+        "Ask AI",
+        "Delete",
+      ]);
+      const { from, to } = view.state.selection.main;
+      expect(view.state.sliceDoc(from, to)).toBe("Body");
+      fireEvent.mouseEnter(item("Turn into").parentElement!);
+      expect(screen.getByRole("menuitemradio", { name: "Text" })).toBeChecked();
+      fireEvent.click(screen.getByRole("menuitemradio", { name: "Bulleted list" }));
+      expect(view.state.doc.toString()).toBe("# Start\n- Body\nLast");
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(view.dom).toHaveClass("cm-blocks-selected");
+    });
+
+    it("acts on all the selected blocks from the handle of one of them", async () => {
+      h.b = createMemoryBackend({ "Note.md": "A1\nB1\nC1" });
+      const { view } = await open();
+      act(() => view.dispatch({ selection: { anchor: 0, head: 4 } }));
+      fireEvent.keyDown(view.contentDOM, { key: "Escape", keyCode: 27 });
+      press(grip(view, "B1"));
+      expect(screen.getByRole("menu", { name: "Actions for 2 blocks" })).toBeInTheDocument();
+      fireEvent.click(item("Delete"));
+      expect(view.state.doc.toString()).toBe("C1");
+    });
+
+    it("closes on Escape and leaves the block selected", async () => {
+      const { view } = await open();
+      press(grip(view, "Hello"));
+      fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+      expect(screen.queryByRole("menu")).toBeNull();
+      expect(view.dom).toHaveClass("cm-blocks-selected");
+    });
+
+    it("moves a block to the end of another note", async () => {
+      h.b = createMemoryBackend({
+        "Note.md": "One\n\n- Item ^id1\n  - Child\n\nTwo",
+        "Other.md": "Text\n",
+      });
+      const { view } = await open();
+      press(grip(view, "Item"));
+      fireEvent.click(item("Move to…"));
+      const modal = useUi.getState().modal;
+      if (modal?.kind !== "pick-note") throw new Error("no note picker");
+      expect(modal.except).toBe("Note.md");
+      act(() => modal.onPick("Other.md"));
+      await waitFor(() => expect(view.state.doc.toString()).toBe("One\n\nTwo"));
+      expect((await h.b.readFile("Other.md")).content).toBe("Text\n\n- Item ^id1\n  - Child\n");
+    });
+
+    it("leaves the block where it is when the other note can't be written", async () => {
+      const { view } = await open();
+      press(grip(view, "Hello"));
+      fireEvent.click(item("Move to…"));
+      const modal = useUi.getState().modal;
+      if (modal?.kind !== "pick-note") throw new Error("no note picker");
+      act(() => modal.onPick("Gone.md"));
+      await waitFor(() => expect(useAppStore.getState().error).toMatch(/not found/));
+      expect(view.state.doc.toString()).toBe("# Title\n\nHello **world**");
+    });
   });
 
   it("keeps presses in the line controls' strip from moving the caret", async () => {

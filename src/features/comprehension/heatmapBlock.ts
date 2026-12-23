@@ -3,6 +3,7 @@ import { type EditorState, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import type { Root } from "react-dom/client";
 import { BLOCK_LANG, blockText, parseBlock, type UnitMode } from "./model";
+import { textSelections } from "../editor/blockSelectionState";
 
 // A comprehension heatmap in a note (T-261): a ```heatmap block with `title:`, `unit:`
 // and `source:` lines renders as the card while the cursor is outside it. Moving the
@@ -103,7 +104,7 @@ function build(state: EditorState): DecorationSet {
       if (!info || !isHeatmapInfo(state.sliceDoc(info.from, info.to))) return false;
       const first = state.doc.lineAt(node.from);
       const last = state.doc.lineAt(node.to);
-      if (state.selection.ranges.some((sel) => sel.from <= last.to && sel.to >= first.from))
+      if (textSelections(state).some((sel) => sel.from <= last.to && sel.to >= first.from))
         return false; // being edited
       const closed = last.number > first.number && /^\s*(```|~~~)/.test(last.text);
       const end = closed ? last.from - 1 : last.to;

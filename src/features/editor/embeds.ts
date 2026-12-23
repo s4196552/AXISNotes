@@ -39,6 +39,7 @@ import { inlineIcons, inlineIconTarget } from "./inlineIcons";
 import { readImageLayout } from "../../lib/imageLayout";
 import { rowCells } from "../../lib/imageRow";
 import { isDarkTheme } from "../diagrams/mermaid";
+import { textSelections } from "./blockSelectionState";
 
 // Note/section/block embeds (`![[Note]]`, `![[Note#Heading]]`, `![[Note#^id]]`) rendered as
 // editable mini-editors. Edits are written back into the source note, after checking the
@@ -839,7 +840,7 @@ export function listMediaDecorations(
     .sort((a, b) => a.at - b.at)
     .filter(
       ({ at, end }) =>
-        inListItem(tree, at) && !state.selection.ranges.some((r) => r.from < end && r.to > at),
+        inListItem(tree, at) && !textSelections(state).some((r) => r.from < end && r.to > at),
     )
     .map(({ at, end, widget }) => Decoration.replace({ widget }).range(at, end));
 }
@@ -878,7 +879,7 @@ function embedDecorations(state: EditorState): DecorationSet {
   if (!doc.toString().includes("![")) return Decoration.none;
   const from = state.facet(notePath);
   const active = new Set<number>();
-  for (const r of state.selection.ranges) {
+  for (const r of textSelections(state)) {
     for (let n = doc.lineAt(r.from).number; n <= doc.lineAt(r.to).number; n++) active.add(n);
   }
   const out: Range<Decoration>[] = [];

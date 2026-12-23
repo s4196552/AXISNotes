@@ -7,6 +7,7 @@ import {
   ViewPlugin,
   type ViewUpdate,
 } from "@codemirror/view";
+import { textSelections } from "./blockSelectionState";
 
 // Bionic Reading (Settings → Appearance → Typography): the start of each word is drawn bold
 // so the eye can skim along the bold parts. It is only a decoration in rendered (live
@@ -44,7 +45,7 @@ export function bionicDecorations(
   ranges: readonly { from: number; to: number }[],
 ): DecorationSet {
   const editing = new Set<number>();
-  for (const r of state.selection.ranges) {
+  for (const r of textSelections(state)) {
     const first = state.doc.lineAt(r.from).number;
     const last = state.doc.lineAt(r.to).number;
     for (let n = first; n <= last; n++) editing.add(n);
