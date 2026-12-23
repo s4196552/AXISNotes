@@ -19,3 +19,10 @@ afterEach(() => {
 
 // waitFor/findBy default to 1 s, which busy machines can exceed.
 configure({ asyncUtilTimeout: 5000 });
+
+// jsdom can't measure text. CodeMirror does so on an animation frame, which on a busy
+// machine can come while a test is still running and fail the whole run.
+if (typeof Range !== "undefined") {
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+  Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+}
