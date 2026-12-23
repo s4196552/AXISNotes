@@ -136,8 +136,13 @@ describe("Obsidian tables and image layout on the real app (T-125)", () => {
             ),
           };
         });
-      await $(".shell.compact").waitForExist(); // the side panels are out of the way
-      await browser.waitUntil(async () => (await measure()).scrolls);
+      // The side panels take a moment to get out of the way; what counts is where it settles.
+      await browser
+        .waitUntil(async () => {
+          const now = await measure();
+          return now.scrolls && now.contained && now.aligned && now.tooWide.length === 0;
+        })
+        .catch(() => undefined); // the comparison below says what is wrong
       expect(await measure()).toEqual({
         contained: true,
         scrolls: true,
