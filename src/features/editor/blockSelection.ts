@@ -177,9 +177,8 @@ export function deleteBlocks(view: EditorView, userEvent = "delete.block"): bool
   const { first } = lines;
   let { last } = lines;
   const before = previousBlock(state, first);
-  // Between two blank lines, one of them goes too, so the gap doesn't grow.
-  if (first > 1 && last < doc.lines && blankLine(state, first - 1) && blankLine(state, last + 1))
-    last++;
+  // Between two blank lines (or at the top), one goes too, so no gap is left or grows.
+  if (last < doc.lines && blankLine(state, first - 1) && blankLine(state, last + 1)) last++;
   const from = last === doc.lines && first > 1 ? doc.line(first - 1).to : doc.line(first).from;
   const to = last === doc.lines ? doc.length : doc.line(last + 1).from;
   view.dispatch({

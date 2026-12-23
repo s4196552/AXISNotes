@@ -13,6 +13,9 @@ async function open(name: string) {
   await $('.cm-content[aria-label="Note ' + name + '"]').waitForDisplayed();
 }
 
+const menuItem = (role: string, label: string) =>
+  $(`//*[@role="${role}"][contains(., "${label}")]`);
+
 async function cursorRow() {
   return browser.execute(() => {
     const node = document.getSelection()?.focusNode;
@@ -73,7 +76,8 @@ describe("Markdown editing in live preview", () => {
 
   it("continues a filled list item and exits a new empty one", async () => {
     await open("List edits");
-    await $(".cm-content").click();
+    // On the text: a click on empty space adds a line there.
+    await $(".cm-line*=Packed").click();
     await browser.keys([Key.Ctrl, Key.End]);
     await browser.keys(Key.Enter);
     await browser.waitUntil(() => read("List edits") === "- [x] Packed\n- [ ] ");
@@ -139,8 +143,8 @@ describe("Markdown editing in live preview", () => {
 
     await $(".cm-line=One").moveTo();
     await $(".cm-line=One").$(".cm-line-grip").click();
-    await $("[role=menuitem]*=Turn into").click();
-    await $("[role=menuitemradio]*=Heading 2").click();
+    await menuItem("menuitem", "Turn into").click();
+    await menuItem("menuitemradio", "Heading 2").click();
     await browser.waitUntil(() => read("Blocks") === "Two\n\nThree!\n\n## One\n");
     // The block is still selected, and the keyboard goes to the note.
     await browser.keys([Key.Ctrl, "d"]);
@@ -150,7 +154,7 @@ describe("Markdown editing in live preview", () => {
 
     await $(".cm-line=Two").moveTo();
     await $(".cm-line=Two").$(".cm-line-grip").click();
-    await $("[role=menuitem]*=Move to").click();
+    await menuItem("menuitem", "Move to").click();
     await $('[role="dialog"] input').waitForDisplayed();
     await browser.keys("Block target");
     await browser.keys(Key.Enter);

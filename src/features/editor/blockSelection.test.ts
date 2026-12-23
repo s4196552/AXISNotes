@@ -201,6 +201,13 @@ describe("changing selected blocks", () => {
     expect(doc()).toBe("");
   });
 
+  it("leaves no blank line at the top when the first block goes", () => {
+    open("A|\n\nB\n");
+    key("Escape");
+    key("Delete");
+    expect(doc()).toBe("B\n");
+  });
+
   it("duplicates below without the block id, and selects the copy", () => {
     open("- a|b ^id1\n  - c\n- d");
     key("Escape");
