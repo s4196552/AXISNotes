@@ -219,8 +219,8 @@
   padding: 0 6px;
 }
 /* A checkbox is ticked by pressing it (the board finds it by its place). */
-.board-cell input,
-.board-table td input {
+.board-cell .answer-text input,
+.board-table td .answer-text input {
   pointer-events: none;
 }
 .board-cell .answer-task {
@@ -289,27 +289,49 @@
   max-width: 380px;
 }
 
-.board-edit {
+/* Typing in a cell: a small note editor (CellEditor), as wide as its text. */
+.board-edit-at {
   position: absolute;
   z-index: 6;
+}
+.board-edit {
+  width: max-content;
+  min-width: 128px;
   min-height: 32px;
-  margin: 0;
-  padding: 0 6px;
-  border: none;
   border-radius: 2px;
   box-shadow:
     0 0 0 2px var(--accent),
     var(--shadow-pop);
   background: var(--bg);
   color: var(--fg);
-  font: inherit;
   font-size: 14px;
-  line-height: 32px;
-  resize: none;
-  overflow: hidden;
-  white-space: pre;
-  outline: none;
+  cursor: text;
   user-select: text;
+}
+.board-edit .cm-editor {
+  height: auto;
+  background: transparent;
+  color: inherit;
+  font-size: inherit;
+}
+.board-edit .cm-editor .cm-scroller {
+  overflow: visible;
+  font: inherit;
+  line-height: 32px;
+}
+.board-edit .cm-editor .cm-content {
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0 12px 0 6px;
+}
+/* An AI answer is read, so it wraps at a comfortable width. */
+.board-edit .ai-block {
+  width: 440px;
+  line-height: 1.5;
+  font-size: 14px;
+  font-weight: 400;
+  white-space: normal;
 }
 /* A heading is typed at its size. */
 .board-edit.h1 {
@@ -325,15 +347,81 @@
   font-weight: 600;
 }
 .board-edit.in-table {
-  position: static;
-  display: block;
   width: 100%;
-  height: 30px;
+  min-width: 0;
   min-height: 0;
-  padding: 0;
-  line-height: 30px;
+  height: 30px;
+  overflow: hidden;
   box-shadow: none;
   background: transparent;
+}
+.board-edit.in-table .cm-editor .cm-scroller {
+  overflow: hidden;
+  line-height: 30px;
+}
+.board-edit.in-table .cm-editor .cm-content {
+  padding: 0;
+}
+/* The cell editor's menus, on the page so the board neither scales nor clips them. */
+.board-edit-menus {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  z-index: 60;
+}
+
+/* Text drawn as a note draws it (RichCell): only its own buttons and links take presses,
+   the rest picks and moves the cell. */
+.board-rich {
+  pointer-events: none;
+  user-select: none;
+}
+.board-rich
+  :is(
+    button,
+    input:not(.cm-lp-task),
+    select,
+    textarea,
+    summary,
+    audio,
+    video,
+    a,
+    [role="button"],
+    [data-wikilink],
+    [data-tag]
+  ) {
+  pointer-events: auto;
+}
+.board-rich .cm-editor {
+  height: auto;
+  background: transparent;
+  color: inherit;
+  font-size: 14px;
+}
+.board-rich .cm-editor .cm-scroller {
+  overflow: visible;
+  line-height: 32px;
+}
+.board-rich .cm-editor .cm-content {
+  max-width: none;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+}
+.board-cell.block {
+  white-space: normal;
+}
+.board-cell.block .cm-editor .cm-scroller {
+  line-height: 1.5;
+}
+.board-cell.block .cm-editor .cm-content {
+  padding: 5px 0;
+}
+/* A double-click edits the text here, so what opens it in a note isn't needed. */
+.board-rich :is(.cm-embed-edit, .cm-media-edit, .study-error button, [title^="Edit the "]) {
+  display: none;
 }
 
 /* Items sit above the cells, snapped to them. */
@@ -544,6 +632,30 @@
   cursor: default;
   user-select: text;
   font-size: 13px;
+}
+.board-background {
+  left: 12px;
+  bottom: 58px;
+  width: 262px;
+}
+.board-background .icon-swatch {
+  width: 22px;
+  height: 22px;
+  border-color: var(--border);
+}
+.board-background .icon-swatch[aria-checked="true"],
+.board-background .icon-custom-color.chosen {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+/* The theme's own background: empty, with a line through it. */
+.board-background-none {
+  background: linear-gradient(
+    to top right,
+    transparent calc(50% - 1px),
+    var(--danger) calc(50% - 1px) calc(50% + 1px),
+    transparent calc(50% + 1px)
+  );
 }
 .board-panel-head {
   display: flex;

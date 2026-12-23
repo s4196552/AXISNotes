@@ -1,5 +1,4 @@
 import {
-  type KeyboardEvent as ReactKeyboardEvent,
   memo,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
@@ -24,7 +23,10 @@ import {
 } from "../../lib/board";
 import { AnswerText } from "../ai/AnswerText";
 import { allCommands } from "../commands/registry";
+import CellEditor from "./CellEditor";
 import { box, isPlain } from "./drawing";
+import { RichCell } from "./RichCell";
+import { richKind } from "./richText";
 
 // What a freeform draws (T-354). Each layer, cell, item and table row is memoized and gets
 // only what it shows, so scrolling, selecting, dragging and typing redraw the few things
@@ -39,6 +41,10 @@ export interface Edit {
   /** Started by typing over the cell: arrow keys commit and move, like a spreadsheet. */
   quick: boolean;
   from: "cell" | "bar";
+  /** Counts the changes made outside the cell's own editor (the bar, the toolbar). */
+  rev?: number;
+  /** Start with the command menu open. */
+  menu?: boolean;
 }
 
 export type Corner = "nw" | "ne" | "sw" | "se";
@@ -53,15 +59,28 @@ export interface ItemEvents {
   resizeColumn(e: ReactPointerEvent, id: string, col: number): void;
   addRow(id: string): void;
   addColumn(id: string): void;
-  editText(value: string): void;
-  editKey(e: ReactKeyboardEvent<HTMLTextAreaElement>): void;
-  editBlur(): void;
+  editText(value: string, settled: boolean): void;
+  editKey(e: KeyboardEvent, text: string): boolean;
+  editLeave(text: string, forGood: boolean): void;
+  editCommand(id: string, text: string): void;
+  editFiles(files: File[]): void;
+  insertItem(kind: "table" | "image"): void;
+  insertImages(files: File[]): void;
 }
 
 const shift = (dx: number, dy: number) => (dx || dy ? `translate(${dx}px, ${dy}px)` : undefined);
 
 /** A cell's Markdown. Most cells are a few plain words, which need no parsing. */
-const CellText = memo(function CellText({ text, from }: { text: string; from: string }) {
+const CellText = memo(function CellText(props: {
+  text: string;
+  from: string;
+  /** In a table, whose rows are one line high: diagrams and the like stay as text. */
+  inTable?: boolean;
+}) {
+  const { text, from } = props;
+  const rich = richKind(text);
+  if (rich && !(rich === "block" && props.inTable))
+    return <RichCell text={text} from={from} wrap={rich === "block"} />;
   if (!isPlain(text)) return <AnswerText text={text} from={from} />;
   return (
     <div className="answer-text">
@@ -69,6 +88,9 @@ const CellText = memo(function CellText({ text, from }: { text: string; from: st
     </div>
   );
 });
+
+/** How wide a diagram, card or embed is: the room there is, but neither tiny nor huge. */
+const blockSpan = (span: number) => Math.max(6, Math.min(span, 14));
 
 const CellView = memo(function CellView(props: {
   c: number;
@@ -79,11 +101,16 @@ const CellView = memo(function CellView(props: {
   focused: boolean;
 }) {
   const { c, r } = props;
+  const block = richKind(props.text) === "block";
   return (
     <div
-      className={`board-cell${props.focused ? " focused" : ""}`}
+      className={`board-cell${block ? " block" : ""}${props.focused ? " focused" : ""}`}
       data-cell={`${c},${r}`}
-      style={{ left: c * CELL, top: r * CELL, maxWidth: props.span * CELL }}
+      style={{
+        left: c * CELL,
+        top: r * CELL,
+        ...(block ? { width: blockSpan(props.span) * CELL } : { maxWidth: props.span * CELL }),
+      }}
     >
       <CellText text={props.text} from={props.from} />
     </div>
@@ -102,6 +129,8 @@ export const CellsLayer = memo(function CellsLayer(props: {
   skip: string | null;
   lifted?: Rect | null;
   only?: Rect | null;
+  /** Only diagrams, cards and embeds: the rest is painted (FarText). */
+  blocksOnly?: boolean;
 }) {
   const { index, items, visible, lifted, only } = props;
   const cells = useMemo(() => shownCells(index, items, visible), [index, items, visible]);
@@ -110,6 +139,7 @@ export const CellsLayer = memo(function CellsLayer(props: {
       {cells.map((cell) => {
         const k = `${cell.c},${cell.r}`;
         if (k === props.skip) return null;
+        if (props.blocksOnly && richKind(cell.text) !== "block") return null;
         if (lifted && inRect(cell, lifted)) return null;
         if (only && !inRect(cell, only)) return null;
         return <CellView key={k} {...cell} from={props.path} focused={k === props.focus} />;
@@ -419,23 +449,24 @@ const TableRow = memo(function TableRow(props: {
             data-table-cell={`${r},${c}`}
           >
             {edit?.table?.col === c ? (
-              <textarea
+              <CellEditor
                 className="board-edit in-table"
-                aria-label={`Edit table cell ${r + 1}, ${c + 1}`}
-                autoFocus={edit.from === "cell"}
+                label={`Edit table cell ${r + 1}, ${c + 1}`}
+                path={props.path}
+                cellId={`${edit.table.id}/${r},${c}`}
                 value={edit.value}
-                rows={1}
-                onChange={(e) => on.editText(e.target.value)}
-                onKeyDown={on.editKey}
-                onBlur={() => edit.from === "cell" && on.editBlur()}
-                onFocus={(e) => {
-                  const n = e.currentTarget.value.length;
-                  e.currentTarget.setSelectionRange(n, n);
-                }}
-                onPointerDown={(e) => e.stopPropagation()}
+                rev={edit.rev ?? 0}
+                autoFocus={edit.from === "cell"}
+                menu={edit.menu}
+                inTable
+                onChange={on.editText}
+                onKey={on.editKey}
+                onLeave={(text, forGood) => edit.from === "cell" && on.editLeave(text, forGood)}
+                onCommand={on.editCommand}
+                onPasteFiles={on.editFiles}
               />
             ) : (
-              text && <CellText text={text} from={props.path} />
+              text && <CellText text={text} from={props.path} inTable />
             )}
           </td>
         );

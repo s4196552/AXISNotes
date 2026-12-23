@@ -3,6 +3,7 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type MouseEvent as ReactMouseEvent,
   type PointerEvent as ReactPointerEvent,
+  useCallback,
   useEffect,
   useEffectEvent,
   useLayoutEffect,
@@ -20,10 +21,12 @@ import {
   Italic,
   ListChecks,
   Maximize,
+  PaintBucket,
   Redo2,
   RectangleHorizontal,
   Table2,
   Undo2,
+  SquareSlash,
   ZoomIn,
   ZoomOut,
 } from "lucide-react";
@@ -75,6 +78,7 @@ import {
   reorderItem,
   rowsToTsv,
   serializeBoard,
+  setBackground,
   setCell,
   setTableCell,
   setTableColWidth,
@@ -86,12 +90,18 @@ import {
 } from "../../lib/board";
 import { PATH_MIME } from "../../lib/fileKinds";
 import { droppedPaths } from "../filetree/treeDrop";
-import { allCommands } from "../commands/registry";
+import { allCommands, shortcutLabel } from "../commands/registry";
 import { followLink } from "../commands/actions";
 import { DocBanner } from "../files/DocBanner";
 import { STATUS_TEXT, useFileDocument } from "../files/useFileDocument";
 import { currentVault } from "../files/unsavedWork";
+import { COMMAND_MENU_EVENT, getCellEditor } from "../editor/activeEditor";
+import { openCommandMenu } from "../editor/quickCommands";
+import { useBackgroundStyle } from "./background";
+import { BackgroundPicker } from "./BackgroundPicker";
 import { BoardMenu } from "./BoardMenu";
+import CellEditor from "./CellEditor";
+import { linesOf, richKind } from "./richText";
 import { ItemPanel } from "./ItemPanel";
 import { box } from "./drawing";
 import { FarText } from "./FarText";
@@ -220,7 +230,10 @@ function useStable<T extends object>(latest: T): T {
 
 /** Which of the checkboxes in `el` the pointer is on, or -1. */
 function checkboxAt(el: Element | null, x: number, y: number): number {
-  const boxes = [...(el?.querySelectorAll("input[type=checkbox]") ?? [])];
+  // A quiz in the cell has checkboxes of its own.
+  const boxes = [
+    ...(el?.querySelectorAll("input[type=checkbox]:not(.board-rich *), .cm-lp-task") ?? []),
+  ];
   return boxes.findIndex((b) => {
     const r = b.getBoundingClientRect();
     return (
@@ -266,6 +279,8 @@ export function Board({ path }: { path: string }) {
   const [size, setSize] = useState({ w: 800, h: 600 });
   const [sel, setSel] = useState<Selection>(() => cellSel({ c: 0, r: 0 }));
   const [edit, setEdit] = useState<Edit | null>(null);
+  /** False from the moment an edit ends, saved or cancelled. */
+  const typing = useRef(false);
   const [showLines, setShowLines] = useState(() => localStorage.getItem(LINES_KEY) === "1");
   const [hand, setHand] = useState(false);
   /** Space is held: the pointer pans, as with the hand tool. */
@@ -280,6 +295,8 @@ export function Board({ path }: { path: string }) {
   /** The item whose settings panel is open. */
   const [panelFor, setPanelFor] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [pickingBackground, setPickingBackground] = useState(false);
+  const backgroundStyle = useBackgroundStyle(board.background);
   const bodyRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef<HTMLDivElement>(null);
   const gesture = useRef<Gesture | null>(null);
@@ -437,7 +454,11 @@ export function Board({ path }: { path: string }) {
       return { board: next, undo: [...d.undo, d.board], redo: d.redo.slice(0, -1) };
     });
 
-  const index = useMemo(() => indexCells(board.cells), [board.cells]);
+  const index = useMemo(() => indexCells(board.cells, linesOf), [board.cells]);
+  const blocks = useMemo(
+    () => index.tall.filter((t) => richKind(t.text) === "block").length,
+    [index],
+  );
   const itemById = (id: string) => board.items.find((i) => i.id === id);
   const selItem = sel.kind === "item" ? itemById(sel.id) : undefined;
   const focusCell: Pos =
@@ -466,6 +487,7 @@ export function Board({ path }: { path: string }) {
     initial?: string,
     from: Edit["from"] = "cell",
     quick = initial !== undefined,
+    menu = false,
   ) => {
     if (readOnly) return;
     const t = target();
@@ -474,19 +496,36 @@ export function Board({ path }: { path: string }) {
       setSel(cellSel(t.cell));
       if (from === "cell") reveal(t.cell.c, t.cell.r);
     }
-    setEdit({ ...t, value: initial ?? rawOf(t), quick, from });
+    typing.current = true;
+    setEdit({ ...t, value: initial ?? rawOf(t), quick, from, menu });
+  };
+
+  /** Put the text in its cell (or table cell), still being edited or not. */
+  const keepText = (e: Edit, value: string) => {
+    if (value === rawOf(e)) return;
+    if (e.cell) apply((b) => setCell(b, e.cell!, value));
+    else if (e.table) {
+      const { id, row, col } = e.table;
+      applyTable(id, (t) => setTableCell(t, row, col, value));
+    }
   };
 
   const commitEdit = (e = edit) => {
-    if (!e) return;
+    // Moving the focus on also ends an edit, before the view has caught up.
+    if (!e || !typing.current) return;
+    typing.current = false;
     setEdit(null);
-    if (e.value === rawOf(e)) return;
-    if (e.cell) apply((b) => setCell(b, e.cell!, e.value));
-    else if (e.table) {
-      const { id, row, col } = e.table;
-      applyTable(id, (t) => setTableCell(t, row, col, e.value));
-    }
+    keepText(e, e.value);
   };
+
+  const cancelEdit = () => {
+    typing.current = false;
+    setEdit(null);
+  };
+
+  /** Change the text being edited from outside its editor. */
+  const rewrite = (value: string) =>
+    setEdit((e) => e && { ...e, value, quick: false, rev: (e.rev ?? 0) + 1 });
 
   const focusBody = () => bodyRef.current?.focus({ preventScroll: true });
 
@@ -505,7 +544,7 @@ export function Board({ path }: { path: string }) {
    *  with `empty`. */
   const format = (fn: (text: string) => string, empty?: string) => {
     if (readOnly) return;
-    if (edit) return setEdit({ ...edit, value: fn(edit.value) || (empty ?? ""), quick: false });
+    if (edit) return rewrite(fn(edit.value) || (empty ?? ""));
     const t = target();
     if (t && !selectedText().length) {
       if (empty) beginEdit(empty, "cell", false);
@@ -754,6 +793,7 @@ export function Board({ path }: { path: string }) {
     const hit = e.target as Element;
     if (hit.closest(".board-panel, .board-edit")) return;
     if (edit) commitEdit();
+    if (hit.closest(".board-rich")) return; // a button, link or player in the cell
     setPanelFor(null);
     focusBody();
     hideHover();
@@ -800,6 +840,7 @@ export function Board({ path }: { path: string }) {
     if (!item) return;
     e.stopPropagation();
     if (edit) commitEdit();
+    if ((e.target as Element).closest(".board-rich")) return;
     focusBody();
     hideHover();
     if (e.button !== 0) return;
@@ -876,9 +917,26 @@ export function Board({ path }: { path: string }) {
       if (t.widths.length < 200) setSel({ kind: "item", id, row: 0, col: t.widths.length });
       focusBody();
     },
-    editText: (value) => setEdit((e) => e && { ...e, value }),
+    editText: (value, settled) => setEdit((e) => e && { ...e, value, quick: e.quick && !settled }),
     editKey: onEditKey,
-    editBlur: () => commitEdit(),
+    editLeave(text, forGood) {
+      if (!edit || !typing.current) return;
+      if (forGood) commitEdit({ ...edit, value: text });
+      else keepText(edit, text);
+    },
+    editCommand(id, text) {
+      if (!edit) return;
+      commitEdit({ ...edit, value: text });
+      // Once the cell's text is in, so the new item goes beside it.
+      setTimeout(() => on.insertItem(id === "table" ? "table" : "image"));
+    },
+    editFiles(files) {
+      if (!edit) return;
+      commitEdit();
+      setTimeout(() => on.insertImages(files));
+    },
+    insertItem: (kind) => (kind === "table" ? insertTable() : void pickImages()),
+    insertImages: (files) => void pasteImages(files),
   });
 
   /** Follow the pointer; also called while the board scrolls under a still pointer. */
@@ -1038,7 +1096,7 @@ export function Board({ path }: { path: string }) {
   // ---- Keyboard ----
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (edit) return;
+    if (edit || (e.target as Element).closest(".board-rich")) return;
     const mod = e.ctrlKey || e.metaKey;
     const letter = e.key.toLowerCase();
     const shortcuts: Record<string, () => void> = {
@@ -1112,6 +1170,10 @@ export function Board({ path }: { path: string }) {
     }
   };
 
+  const closeBackground = useCallback(() => setPickingBackground(false), []);
+
+  const openCommands = () => beginEdit(undefined, "cell", false, true);
+
   const goHome = () => {
     setView({ ...HOME, zoom: viewRef.current.zoom });
     setSel(cellSel({ c: 0, r: 0 }));
@@ -1157,7 +1219,8 @@ export function Board({ path }: { path: string }) {
     const data = e.clipboardData;
     if (!body || !data || edit) return;
     const here = [document.activeElement, e.target].some(
-      (el) => el instanceof Element && body.contains(el) && !el.closest(".board-panel"),
+      (el) =>
+        el instanceof Element && body.contains(el) && !el.closest(".board-panel, .board-rich"),
     );
     if (!here) return;
     if (e.type !== "paste") {
@@ -1192,6 +1255,15 @@ export function Board({ path }: { path: string }) {
     return () => {
       for (const k of kinds) document.removeEventListener(k, handler);
     };
+  }, []);
+
+  // Ctrl+/ on the selected cell (commands/registry.ts).
+  const onCommandMenu = useEffectEvent(openCommands);
+  useEffect(() => {
+    const body = bodyRef.current;
+    const handler = () => onCommandMenu();
+    body?.addEventListener(COMMAND_MENU_EVENT, handler);
+    return () => body?.removeEventListener(COMMAND_MENU_EVENT, handler);
   }, []);
 
   /** Cut, copy or paste from the right-click menu. */
@@ -1246,14 +1318,17 @@ export function Board({ path }: { path: string }) {
   };
   // The cells' lines help while something is being placed.
   const lines = (showLines || drag !== null) && view.zoom >= 0.3;
-  const gridStyle: CSSProperties | undefined = lines
+  const bodyStyle: CSSProperties | undefined = lines
     ? {
+        ...backgroundStyle,
         backgroundSize: `${CELL * view.zoom}px ${CELL * view.zoom}px`,
         backgroundPosition: `${-view.x * view.zoom}px ${-view.y * view.zoom}px`,
       }
-    : undefined;
+    : backgroundStyle;
 
   const far = view.zoom < FAR;
+  /** Zoomed out, a few diagrams and cards are still drawn; many would be slow. */
+  const farBlocks = far && blocks > 0 && blocks <= MAX_FAR_BLOCKS;
   const editingCell = edit?.cell;
   const editingKey = editingCell ? key(editingCell.c, editingCell.r) : null;
   const focusKey = range && !area ? key(range.c0, range.r0) : null;
@@ -1348,6 +1423,18 @@ export function Board({ path }: { path: string }) {
         <Tool label="Checkbox" onClick={checkbox} disabled={readOnly || !barTarget} keepFocus>
           <ListChecks size={16} />
         </Tool>
+        <Tool
+          label={commandsLabel()}
+          onClick={() => {
+            const cell = getCellEditor();
+            if (cell) openCommandMenu(cell.view);
+            else openCommands();
+          }}
+          disabled={readOnly || !barTarget}
+          keepFocus
+        >
+          <SquareSlash size={16} />
+        </Tool>
         <span className="board-sep" />
         <span className="board-addr" aria-label="Selected cell">
           {address}
@@ -1361,14 +1448,14 @@ export function Board({ path }: { path: string }) {
           onFocus={() => {
             if (!edit) beginEdit(undefined, "bar", false);
           }}
-          onChange={(e) => edit && setEdit({ ...edit, value: e.target.value })}
+          onChange={(e) => rewrite(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
               commitEdit();
               focusBody();
             } else if (e.key === "Escape") {
-              setEdit(null);
+              cancelEdit();
               focusBody();
             }
           }}
@@ -1380,7 +1467,7 @@ export function Board({ path }: { path: string }) {
         <div
           ref={bodyRef}
           className={`board-body${lines ? " show-grid" : ""}${panning ? " panning" : ""}${drag ? " in-drag" : ""}`}
-          style={gridStyle}
+          style={bodyStyle}
           tabIndex={0}
           role="application"
           aria-label={`Freeform ${titleOf(path)}`}
@@ -1392,7 +1479,10 @@ export function Board({ path }: { path: string }) {
           onContextMenu={onContextMenu}
           onDoubleClick={(e) => {
             const hit = e.target as Element;
-            if (panning || hit.closest(".board-item:not(.board-table), .board-panel, .board-edit"))
+            if (
+              panning ||
+              hit.closest(".board-item:not(.board-table), .board-panel, .board-edit, .board-rich")
+            )
               return;
             beginEdit();
           }}
@@ -1422,12 +1512,15 @@ export function Board({ path }: { path: string }) {
               size={size}
               skip={editingKey}
               lifted={lifted}
+              background={board.background}
+              skipBlocks={farBlocks}
             />
           )}
           <div className={`board-plane${far ? " far" : ""}`} style={plane}>
             <div ref={hoverRef} className="board-hover" aria-hidden />
-            {!far && (
+            {(!far || farBlocks) && (
               <CellsLayer
+                blocksOnly={far}
                 index={index}
                 items={board.items}
                 visible={visible}
@@ -1485,26 +1578,27 @@ export function Board({ path }: { path: string }) {
             )}
 
             {editingCell && edit && (
-              <textarea
-                className={`board-edit h${headingLevel(edit.value)}`}
-                aria-label={`Edit ${cellName(editingCell)}`}
-                autoFocus={edit.from === "cell"}
-                value={edit.value}
-                rows={Math.max(1, edit.value.split("\n").length)}
-                style={{
-                  left: editingCell.c * CELL,
-                  top: editingCell.r * CELL,
-                  width: `max(${CELL * 4}px, ${Math.max(...edit.value.split("\n").map((l) => l.length)) + 3}ch)`,
-                }}
-                onChange={(e) => setEdit({ ...edit, value: e.target.value })}
-                onKeyDown={onEditKey}
-                onBlur={() => edit.from === "cell" && commitEdit()}
-                onFocus={(e) => {
-                  const n = e.currentTarget.value.length;
-                  e.currentTarget.setSelectionRange(n, n);
-                }}
-                onPointerDown={(e) => e.stopPropagation()}
-              />
+              <div
+                className="board-edit-at"
+                style={{ left: editingCell.c * CELL, top: editingCell.r * CELL }}
+              >
+                <CellEditor
+                  key={editingKey}
+                  className={`board-edit h${headingLevel(edit.value)}`}
+                  label={`Edit ${cellName(editingCell)}`}
+                  path={path}
+                  cellId={editingKey!}
+                  value={edit.value}
+                  rev={edit.rev ?? 0}
+                  autoFocus={edit.from === "cell"}
+                  menu={edit.menu}
+                  onChange={on.editText}
+                  onKey={on.editKey}
+                  onLeave={(text, forGood) => edit.from === "cell" && on.editLeave(text, forGood)}
+                  onCommand={on.editCommand}
+                  onPasteFiles={on.editFiles}
+                />
+              </div>
             )}
           </div>
 
@@ -1554,6 +1648,16 @@ export function Board({ path }: { path: string }) {
           )}
         </div>
 
+        {pickingBackground && !readOnly && (
+          <BackgroundPicker
+            value={board.background}
+            onChange={(color, live) =>
+              apply((b) => setBackground(b, color), live ? "background" : undefined)
+            }
+            onClose={closeBackground}
+          />
+        )}
+
         <div className="board-view-tools" role="toolbar" aria-label="View">
           <Tool
             label="Pan (or hold Space and drag, use the middle button, or scroll)"
@@ -1571,6 +1675,15 @@ export function Board({ path }: { path: string }) {
             pressed={showLines}
           >
             <Grid3x3 size={16} />
+          </Tool>
+          <Tool
+            label="Background color"
+            onClick={() => setPickingBackground(!pickingBackground)}
+            pressed={pickingBackground}
+            disabled={readOnly}
+            opensBackground
+          >
+            <PaintBucket size={16} />
           </Tool>
           <span className="board-sep" />
           <Tool label="Zoom out (Ctrl+-)" onClick={() => zoomStep(-1)}>
@@ -1612,6 +1725,7 @@ export function Board({ path }: { path: string }) {
           actions={{
             clipboard: menuClipboard,
             edit: area ? null : () => beginEdit(),
+            commands: area || !barTarget ? null : openCommands,
             duplicate: () => duplicate(),
             remove: deleteSelected,
             heading,
@@ -1621,54 +1735,42 @@ export function Board({ path }: { path: string }) {
             button: insertButton,
             image: () => void pickImages(),
             table: insertTable,
+            background: () => setPickingBackground(true),
           }}
         />
       )}
     </div>
   );
 
-  function onEditKey(e: ReactKeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) {
-    if (!edit) return;
+  /** A key in the cell being typed in; true when it did something here. */
+  function onEditKey(e: KeyboardEvent, text: string): boolean {
+    if (!edit) return false;
     const done = (move: () => void) => {
-      e.preventDefault();
-      commitEdit();
+      commitEdit({ ...edit, value: text });
       move();
       focusBody();
+      return true;
     };
-    const el = e.currentTarget;
-    const from = el.selectionStart ?? edit.value.length;
-    const to = el.selectionEnd ?? from;
-    if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[bi]$/i.test(e.key)) {
-      // The selected words, or the whole text.
-      e.preventDefault();
-      const mark = e.key.toLowerCase() === "b" ? "**" : "*";
-      if (from === to) return e.key.toLowerCase() === "b" ? bold() : italic();
-      const words = toggleMark(edit.value.slice(from, to), mark);
-      const value = edit.value.slice(0, from) + words + edit.value.slice(to);
-      setEdit({ ...edit, value, quick: false });
-      requestAnimationFrame(() => el.setSelectionRange(from, from + words.length));
-      return;
-    }
-    if (e.key === "Enter" && !e.shiftKey && !e.altKey) return done(() => step(0, 1));
-    if (e.key === "Enter") {
-      // Shift/Alt+Enter: a new line in the cell.
-      if (e.altKey) {
-        e.preventDefault();
-        setEdit({ ...edit, value: `${edit.value.slice(0, from)}\n${edit.value.slice(to)}` });
-      }
-      return;
-    }
+    if (e.ctrlKey || e.metaKey) return false;
+    if (e.key === "Enter") return done(() => step(0, 1));
     if (e.key === "Tab") return done(() => tab(e.shiftKey ? -1 : 1));
     if (e.key === "Escape") {
-      e.preventDefault();
-      setEdit(null);
+      cancelEdit();
       focusBody();
-      return;
+      return true;
     }
-    const a = edit.quick && ARROWS[e.key];
-    if (a) done(() => step(a[0], a[1]));
+    const a = edit.quick && !e.shiftKey && !e.altKey && ARROWS[e.key];
+    return a ? done(() => step(a[0], a[1])) : false;
   }
 }
+
+function commandsLabel() {
+  const keys = shortcutLabel("command-menu");
+  return keys ? `Commands (${keys})` : "Commands";
+}
+
+/** Zoomed far out, this many diagrams and cards are still drawn. */
+const MAX_FAR_BLOCKS = 40;
 
 const ARROWS: Record<string, [number, number]> = {
   ArrowUp: [0, -1],
@@ -1708,6 +1810,8 @@ function Tool(props: {
   text?: string;
   /** Leave the text being typed open. */
   keepFocus?: boolean;
+  /** Presses on it open and close the background colours. */
+  opensBackground?: boolean;
   children: React.ReactNode;
 }) {
   return (
@@ -1717,6 +1821,7 @@ function Tool(props: {
       title={props.label}
       aria-label={props.label}
       aria-pressed={props.pressed}
+      data-opens-background={props.opensBackground || undefined}
       disabled={props.disabled}
       onMouseDown={props.keepFocus ? (e) => e.preventDefault() : undefined}
       onClick={props.onClick}

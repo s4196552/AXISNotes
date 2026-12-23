@@ -57,6 +57,10 @@ const CELL_ACTIONS: Record<string, () => CellAction> = {
   "priority-low": () => ({ text: "🔽" }),
 };
 
+/** Every other command needs more than the one line a table cell has. */
+export const notInTableCells = () =>
+  SLASH_COMMANDS.map((c) => c.id).filter((id) => !(id in CELL_ACTIONS));
+
 export const CUSTOM_SECTION = "Custom";
 export const FILTERED_SECTION = "Filtered results";
 

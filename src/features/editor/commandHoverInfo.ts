@@ -1,5 +1,6 @@
 import { selectedCompletionIndex, setSelectedCompletion } from "@codemirror/autocomplete";
 import { type EditorView, ViewPlugin, type ViewUpdate } from "@codemirror/view";
+import { menuHost } from "./menuHost";
 
 /** How long the pointer rests on a row before its preview shows. */
 export const HOVER_DELAY_MS = 200;
@@ -84,9 +85,11 @@ export const commandHoverInfo = ViewPlugin.fromClass(
     private timer: ReturnType<typeof setTimeout> | undefined;
     private lastX = NaN;
     private lastY = NaN;
+    /** Where the menu and its preview are. */
+    private readonly host: HTMLElement;
 
     constructor(private readonly view: EditorView) {
-      const dom = view.dom;
+      const dom = (this.host = menuHost(view));
       dom.addEventListener("mousemove", this.move);
       dom.addEventListener("mouseout", this.out);
       dom.addEventListener("mousedown", this.hide, true);
@@ -101,7 +104,7 @@ export const commandHoverInfo = ViewPlugin.fromClass(
 
     destroy() {
       this.hide();
-      const dom = this.view.dom;
+      const dom = this.host;
       dom.removeEventListener("mousemove", this.move);
       dom.removeEventListener("mouseout", this.out);
       dom.removeEventListener("mousedown", this.hide, true);
@@ -152,7 +155,7 @@ export const commandHoverInfo = ViewPlugin.fromClass(
         this.popup = document.createElement("div");
         this.popup.className = "cm-commandHoverInfo";
         this.popup.setAttribute("aria-hidden", "true");
-        this.view.dom.append(this.popup);
+        this.host.append(this.popup);
       }
       const popup = this.popup;
       const description = textOf(li, "cm-commandDescription");

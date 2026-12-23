@@ -30,6 +30,7 @@ import {
   removeTableCol,
   removeTableRow,
   serializeBoard,
+  setBackground,
   setCell,
   setTableCell,
   setTableColWidth,
@@ -52,6 +53,37 @@ const button = (over: Partial<ButtonItem> = {}): ButtonItem => ({
   action: { type: "open", target: "School/Plan.md" },
   color: "accent",
   ...over,
+});
+
+describe("background (T-356)", () => {
+  it("is saved only when set, and anything that isn't a color is ignored", () => {
+    const plain = setCell(emptyBoard(), { c: 0, r: 0 }, "Hi");
+    expect(serializeBoard(plain)).not.toContain("background");
+    const navy = setBackground(plain, "#0f1c33");
+    expect(parseBoard(serializeBoard(navy))).toEqual(navy);
+    expect(serializeBoard(setBackground(navy, undefined))).toBe(serializeBoard(plain));
+    expect(setBackground(plain, undefined)).toBe(plain);
+    for (const bad of ["red", "#fff", "url(x)", 3, null])
+      expect(parseBoard(JSON.stringify({ version: 1, background: bad }))).not.toHaveProperty(
+        "background",
+      );
+  });
+
+  it("stays when the content changes, and isn't copied with it", () => {
+    const b = setBackground(setCell(emptyBoard(), { c: 0, r: 0 }, "Hi"), "#0f1c33");
+    const area = rectOf({ c: 0, r: 0 }, { c: 1, r: 1 });
+    expect(copyClip(b, area)).not.toHaveProperty("background");
+    const clip = copyClip(b, area);
+    const changed = [
+      setCell(b, { c: 1, r: 1 }, "x"),
+      deleteRect(b, area),
+      addItem(b, button()),
+      addAll(b, clipAt(clip, { c: 5, r: 5 })),
+      moveRect(b, area, 2, 2),
+      pasteRows(b, { c: 3, r: 3 }, [["a", "b"]]),
+    ];
+    for (const next of changed) expect(next.background).toBe("#0f1c33");
+  });
 });
 
 describe("board file", () => {
@@ -281,5 +313,16 @@ describe("moving things about (T-354)", () => {
       insertTableCol(x, 2),
     );
     expect(right.cells).toEqual({ "12,1": "r" });
+  });
+});
+
+describe("cells that reach down (T-356)", () => {
+  it("are drawn while their top is above the screen", () => {
+    const index = indexCells({ "0,0": "![[Plan]]", "4,0": "beside" }, (t) =>
+      t[0] === "!" ? 20 : 1,
+    );
+    const v = { c0: 0, c1: 20, r0: 10, r1: 30 };
+    expect(shownCells(index, [], v)).toEqual([{ c: 0, r: 0, text: "![[Plan]]", span: 4 }]);
+    expect(shownCells(index, [], { ...v, r0: 20 })).toEqual([]);
   });
 });

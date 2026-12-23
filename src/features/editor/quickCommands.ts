@@ -103,6 +103,10 @@ export interface QuickCommandConfig {
   insertTemplate(): void;
   /** Runs an app command by id (host UI), e.g. "handwriting". */
   runCommand(id: string): void;
+  /** Commands that do something else here (a table in a freeform is one of its own), by id. */
+  replace?: Readonly<Record<string, () => void>>;
+  /** Leave out the skills, whose answers need room. */
+  noSkills?: boolean;
 }
 
 export const DEFAULT_QUICK_CONFIG: QuickCommandConfig = {
@@ -874,9 +878,14 @@ export function slashCompletions(context: CompletionContext): CompletionResult |
     ...commands.flatMap((c) => {
       const at = placeOf.get(c.id) ?? { section: custom, order: 0 };
       const block = c.block;
-      const main = option(c, place(at.section, at.order), (view, to) =>
-        block ? newBlock(view, start, to, block) : c.run?.(view, start, to, cfg),
-      );
+      const instead = cfg.replace?.[c.id];
+      const main = option(c, place(at.section, at.order), (view, to) => {
+        if (instead) {
+          view.dispatch({ changes: { from: start, to } });
+          instead();
+        } else if (block) newBlock(view, start, to, block);
+        else c.run?.(view, start, to, cfg);
+      });
       if (!turnable || !block || c.noTurnInto) return [main];
       const turn = option(
         { ...c, description: "Change this line, keeping its text" },
@@ -893,7 +902,7 @@ export function slashCompletions(context: CompletionContext): CompletionResult |
       ),
     ),
     // Skills run in an AI block, with whichever model the block is set to.
-    ...groupSkills(levelIds ? [] : skillList()).flatMap((group, groupIndex) =>
+    ...groupSkills(levelIds || cfg.noSkills ? [] : skillList()).flatMap((group, groupIndex) =>
       group.skills.map((s, i) =>
         option(
           { label: s.title, icon: skillIcon(s.id), description: s.description },

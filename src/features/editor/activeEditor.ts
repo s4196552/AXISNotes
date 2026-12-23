@@ -33,6 +33,28 @@ export function getActiveEditor() {
   return current;
 }
 
+// ---- A freeform's cell being edited (T-356) ----
+
+// Not the active editor: that one is a whole note, and commands read and write it as its
+// file. Only what inserts at the cursor (templates, diagrams, AI blocks) goes here too.
+let cell: { view: EditorView; path: string } | null = null;
+
+/** The cell being typed in; `path` is its freeform's. Returns a function that ends it. */
+export function setCellEditor(view: EditorView, path: string): () => void {
+  cell = { view, path };
+  return () => {
+    if (cell?.view === view) cell = null;
+  };
+}
+
+export const getCellEditor = () => cell;
+
+/** Asks a freeform to open the command menu in its selected cell. */
+export const COMMAND_MENU_EVENT = "axisnotes:command-menu";
+
+/** Where commands that insert at the cursor put things: the cell being edited, or the note. */
+export const getInsertEditor = () => cell ?? current;
+
 // ---- The same note open in two panes ----
 
 type SavedListener = (path: string, from: EditorView) => void;

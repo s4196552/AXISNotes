@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { useAppStore } from "../../app/store";
-import { getActiveEditor } from "../editor/activeEditor";
+import { isNotePath } from "../../lib/markdown";
+import { getInsertEditor } from "../editor/activeEditor";
 import { editNote } from "../files/editNote";
 import { HandwritingDialog } from "./HandwritingDialog";
 
@@ -10,7 +11,7 @@ import { HandwritingDialog } from "./HandwritingDialog";
 export function NoteHandwriting({ path, onClose }: { path: string; onClose(): void }) {
   const sources = useMemo(() => [path], [path]);
   const insert = async (text: string) => {
-    const active = getActiveEditor();
+    const active = getInsertEditor();
     if (active?.path === path) {
       const { view } = active;
       const { from, to } = view.state.selection.main;
@@ -26,6 +27,8 @@ export function NoteHandwriting({ path, onClose }: { path: string; onClose(): vo
       view.focus();
       return;
     }
+    // A freeform's cell that was closed meanwhile: its file isn't a note to add lines to.
+    if (!isNotePath(path)) throw new Error("The cell was closed. Open it again, then insert.");
     await editNote(path, (doc) => `${doc.replace(/\s*$/, "")}\n\n${text}\n`);
     useAppStore.getState().notify("Handwriting added to the note.");
   };

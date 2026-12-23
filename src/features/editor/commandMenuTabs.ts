@@ -8,6 +8,7 @@ import {
 import { type EditorState, Prec } from "@codemirror/state";
 import { type EditorView, keymap, ViewPlugin } from "@codemirror/view";
 import { lucideSvg } from "./lucideSvg";
+import { menuHost } from "./menuHost";
 import { SECTION_ICONS } from "./quickCommands";
 import { skillSectionCategory } from "../skills/skillGroups";
 
@@ -67,7 +68,7 @@ function jumpTo(view: EditorView, index: number) {
 /** Scroll the list so the selected section's heading is at the top. */
 function revealSection(view: EditorView) {
   queueMicrotask(() => {
-    const list = view.dom.querySelector<HTMLElement>(".cm-tooltip-autocomplete > ul");
+    const list = menuHost(view).querySelector<HTMLElement>(".cm-tooltip-autocomplete > ul");
     const head = list?.querySelector("[aria-selected=true]")?.previousElementSibling;
     if (!list || head?.tagName.toLowerCase() !== "completion-section") return;
     list.scrollTop += head.getBoundingClientRect().top - list.getBoundingClientRect().top;
@@ -76,7 +77,7 @@ function revealSection(view: EditorView) {
 
 /** Keep the bar in the menu's tooltip in step with its sections and selection. */
 function sync(view: EditorView) {
-  const tooltip = view.dom.querySelector<HTMLElement>(".cm-tooltip-autocomplete");
+  const tooltip = menuHost(view).querySelector<HTMLElement>(".cm-tooltip-autocomplete");
   const sections = menuSections(view.state);
   const bar = tooltip?.querySelector<HTMLElement>(":scope > .cm-commandTabs");
   if (!tooltip || !sections) {

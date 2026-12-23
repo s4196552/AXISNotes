@@ -15,7 +15,7 @@ import { emptyBoard, serializeBoard } from "../../lib/board";
 import { NEW_BASE } from "../bases/base";
 import { emptyCanvas, serializeCanvas } from "../../lib/canvas";
 import { emptySheet, serializeSheet } from "../../lib/formula/sheet";
-import { getActiveEditor } from "../editor/activeEditor";
+import { getActiveEditor, getCellEditor, getInsertEditor } from "../editor/activeEditor";
 import { requestEditorFocus } from "../editor/focusRequest";
 import { minimalChange } from "../editor/targets";
 import {
@@ -141,8 +141,9 @@ export function openFixText(mode?: FixMode) {
 
 /** Open the handwriting pad for the open note. */
 export function openHandwriting() {
-  const path = getActiveEditor()?.path ?? useAppStore.getState().activePath;
-  if (!path || !isNotePath(path)) {
+  const cell = getCellEditor();
+  const path = cell?.path ?? getActiveEditor()?.path ?? useAppStore.getState().activePath;
+  if (!path || (!cell && !isNotePath(path))) {
     useAppStore
       .getState()
       .notify("Open a note to write into it. On a canvas, use its “Convert to text” button.");
@@ -153,9 +154,10 @@ export function openHandwriting() {
 
 /** Open the diagram maker for the open note (the selection becomes the description). */
 export function openDiagram() {
-  const active = getActiveEditor();
+  const cell = getCellEditor();
+  const active = cell ?? getActiveEditor();
   const path = active?.path ?? useAppStore.getState().activePath;
-  if (!path || !isNotePath(path)) {
+  if (!path || (!cell && !isNotePath(path))) {
     useAppStore
       .getState()
       .notify("Open a note to add a diagram. On a canvas, use its “Diagram” button.");
@@ -221,7 +223,7 @@ async function answersFor(body: string): Promise<Record<string, string> | null> 
 
 /** Insert a template at the cursor of the open note, merging its properties. */
 export async function insertTemplate(t: Template) {
-  const active = getActiveEditor();
+  const active = getInsertEditor();
   if (!active) return;
   try {
     const body = await templateBody(t);
@@ -240,7 +242,8 @@ export async function insertTemplate(t: Template) {
       changes: { from: at, to: view.state.selection.main.to, insert: insertText },
       selection: { anchor: at + Math.max(0, cursor - fm.length) },
     });
-    if (Object.keys(fm.props).length) {
+    // A freeform's cell has no properties.
+    if (Object.keys(fm.props).length && isNotePath(active.path)) {
       const doc = view.state.doc.toString();
       const merged = { ...splitFrontmatter(doc).props, ...fm.props };
       view.dispatch({ changes: minimalChange(doc, withFrontmatter(doc, merged)) });

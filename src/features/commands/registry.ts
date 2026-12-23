@@ -21,7 +21,7 @@ import { useUi } from "./ui";
 import { contextFold, pageFold } from "./contextFold";
 import { effectiveShortcut, formatHotkey, matches, type Shortcut } from "./hotkeys";
 import { useEditorPrefs } from "../editor/prefs";
-import { getActiveEditor } from "../editor/activeEditor";
+import { COMMAND_MENU_EVENT, getCellEditor, getInsertEditor } from "../editor/activeEditor";
 import { insertCode } from "../editor/code";
 import { toggleMark } from "../editor/inlineMarks";
 import { EditorView } from "@codemirror/view";
@@ -78,12 +78,19 @@ export function shortcutOf(c: Command): Shortcut | undefined {
   return effectiveShortcut(c.id, c.shortcut, useConfig.getState().config.hotkeys);
 }
 
+/** A command's shortcut as text ("Ctrl+/"), if it has one. */
+export function shortcutLabel(id: string): string | undefined {
+  const c = commands.find((x) => x.id === id);
+  const s = c && shortcutOf(c);
+  return s && hintFor(s);
+}
+
 /** The editor with focus (an embed or card too), else the note's editor. */
 function targetEditor(): EditorView | undefined {
   const focused = document.activeElement?.closest(".cm-editor");
   return (
     (focused instanceof HTMLElement ? EditorView.findFromDOM(focused) : null) ??
-    getActiveEditor()?.view
+    getInsertEditor()?.view
   );
 }
 
@@ -158,7 +165,13 @@ registerCommands([
     // In a note: the menu of things to insert. Elsewhere: the command palette.
     run: (target) => {
       if (tableCellCommand(target, "menu")) return;
-      const active = getActiveEditor();
+      // On a freeform: the menu in the selected cell, which starts being edited.
+      const board = target?.closest(".board-body");
+      if (board && !getCellEditor()) {
+        board.dispatchEvent(new Event(COMMAND_MENU_EVENT));
+        return;
+      }
+      const active = getInsertEditor();
       if (active) openCommandMenu(active.view);
       else useUi.getState().open({ kind: "palette" });
     },
@@ -215,7 +228,7 @@ registerCommands([
     id: "ai-block",
     label: "AI block at the cursor",
     run: () => {
-      const active = getActiveEditor();
+      const active = getInsertEditor();
       if (!active) {
         useAppStore.getState().notify("Open a note to add an AI block.");
         return;
