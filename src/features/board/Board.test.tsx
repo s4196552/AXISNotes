@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { completionStatus, currentCompletions } from "@codemirror/autocomplete";
 import { EditorView } from "@codemirror/view";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
+import { loadKatex } from "../editor/math";
 import { useAppStore } from "../../app/store";
 import type { Board as BoardData } from "../../lib/board";
 import { PATH_MIME, PATHS_MIME } from "../../lib/fileKinds";
@@ -509,6 +510,7 @@ describe("Freeform", () => {
   });
 
   it("draws diagrams, cards and callouts as a note does", async () => {
+    await loadKatex(); // waiting for it below would use up the test's fake clock
     const cards = "```flashcards\nQ: Cell?\nA: Unit of life\n```";
     h.b = createMemoryBackend({
       "Study.axboard": JSON.stringify({

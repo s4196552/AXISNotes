@@ -111,7 +111,9 @@ describe("Freeforms", () => {
     await browser.keys([Key.Ctrl, "/"]);
     await $(".board-edit-menus .cm-tooltip-autocomplete").waitForDisplayed();
     await browser.keys("callout");
-    await $(".board-edit-menus li[aria-selected]*=Callout").waitForDisplayed();
+    await expect($(".board-edit-menus li[aria-selected]")).toHaveText(
+      expect.stringContaining("Callout"),
+    );
     await browser.pause(150); // the menu ignores an Enter right after it changes
     await browser.keys(Key.Enter);
     await browser.keys("Mitosis");
@@ -119,14 +121,17 @@ describe("Freeforms", () => {
     await onDisk((b) => /^> \[!\w+\].*\n> Mitosis$/.test(b.cells["1,14"] ?? ""), "no callout");
     await $('[data-cell="1,14"] .cm-callout').waitForDisplayed();
     // Escape leaves a cell as it was.
-    await press(1, 18);
+    await press(10, 1);
+    expect(await address()).toBe("K2");
     await browser.keys("Not kept");
+    await expect($(".board-edit")).toHaveText("Not kept");
     await browser.keys(Key.Escape);
-    await press(8, 18);
+    await press(10, 6);
+    expect(await address()).toBe("K7");
     await browser.keys("Kept");
     await browser.keys(Key.Enter);
-    await onDisk((b) => b.cells["8,18"] === "Kept", "typed text was not saved");
-    expect(saved().cells["1,18"]).toBeUndefined();
+    await onDisk((b) => b.cells["10,6"] === "Kept", "typed text was not saved");
+    expect(saved().cells["10,1"]).toBeUndefined();
   });
 
   it("gives the freeform a background color of its own (T-356)", async () => {

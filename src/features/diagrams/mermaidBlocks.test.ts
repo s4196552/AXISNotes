@@ -7,6 +7,7 @@ import { mermaidBlocks } from "./mermaidBlocks";
 
 vi.mock("./mermaid", () => ({
   isDarkTheme: () => false,
+  isDarkAt: () => false,
   renderMermaid: (code: string) =>
     code.includes("bad")
       ? Promise.reject(new Error("Parse error on line 2"))

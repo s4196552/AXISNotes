@@ -733,3 +733,9 @@
     0 0 0 2px var(--bg),
     0 0 0 4px var(--accent);
 }
+
+/* The accent may be too close to a freeform's own background for text; the link color isn't. */
+.board-body .inline-wikilink,
+.board-body .inline-weblink {
+  color: var(--link);
+}

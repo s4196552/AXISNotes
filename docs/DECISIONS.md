@@ -1583,3 +1583,12 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **Views that show Markdown while it is edited ask `textSelections()`,** not the selection: it is empty while blocks are selected, so selecting a block changes nothing in how it looks.
 - **Typing never replaces a selected block** (Notion does the same); it goes on at the cursor.
 - **Move to another note writes the other note first** and removes the block only if this note has not changed meanwhile, so a failure can leave a copy but never lose text.
+
+## 2026-12-23 — Freeform background colours, and a note's commands in its cells (T-356)
+
+- **A freeform's background is one optional `background: "#rrggbb"`** in its file, left out for the theme's. Everything drawn on it takes its text, line and link colours from that colour (`board/background.ts`), so it can be read in light and dark themes. Copied cells don't carry it. Older versions of the app read such a file but drop the colour when they save it.
+- **A cell is typed in with a small CodeMirror editor** (`board/CellEditor.tsx`) that shares the note's completions, command menu and typing helpers, instead of a second set made for freeforms. It shows plain Markdown, and Enter still finishes the cell. Its menus are in an element on the page (`editor/menuHost.ts`), as the board scales and clips what is in it.
+- **A cell is never "the active editor".** Commands that insert at the cursor ask `getInsertEditor()`; everything that treats the editor's text as a whole note still asks `getActiveEditor()`, so nothing writes Markdown over an `.axboard` file.
+- **Table, image and image-row commands make the freeform's own items.** Page styles and skills (which act on or read a whole note) are left out, and a table's cell offers only what fits in one line.
+- **Only blocks are drawn with a read-only note view** (`board/RichCell.tsx`): code, diagrams, study cards, callouts, embeds, display math. A screen of 297 formula cells took up to 4.7 s that way, so formulas and icons inside a line are drawn by `AnswerText`, which AI answers use too (40 ms at most). Blocks are set up in 8 ms turns.
+- **An AI request from a cell always follows the freeform's AI rule** (`sources`), though its file isn't attached.
