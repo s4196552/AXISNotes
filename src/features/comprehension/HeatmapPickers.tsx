@@ -1,11 +1,12 @@
 import { useMemo } from "react";
-import { FileText, Folder, Grid3x3, Plus } from "lucide-react";
+import { Folder, Grid3x3, Plus } from "lucide-react";
 import type { VaultEntry } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { isNotePath } from "../../lib/markdown";
 import { Picker, type PickerItem } from "../commands/Picker";
 import { useUi } from "../commands/ui";
 import { getActiveEditor } from "../editor/activeEditor";
+import { NoteIcon } from "../icons/fileIcons";
 import { addSources, addToHeatmap, baseName, createTopic } from "./actions";
 import { blockText } from "./model";
 import { useComprehensionFile } from "./store";
@@ -25,7 +26,7 @@ function useVaultItems(): PickerItem[] {
           dirs.push({ id: c.path, label: c.path, icon: Folder, section: "Folders" });
           walk(c);
         } else if (isNotePath(c.path))
-          notes.push({ id: c.path, label: c.path, icon: FileText, section: "Notes" });
+          notes.push({ id: c.path, label: c.path, icon: NoteIcon, section: "Notes" });
       }
     };
     walk(tree);

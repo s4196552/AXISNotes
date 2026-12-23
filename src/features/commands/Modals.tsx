@@ -1,21 +1,11 @@
 import { Suspense, useEffect, useMemo, useRef, useState } from "react";
-import {
-  BookOpen,
-  FileText,
-  FolderInput,
-  FolderOpen,
-  FolderPlus,
-  Hash,
-  Palette,
-  Shapes,
-  Sheet,
-  LayoutGrid,
-} from "lucide-react";
+import { BookOpen, FolderInput, FolderOpen, FolderPlus, Hash, Palette } from "lucide-react";
 import { backend, type VaultEntry } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
 import { BUILTIN_THEMES, THEME_INFO } from "../../app/appearance";
 import { docKind } from "../../lib/fileKinds";
+import { FILE_ICONS, fileIcon } from "../icons/fileIcons";
 import { noteName } from "../../lib/markdown";
 import { insertTemplate, listTemplates, newNote, newNoteFromTemplate } from "./actions";
 import { PromptDialog } from "./PromptDialog";
@@ -126,7 +116,6 @@ function CommandPalette() {
   );
 }
 
-const KIND_ICONS = { markdown: FileText, grid: Sheet, canvas: Shapes, board: LayoutGrid } as const;
 const folderOf = (path: string) =>
   path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : undefined;
 
@@ -163,18 +152,13 @@ function QuickSwitcher() {
         label: n.name,
         detail: folderOf(n.path),
         keywords: [n.title ?? "", ...n.aliases].join(" "),
-        icon: KIND_ICONS.markdown,
+        icon: FILE_ICONS.markdown,
       })),
       ...boardFiles(tree).map((f) => ({
         id: f.path,
         label: f.name.replace(/\.(axgrid|axcanvas|axboard)$/i, ""),
         detail: folderOf(f.path),
-        icon:
-          docKind(f.path) === "grid"
-            ? KIND_ICONS.grid
-            : docKind(f.path) === "board"
-              ? KIND_ICONS.board
-              : KIND_ICONS.canvas,
+        icon: fileIcon(f.path) ?? FILE_ICONS.markdown,
       })),
     ];
     // Recently opened files first (shown under "Recent" until you type).

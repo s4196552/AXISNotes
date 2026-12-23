@@ -2,7 +2,6 @@ import {
   CalendarDays,
   Clock,
   Command,
-  FilePlus,
   FileSearch,
   House,
   ListChecks,
@@ -10,6 +9,7 @@ import {
   Waypoints,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
+import { NewNoteIcon } from "../icons/fileIcons";
 import { allCommands } from "../commands/registry";
 import { useAppStore } from "../../app/store";
 import { showLeftPanel, useLayout } from "../../app/layout";
@@ -33,7 +33,7 @@ for (const item of [
   {
     id: "core:new-note",
     label: "New note",
-    Icon: FilePlus,
+    Icon: NewNoteIcon,
     run: command("new-note"),
   },
   {

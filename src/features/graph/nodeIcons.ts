@@ -1,8 +1,8 @@
-import { File, FileText, Folder, LayoutGrid, type LucideIcon, Shapes, Sheet } from "lucide-react";
+import { File, Folder, type LucideIcon } from "lucide-react";
 import type { FolderIcon } from "../../app/config";
 import { backend } from "../../ipc";
-import { docKind } from "../../lib/fileKinds";
 import { lucideSvg } from "../editor/lucideSvg";
+import { fileIcon, NoteIcon } from "../icons/fileIcons";
 import { imageIconPath, isLucide, loadAllIcons, lucideFor } from "../icons/iconSet";
 import { TEXT_COLOR } from "../packs/packs";
 
@@ -26,18 +26,7 @@ export function nodeIcon(
 ): NodeIcon {
   if (opts.unresolved) return { custom: null, kind: File };
   if (opts.folder) return { custom: icons[id.replace(/\/$/, "")] ?? null, kind: Folder };
-  const kind = docKind(id);
-  return {
-    custom: icons[id] ?? null,
-    kind:
-      kind === "grid"
-        ? Sheet
-        : kind === "canvas"
-          ? Shapes
-          : kind === "board"
-            ? LayoutGrid
-            : FileText,
-  };
+  return { custom: icons[id] ?? null, kind: fileIcon(id) ?? NoteIcon };
 }
 
 /** Pixel size Lucide icons are rasterized at, so they stay sharp when scaled down. */
@@ -81,6 +70,8 @@ function lucideSrc(icon: LucideIcon, color: string): string {
   if (!src) {
     const svg = lucideSvg(icon, RASTER);
     svg.setAttribute("stroke", color);
+    // Solid parts are filled with currentColor, which an image has no page colour for.
+    svg.setAttribute("color", color);
     src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg.outerHTML);
     byColor.set(color, src);
   }

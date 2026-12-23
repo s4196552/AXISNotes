@@ -1,5 +1,6 @@
-import { FilePlus, House, Search, X } from "lucide-react";
+import { House, Search, X } from "lucide-react";
 import { useAppStore } from "../../app/store";
+import { NewNoteIcon } from "../icons/fileIcons";
 import { newNote } from "../commands/actions";
 import { useUi } from "../commands/ui";
 
@@ -9,7 +10,7 @@ export function NewTab() {
     <div className="new-tab">
       <div className="new-tab-actions">
         <button onClick={() => void newNote()}>
-          <FilePlus size={16} aria-hidden /> Create new note <kbd>Ctrl+N</kbd>
+          <NewNoteIcon size={16} aria-hidden /> Create new note <kbd>Ctrl+N</kbd>
         </button>
         <button onClick={() => useUi.getState().open({ kind: "switcher" })}>
           <Search size={16} aria-hidden /> Open a note <kbd>Ctrl+O</kbd>

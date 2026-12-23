@@ -1,31 +1,20 @@
-import { useRef } from "react";
-import { File, FileText, Folder, LayoutGrid, Shapes, Sheet, X } from "lucide-react";
+import { createElement, useRef } from "react";
+import { File, Folder, X } from "lucide-react";
 import { useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { showPanel } from "../../app/sidebarLayout";
 import { dropBeside, slotBeside, usePointerDrag } from "../../app/usePointerDrag";
-import { docKind } from "../../lib/fileKinds";
 import type { VaultEntry } from "../../ipc";
 import { registerCommands } from "../commands/registry";
 import { EntryIcon } from "../icons/EntryIcon";
+import { fileIcon } from "../icons/fileIcons";
 import { findEntry } from "../filetree/treeModel";
 import { favoriteName, openFavorite } from "./favoriteActions";
 import { addFavorites, isFavorite, moveFavorite, removeFavorite } from "./favorites";
 
 function KindIcon({ path, entry }: { path: string; entry: VaultEntry | null }) {
   if (entry?.kind === "dir") return <Folder size={14} aria-hidden="true" />;
-  const kind = docKind(path);
-  const Icon =
-    kind === "markdown"
-      ? FileText
-      : kind === "grid"
-        ? Sheet
-        : kind === "canvas"
-          ? Shapes
-          : kind === "board"
-            ? LayoutGrid
-            : File;
-  return <Icon size={14} aria-hidden="true" />;
+  return createElement(fileIcon(path) ?? File, { size: 14, "aria-hidden": true });
 }
 
 /**

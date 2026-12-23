@@ -42,8 +42,6 @@ import {
   RotateCcw,
   Search,
   Settings,
-  Shapes,
-  Sheet,
   SquareCode,
   SquareSlash,
   Square,
@@ -56,6 +54,7 @@ import {
   ZoomOut,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
+import { BoardIcon, DrawingIcon, GridIcon, NewNoteIcon } from "../icons/fileIcons";
 import {
   CalendarIcon,
   PomodoroIcon,
@@ -74,7 +73,7 @@ export const COMMAND_ICONS: Record<string, LucideIcon> = {
   "insert-code-block": SquareCode,
   "command-menu": SquareSlash,
   switcher: FileSearch,
-  "new-note": FilePlus,
+  "new-note": NewNoteIcon,
   home: Home,
   tasks: ListChecks,
   "ask-ai": AiIcon,
@@ -91,8 +90,9 @@ export const COMMAND_ICONS: Record<string, LucideIcon> = {
   "comprehension-heatmap": Grid3x3,
   "insert-comprehension-heatmap": Grid3x3,
   "stop-timer": Square,
-  "new-grid": Sheet,
-  "new-canvas": Shapes,
+  "new-grid": GridIcon,
+  "new-canvas": DrawingIcon,
+  "new-board": BoardIcon,
   "convert-markdown": ArrowLeftRight,
   "convert-grid": ArrowLeftRight,
   "convert-canvas": ArrowLeftRight,

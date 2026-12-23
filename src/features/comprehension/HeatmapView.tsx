@@ -1,20 +1,11 @@
 import { type DragEvent, useEffect, useRef, useState } from "react";
-import {
-  ClipboardCopy,
-  FileText,
-  Folder,
-  FolderUp,
-  Grid3x3,
-  Plus,
-  Trash2,
-  Upload,
-  X,
-} from "lucide-react";
+import { ClipboardCopy, Folder, FolderUp, Grid3x3, Plus, Trash2, Upload, X } from "lucide-react";
 import { backend } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { PATH_MIME } from "../../lib/fileKinds";
 import { droppedPaths } from "../filetree/treeDrop";
 import { useUi } from "../commands/ui";
+import { NoteIcon } from "../icons/fileIcons";
 import {
   addSources,
   baseName,
@@ -171,7 +162,7 @@ function TopicPanel({ topic }: { topic: Topic }) {
           {topic.sources.map((s) => (
             <li key={s} title={s}>
               {s.toLowerCase().endsWith(".md") ? (
-                <FileText size={14} aria-hidden />
+                <NoteIcon size={14} aria-hidden />
               ) : (
                 <Folder size={14} aria-hidden />
               )}

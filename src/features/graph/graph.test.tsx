@@ -352,7 +352,7 @@ describe("graph views", () => {
       screen.getByRole("treeitem", { name }).querySelector(".tree-icon-box");
     // A custom icon where one is set, else one for the kind of item.
     expect(iconOf("B")).toHaveTextContent("🧪");
-    expect(iconOf("A")?.querySelector("svg.lucide-file-text")).not.toBeNull();
+    expect(iconOf("A")?.querySelector("svg.lucide-axis-file-note")).not.toBeNull();
     fireEvent.change(screen.getByRole("combobox", { name: "Tree follows" }), {
       target: { value: "folders" },
     });
