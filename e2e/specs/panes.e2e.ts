@@ -17,7 +17,8 @@ async function chooseTheme(theme: string, liquid = false) {
   await $('button[aria-label="Settings"]').click();
   await $(`label[data-theme-id="${theme}"]`).click();
   await browser.waitUntil(() => config().theme === theme);
-  if (theme === "axis:translucent") {
+  // The window is see-through on Windows only; the slider is off elsewhere.
+  if (theme === "axis:translucent" && process.platform === "win32") {
     await browser.execute(() =>
       document.querySelector<HTMLInputElement>('input[aria-label="Window effect"]')!.focus(),
     );
@@ -28,7 +29,7 @@ async function chooseTheme(theme: string, liquid = false) {
     );
   }
   // Themes keep precisely their preview palette and fonts; pane geometry must not replace them.
-  const matches = await browser.execute((id) => {
+  const differences = await browser.execute((id) => {
     const selector =
       id === "system"
         ? `[data-theme-preview="${matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"}"]`
@@ -36,11 +37,12 @@ async function chooseTheme(theme: string, liquid = false) {
     const preview = document.querySelector(`label[data-theme-id="${id}"] ${selector}`)!;
     const root = getComputedStyle(document.documentElement);
     const sample = getComputedStyle(preview);
-    return ["--bg", "--fg", "--accent", "--font-note"].every(
-      (name) => root.getPropertyValue(name).trim() === sample.getPropertyValue(name).trim(),
-    );
+    return ["--bg", "--fg", "--accent", "--font-note"]
+      .map((name) => [name, ...[root, sample].map((s) => s.getPropertyValue(name).trim())])
+      .filter(([, on, shown]) => on !== shown)
+      .map((names) => `${id} ${names.join(" | ")}`);
   }, theme);
-  if (!liquid) expect(matches).toBe(true);
+  if (!liquid) expect(differences).toEqual([]);
   await browser.keys(Key.Escape);
   await $('[role="dialog"]').waitForExist({ reverse: true });
 }
@@ -106,9 +108,11 @@ describe("Rounded modular panes (T-128)", () => {
       expect(config().appearance).toEqual(preferences);
       await screenshot(theme.replace("axis:", ""));
     }
-    await chooseTheme("axis:translucent", true);
-    await paneLayout();
-    await screenshot("liquid");
+    if (process.platform === "win32") {
+      await chooseTheme("axis:translucent", true);
+      await paneLayout();
+      await screenshot("liquid");
+    }
     await chooseTheme("axis:translucent");
     await chooseTheme("dark");
     expect(config().appearance).toEqual(preferences);

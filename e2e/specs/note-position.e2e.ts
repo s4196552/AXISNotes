@@ -8,6 +8,15 @@ const welcome = () => $('.filetree [data-path="Welcome.md"]');
 const second = () => $('.filetree [data-path="School/Biology.md"]');
 const offset = () =>
   browser.execute(() => document.querySelector<HTMLElement>(".cm-scroller")!.scrollTop);
+/** The number of the first row in view. Not pixels: those shift as rows above get measured. */
+const topRow = () =>
+  browser.execute(() => {
+    const top = document.querySelector(".cm-scroller")!.getBoundingClientRect().top;
+    const line = [...document.querySelectorAll(".cm-line")].find(
+      (l) => l.getBoundingClientRect().top >= top && /^Row \d/.test(l.textContent),
+    );
+    return Number(/\d+/.exec(line?.textContent ?? "")?.[0] ?? 0);
+  });
 
 describe("Returning to the same note position", () => {
   before(async () => {
@@ -30,20 +39,35 @@ describe("Returning to the same note position", () => {
     await $(".cm-content").click();
     await browser.keys([Key.Ctrl, Key.Home]);
     await browser.keys(Key.Ctrl);
-    await browser.execute(() => {
-      const scroller = document.querySelector<HTMLElement>(".cm-scroller")!;
-      scroller.scrollTop = 3000;
-      scroller.dispatchEvent(new Event("scroll"));
-    });
-    await browser.waitUntil(async () => (await offset()) > 2500);
-    const before = await offset();
+    // Ctrl + Home brings the caret into view on a later frame, which can undo a scroll made
+    // right after it: scroll until it stays.
+    let before = 0;
+    await browser.waitUntil(
+      async () => {
+        if ((await offset()) < 2500) {
+          await browser.execute(() => {
+            const scroller = document.querySelector<HTMLElement>(".cm-scroller")!;
+            scroller.scrollTop = 3000;
+            scroller.dispatchEvent(new Event("scroll"));
+          });
+          before = 0;
+          return false;
+        }
+        const was = before;
+        before = await topRow();
+        return before > 10 && before === was;
+      },
+      { interval: 250, timeoutMsg: "the note didn't stay scrolled" },
+    );
     await second().click();
     await expect($(".cm-content")).toHaveText(expect.stringContaining("A second note."));
     await welcome().click();
-    await browser.waitUntil(async () => Math.abs((await offset()) - before) < 90, {
-      timeout: 8000,
-      timeoutMsg: "The note restored its previous viewport rather than row one",
-    });
+    let after = 0;
+    await browser
+      .waitUntil(async () => Math.abs((after = await topRow()) - before) <= 1, { timeout: 8000 })
+      .catch(() => {
+        throw new Error(`the note opened at row ${after}, not ${before} where it was left`);
+      });
     const qa = path.resolve(".agents/qa/T-227");
     fs.mkdirSync(qa, { recursive: true });
     await browser.saveScreenshot(path.join(qa, "restored-note-position.png"));

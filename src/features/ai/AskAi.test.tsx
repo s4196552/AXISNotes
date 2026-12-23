@@ -31,6 +31,9 @@ function ask(question: string) {
   fireEvent.click(screen.getByRole("button", { name: /Ask/ }));
 }
 
+/** The whole answer, not its first words: a request still running outlives the test. */
+const answered = () => screen.findByText(/Answered by/);
+
 describe("Ask AI", () => {
   it("shows where the request goes, streams the answer and appends it to the note", async () => {
     const onClose = vi.fn();
@@ -74,6 +77,7 @@ describe("Ask AI", () => {
     fireEvent.click(screen.getByLabelText(/Include note/));
     ask("Summarize");
     await waitFor(() => expect(screen.getByLabelText("Answer")).toHaveTextContent("Echo"));
+    await answered();
   });
 
   it("asks before sending large requests", async () => {
@@ -85,6 +89,7 @@ describe("Ask AI", () => {
     expect(screen.queryByLabelText("Answer")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Send" }));
     await waitFor(() => expect(screen.getByLabelText("Answer")).toHaveTextContent("Echo"));
+    await answered();
   });
 
   it("includes a selection as quoted context", async () => {
@@ -97,5 +102,6 @@ describe("Ask AI", () => {
         'Selected text: """ Mitochondria. """',
       ),
     );
+    await answered();
   });
 });

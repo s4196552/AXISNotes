@@ -1592,3 +1592,12 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **Table, image and image-row commands make the freeform's own items.** Page styles and skills (which act on or read a whole note) are left out, and a table's cell offers only what fits in one line.
 - **Only blocks are drawn with a read-only note view** (`board/RichCell.tsx`): code, diagrams, study cards, callouts, embeds, display math. A screen of 297 formula cells took up to 4.7 s that way, so formulas and icons inside a line are drawn by `AnswerText`, which AI answers use too (40 ms at most). Blocks are set up in 8 ms turns.
 - **An AI request from a cell always follows the freeform's AI rule** (`sources`), though its file isn't attached.
+
+## 2026-12-24 — GitHub's checks pass on all three systems, desktop tests included (T-357)
+
+- **Every check runs even when one before it fails.** One unformatted file had stopped the run at its first step and hidden 16 Rust lint errors on Mac and Linux behind it. The checks also run on `agent/**` branches, so a problem shows before the merge.
+- **Failures are written as annotations** (`.github/rust-problems.json`, `e2e/helpers/ci-report.ts`), which can be read without signing in to GitHub: the failing test, its error and what the window showed.
+- **The Linux desktop tests run in four parts at once** (about 10 minutes instead of 26) and don't wait for the other checks.
+- **Differences of WebKitGTK's test driver are handled in one place,** `e2e/helpers/linux-driver.ts`: right and middle clicks and Ctrl + wheel are sent as page events there, since the driver leaves a button held or drops Ctrl. Windows still uses real input for all of them.
+- **The updates test needs a development build** (`pnpm e2e:build`), never a published one, which really tries to start the test's placeholder installer.
+- **On Linux a note can't play audio or video from the vault:** WebKitGTK plays no media from `asset://`. The note says it couldn't load the file. Not fixed.

@@ -132,8 +132,9 @@ describe("AI skill result destinations (T-223)", () => {
     ).toBe(true);
     const ipc = await browser.executeAsync((done: (result: string) => void) => {
       const host = window as unknown as {
-        __TAURI_INTERNALS__: { invoke(c: string): Promise<unknown> };
+        __TAURI_INTERNALS__?: { invoke(c: string): Promise<unknown> };
       };
+      if (!host.__TAURI_INTERNALS__) return done("unavailable");
       Promise.race([
         host.__TAURI_INTERNALS__.invoke("list_notes").then(
           () => "allowed",

@@ -24,15 +24,20 @@ describe("Images, video and audio in notes", () => {
   it("plays a vault audio file and shows a vault image (asset protocol + CSP)", async () => {
     await openNote("Media.md", "Media");
     const audio = $(".cm-media-embed audio");
-    await audio.waitForExist();
-    // Loading its length proves the file streams in under the page's media policy.
-    await until(
-      async () =>
-        (await browser.execute(
-          () => document.querySelector<HTMLAudioElement>(".cm-media-embed audio")!.duration,
-        )) > 0.9,
-      "the audio didn't load",
-    );
+    if (process.platform === "linux") {
+      // WebKitGTK plays no media from an app's own address (asset://), so the note says so.
+      await expect($(".cm-content")).toHaveText(expect.stringContaining("Couldn't load tone.wav"));
+    } else {
+      await audio.waitForExist();
+      // Loading its length proves the file streams in under the page's media policy.
+      await until(
+        async () =>
+          (await browser.execute(
+            () => document.querySelector<HTMLAudioElement>(".cm-media-embed audio")!.duration,
+          )) > 0.9,
+        "the audio didn't load",
+      );
+    }
     const img = $(".cm-media-embed img");
     await until(
       async () =>

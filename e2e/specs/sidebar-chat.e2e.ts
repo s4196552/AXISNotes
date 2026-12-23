@@ -4,6 +4,7 @@ import path from "node:path";
 import type { AddressInfo } from "node:net";
 import { $, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
+import { ctrlWheelAt } from "../helpers/linux-driver";
 
 const note = "# Welcome\n\n==Cells make ATP.==\n\nOther material.\n";
 const file = () => path.join(process.env.AXIS_E2E_VAULT!, "Welcome.md");
@@ -20,20 +21,7 @@ async function ctrlWheel(selector: string) {
       y: Math.round((Math.max(box.top, clip.top) + Math.min(box.bottom, clip.bottom)) / 2),
     };
   }, selector);
-  await browser.performActions([
-    { type: "key", id: "zoom-key", actions: [{ type: "keyDown", value: "\uE009" }] },
-  ]);
-  try {
-    await browser.performActions([
-      {
-        type: "wheel",
-        id: "zoom-wheel",
-        actions: [{ type: "scroll", x: at.x, y: at.y, deltaX: 0, deltaY: -120, duration: 100 }],
-      },
-    ]);
-  } finally {
-    await browser.releaseActions();
-  }
+  await ctrlWheelAt(at, -120);
 }
 
 function invoke<T>(command: string, args: object): Promise<T> {
@@ -49,9 +37,9 @@ function invoke<T>(command: string, args: object): Promise<T> {
   ) as Promise<T>;
 }
 
-/** Format and View are under the chat header's "Chat options" button (T-291). */
+/** View is under the chat header's "Chat options" button (T-291). */
 async function openChatOptions() {
-  if (!(await $('[aria-label="Answer format"]').isDisplayed()))
+  if (!(await $('[aria-label="Answer display"]').isDisplayed()))
     await $('.sidebar-chat [aria-label="Chat options"]').click();
 }
 
@@ -239,7 +227,11 @@ describe("Sidebar AI chat", () => {
     const dpr = await browser.execute(() => window.devicePixelRatio);
     await browser.switchFrame(frame);
     await expect($("h1")).toHaveText("Energy page");
-    await $("button").click();
+    // The chat is zoomed by now, and the Linux driver misses in a zoomed frame. A real press
+    // in an answer is in skill-destinations.
+    if (process.platform === "linux")
+      await browser.execute(() => document.querySelector("button")!.click());
+    else await $("button").click();
     await expect($("button")).toHaveText("Correct!");
     expect(
       await browser.execute(() => {

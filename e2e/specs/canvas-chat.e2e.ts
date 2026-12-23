@@ -144,7 +144,8 @@ describe("AI chat drawing on a canvas", () => {
   it("draws a flowchart while the answer streams, then moves and recolors a box", async () => {
     await openFile("Boards/Mitosis.axcanvas");
     await $('button[aria-label="AI chat"]').click();
-    await expect($('.sidebar-chat [aria-label="Chat action"]')).toHaveValue("draw");
+    await expect($('.sidebar-chat [aria-label="Answer format"]')).toHaveValue("canvas");
+    await expect($('.sidebar-chat [aria-label="Answer destination"]')).toHaveValue("same");
     await expect($(".sidebar-chat-context")).toHaveText(expect.stringContaining("Mitosis"));
 
     await draw("Draw a flowchart of mitosis");

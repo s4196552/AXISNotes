@@ -3,6 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { noteFailure, noteTestFailure, reportFailures, startFailureLog } from "./helpers/ci-report";
+import { fitLinuxDriver } from "./helpers/linux-driver";
 
 // End-to-end tests drive the real AXISNotes desktop build through tauri-driver (WebDriver),
 // against a throwaway vault on disk. Runs on Windows and Linux (tauri-driver has no macOS support).
@@ -402,6 +404,15 @@ export const config: WebdriverIO.Config = {
     if (!fs.existsSync(application)) {
       throw new Error(`Build the app first: pnpm tauri build --debug --no-bundle (${application})`);
     }
+    startFailureLog();
+  },
+
+  onWorkerEnd(_cid, exitCode, specs) {
+    if (exitCode) noteFailure(`${specs.map((s) => path.basename(s)).join()} failed`, "");
+  },
+
+  onComplete() {
+    reportFailures();
   },
 
   beforeSession(_config, _caps, specs) {
@@ -422,6 +433,18 @@ export const config: WebdriverIO.Config = {
       stdio: [null, process.stdout, process.stderr],
       env: process.env,
     });
+  },
+
+  before() {
+    fitLinuxDriver();
+  },
+
+  async afterTest(test, _context, { error, passed }) {
+    if (!passed) await noteTestFailure(`${test.parent} › ${test.title}`, error);
+  },
+
+  async afterHook(test, _context, { error, passed }) {
+    if (!passed) await noteTestFailure(`${test.parent} › ${test.title}`, error);
   },
 
   afterSession() {

@@ -25,9 +25,10 @@ describe("Closing the window", () => {
   it("stays open over a note with an unresolved conflict, naming it", async () => {
     await $('[data-path="Welcome.md"]').click();
     await browser.waitUntil(async () => (await $(".cm-content").getText()).includes("Hello"));
-    await $(".cm-content").click();
-    await browser.keys([Key.Ctrl, Key.End]);
-    await browser.keys(" mine");
+    // On the text: a click below it starts a new line.
+    await $(".cm-line=Hello from disk").click();
+    await browser.keys([Key.Ctrl, Key.End, Key.Enter]);
+    await browser.keys("mine");
     fs.writeFileSync(welcome, "# Welcome\n\ntheirs\n");
     await expect($(".editor-banner")).toHaveText(expect.stringContaining("changed on disk"));
 
@@ -46,7 +47,8 @@ describe("Closing the window", () => {
     await $(".editor-banner").$("button=Keep my version").click();
     await browser.waitUntil(() => onDisk().includes("mine"));
     // Closing again right after a refusal still saves everything it can first.
-    await $(".cm-content").click();
+    await $(".cm-line=mine").click();
+    await browser.keys([Key.Ctrl, Key.End]);
     await browser.keys(" more");
     await requestClose();
     await browser.waitUntil(() => onDisk().includes("mine more"), {

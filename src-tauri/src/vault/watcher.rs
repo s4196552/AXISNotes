@@ -354,11 +354,17 @@ mod tests {
         .unwrap();
         std::thread::sleep(Duration::from_millis(200));
         std::fs::write(v.root().join("ext.md"), "hi").unwrap();
-        let changes = rx
-            .recv_timeout(Duration::from_secs(5))
-            .expect("no watcher event");
-        assert!(changes
+        // Other events can come first: macOS reports the folder itself being made.
+        let deadline = Instant::now() + Duration::from_secs(5);
+        let mut seen = Vec::new();
+        while !seen
             .iter()
-            .any(|c| c.paths.contains(&"ext.md".to_string())));
+            .any(|c: &VaultChange| c.paths.contains(&"ext.md".to_string()))
+        {
+            match rx.recv_timeout(deadline.saturating_duration_since(Instant::now())) {
+                Ok(changes) => seen.extend(changes),
+                Err(_) => panic!("no event for ext.md; got {seen:?}"),
+            }
+        }
     }
 }

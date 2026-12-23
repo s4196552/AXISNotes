@@ -8,6 +8,9 @@
 //! over a channel. Only the app's own pages may listen. Elsewhere `voice_support` says
 //! it's unavailable and the page falls back to the browser's speech recognition.
 
+// Only Windows listens; what a session sends is the same type everywhere.
+#![cfg_attr(not(windows), allow(dead_code))]
+
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -158,8 +161,8 @@ mod native {
         ISpPhrase, ISpRecoContext, ISpRecoGrammar, ISpRecognizer, ISpStream, SpInprocRecognizer,
         SpMMAudioIn, SpStream, SPEI_END_SR_STREAM, SPEI_FALSE_RECOGNITION, SPEI_HYPOTHESIS,
         SPEI_RECOGNITION, SPEI_RESERVED1, SPEI_RESERVED2, SPET_LPARAM_IS_OBJECT,
-        SPET_LPARAM_IS_POINTER, SPET_LPARAM_IS_STRING, SPET_LPARAM_IS_TOKEN, SPEVENT,
-        SPEVENTENUM, SPFM_OPEN_READONLY, SPLO_STATIC, SPRST_INACTIVE, SPRS_ACTIVE, SPRS_INACTIVE,
+        SPET_LPARAM_IS_POINTER, SPET_LPARAM_IS_STRING, SPET_LPARAM_IS_TOKEN, SPEVENT, SPEVENTENUM,
+        SPFM_OPEN_READONLY, SPLO_STATIC, SPRST_INACTIVE, SPRS_ACTIVE, SPRS_INACTIVE,
     };
     use windows::Win32::System::Com::{
         CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_ALL,
@@ -296,9 +299,8 @@ mod native {
         // SAFETY: COM is initialised on this thread (see `Com`); every interface comes
         // from SAPI and is used as documented.
         unsafe {
-            let recognizer: ISpRecognizer =
-                CoCreateInstance(&SpInprocRecognizer, None, CLSCTX_ALL)
-                    .map_err(|_| error("unavailable", NO_RECOGNIZER))?;
+            let recognizer: ISpRecognizer = CoCreateInstance(&SpInprocRecognizer, None, CLSCTX_ALL)
+                .map_err(|_| error("unavailable", NO_RECOGNIZER))?;
             let context = recognizer
                 .CreateRecoContext()
                 .map_err(|_| error("unavailable", NO_RECOGNIZER))?;
@@ -370,12 +372,10 @@ mod native {
         // does (objects released, pointers and strings freed with CoTaskMemFree).
         unsafe {
             let set_input = match &input {
-                Input::Microphone => CoCreateInstance::<_, windows::core::IUnknown>(
-                    &SpMMAudioIn,
-                    None,
-                    CLSCTX_ALL,
-                )
-                .and_then(|audio| r.recognizer.SetInput(&audio, true)),
+                Input::Microphone => {
+                    CoCreateInstance::<_, windows::core::IUnknown>(&SpMMAudioIn, None, CLSCTX_ALL)
+                        .and_then(|audio| r.recognizer.SetInput(&audio, true))
+                }
                 Input::WaveFile(path) => {
                     let wide: Vec<u16> = path
                         .to_string_lossy()
@@ -527,7 +527,10 @@ mod tests {
     fn transcript_joins_phrases_and_the_guess() {
         let p = vec!["What is mitosis".to_string(), " explain it ".to_string()];
         assert_eq!(transcript(&p, ""), "What is mitosis explain it");
-        assert_eq!(transcript(&p, "briefly"), "What is mitosis explain it briefly");
+        assert_eq!(
+            transcript(&p, "briefly"),
+            "What is mitosis explain it briefly"
+        );
         assert_eq!(transcript(&[], "  "), "");
     }
 
@@ -538,7 +541,10 @@ mod tests {
             settled: false,
         })
         .unwrap();
-        assert_eq!(v, serde_json::json!({ "kind": "heard", "text": "hi", "settled": false }));
+        assert_eq!(
+            v,
+            serde_json::json!({ "kind": "heard", "text": "hi", "settled": false })
+        );
         let e = serde_json::to_value(VoiceEvent::Error {
             code: "denied".into(),
             message: "m".into(),
@@ -563,7 +569,9 @@ mod tests {
         use std::sync::atomic::AtomicBool;
         use windows::core::{GUID, PCWSTR};
         use windows::Win32::Media::Audio::{WAVEFORMATEX, WAVE_FORMAT_PCM};
-        use windows::Win32::Media::Speech::{ISpStream, ISpVoice, SpStream, SpVoice, SPFM_CREATE_ALWAYS};
+        use windows::Win32::Media::Speech::{
+            ISpStream, ISpVoice, SpStream, SpVoice, SPFM_CREATE_ALWAYS,
+        };
         use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_ALL};
 
         let dir = tempfile::tempdir().unwrap();
@@ -583,15 +591,18 @@ mod tests {
                     wBitsPerSample: 16,
                     cbSize: 0,
                 };
-                let path: Vec<u16> = wav.to_string_lossy().encode_utf16().chain(Some(0)).collect();
+                let path: Vec<u16> = wav
+                    .to_string_lossy()
+                    .encode_utf16()
+                    .chain(Some(0))
+                    .collect();
                 let text: Vec<u16> = "Please summarize my biology notes."
                     .encode_utf16()
                     .chain(Some(0))
                     .collect();
                 CoCreateInstance::<_, ISpVoice>(&SpVoice, None, CLSCTX_ALL)
                     .and_then(|voice| {
-                        let stream: ISpStream =
-                            CoCreateInstance(&SpStream, None, CLSCTX_ALL)?;
+                        let stream: ISpStream = CoCreateInstance(&SpStream, None, CLSCTX_ALL)?;
                         stream.BindToFile(
                             PCWSTR(path.as_ptr()),
                             SPFM_CREATE_ALWAYS,

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
+import { ctrlWheelAt } from "../helpers/linux-driver";
 
 // Freeforms in the real app (T-354): a press picks what is under it, also zoomed; Ctrl + wheel
 // zooms the content and not the rows above it; and items go through the real clipboard.
@@ -52,12 +53,14 @@ async function drag(from: [number, number], to: [number, number]) {
     .perform();
 }
 async function ctrlWheel(selector: string, deltaY: number) {
-  await browser.action("key").down(Key.Ctrl).perform(true);
-  await browser
-    .action("wheel")
-    .scroll({ origin: $(selector), deltaY, duration: 0 })
-    .perform(true);
-  await browser.action("key").up(Key.Ctrl).perform();
+  const at = await browser.execute((sel) => {
+    const box = document.querySelector(sel)!.getBoundingClientRect();
+    return {
+      x: Math.round(box.left + box.width / 2),
+      y: Math.round((box.top + Math.min(box.bottom, innerHeight)) / 2),
+    };
+  }, selector);
+  await ctrlWheelAt(at, deltaY);
   await browser.pause(300);
 }
 /** Height on screen (the driver's own size leaves CSS zoom out). */

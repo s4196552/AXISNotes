@@ -1,0 +1,29 @@
+{
+  "problemMatcher": [
+    {
+      "owner": "rustc",
+      "pattern": [
+        { "regexp": "^(error|warning)(?:\\[\\S+\\])?: (.*)$", "severity": 1, "message": 2 },
+        {
+          "regexp": "^\\s+--> (.+):(\\d+):(\\d+)$",
+          "file": 1,
+          "line": 2,
+          "column": 3
+        }
+      ]
+    },
+    {
+      "owner": "cargo-test",
+      "severity": "error",
+      "pattern": [
+        {
+          "regexp": "^thread '.*' (?:\\(\\d+\\) )?panicked at (.+):(\\d+):(\\d+):$",
+          "file": 1,
+          "line": 2,
+          "column": 3
+        },
+        { "regexp": "^(.+)$", "message": 1 }
+      ]
+    }
+  ]
+}
