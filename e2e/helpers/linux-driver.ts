@@ -50,6 +50,26 @@ async function clickOther(element: WebdriverIO.Element, button: 1 | 2) {
   if (covered) throw new Error(`click intercepted by ${covered}`);
 }
 
+/**
+ * An element of the editor's menu: wait until the list stops changing. It narrows with each
+ * letter, and this driver is quick enough to press where a row was a moment ago.
+ */
+async function settledMenu(element: WebdriverIO.Element) {
+  if (!(await element.isExisting())) return;
+  const list = () =>
+    browser.execute(
+      (node: HTMLElement) => node.closest(".cm-tooltip-autocomplete")?.textContent ?? null,
+      element,
+    );
+  let before = await list().catch(() => null);
+  for (let n = 0; before !== null && n < 20; n++) {
+    await browser.pause(150);
+    const now = await list().catch(() => null); // null: the row itself was replaced
+    if (now === before) return;
+    before = now;
+  }
+}
+
 /** Ctrl + wheel on what is at a point of the window. */
 export async function ctrlWheelAt(at: { x: number; y: number }, deltaY: number) {
   if (process.platform === "linux") {
@@ -90,6 +110,7 @@ export function fitLinuxDriver() {
       const button = options?.button;
       if (button === "right" || button === 2) return clickOther(this, 2);
       if (button === "middle" || button === 1) return clickOther(this, 1);
+      await settledMenu(this);
       return original(options);
     },
     true,
