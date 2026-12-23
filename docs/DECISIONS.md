@@ -1599,5 +1599,7 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **Failures are written as annotations** (`.github/rust-problems.json`, `e2e/helpers/ci-report.ts`), which can be read without signing in to GitHub: the failing test, its error and what the window showed.
 - **The Linux desktop tests run in four parts at once** (about 10 minutes instead of 26) and don't wait for the other checks.
 - **Differences of WebKitGTK's test driver are handled in one place,** `e2e/helpers/linux-driver.ts`: right and middle clicks and Ctrl + wheel are sent as page events there, since the driver leaves a button held or drops Ctrl. Windows still uses real input for all of them.
+- **A desktop test file that fails on GitHub gets one more try** with a fresh vault (T-358). When that passes, the run does too, and the first failure shows as a warning: still something to look at. Locally there is no second try.
+- **Values read from the page after a click or key go through `eventually()`** (`e2e/helpers/eventually.ts`), as the page may show the change a moment later (T-358).
 - **The updates test needs a development build** (`pnpm e2e:build`), never a published one, which really tries to start the test's placeholder installer.
 - **On Linux a note can't play audio or video from the vault:** WebKitGTK plays no media from `asset://`. The note says it couldn't load the file. Not fixed.

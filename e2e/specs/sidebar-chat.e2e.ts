@@ -5,6 +5,7 @@ import type { AddressInfo } from "node:net";
 import { $, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
 import { ctrlWheelAt } from "../helpers/linux-driver";
+import { eventually } from "../helpers/eventually";
 
 const note = "# Welcome\n\n==Cells make ATP.==\n\nOther material.\n";
 const file = () => path.join(process.env.AXIS_E2E_VAULT!, "Welcome.md");
@@ -36,6 +37,9 @@ function invoke<T>(command: string, args: object): Promise<T> {
     args,
   ) as Promise<T>;
 }
+
+const copiedAnswer = () =>
+  browser.execute(() => (window as unknown as { copiedAnswer: string }).copiedAnswer);
 
 /** View is under the chat header's "Chat options" button (T-291). */
 async function openChatOptions() {
@@ -206,9 +210,7 @@ describe("Sidebar AI chat", () => {
       });
     });
     await $(".sidebar-chat-turn.assistant:last-of-type").$("button=Copy answer").click();
-    expect(
-      await browser.execute(() => (window as unknown as { copiedAnswer: string }).copiedAnswer),
-    ).toBe(answer);
+    await eventually(async () => expect(await copiedAnswer()).toBe(answer));
   });
 
   it("renders interactive HTML safely, retains copy/source controls and zooms inside its frame", async () => {
@@ -267,9 +269,7 @@ describe("Sidebar AI chat", () => {
     );
     expect(await browser.execute(() => window.devicePixelRatio)).toBe(dpr);
     await $(".sidebar-chat").$("button=Copy answer").click();
-    expect(
-      await browser.execute(() => (window as unknown as { copiedAnswer: string }).copiedAnswer),
-    ).toBe(answer);
+    await eventually(async () => expect(await copiedAnswer()).toBe(answer));
     await $(".sidebar-chat").$("button=Copy text").click();
     await browser.waitUntil(() =>
       browser.execute(() =>

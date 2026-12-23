@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { $, browser, expect } from "@wdio/globals";
 import { Key } from "webdriverio";
+import { eventually } from "../helpers/eventually";
 
 const windows = process.platform === "win32" ? describe : describe.skip;
 
@@ -80,9 +81,9 @@ async function hubDrag(host: string, from: string, to: string, fraction = 0.5, c
         host,
       );
     await pointer.perform(true);
-    expect(await highlighted()).toBe(true);
+    await eventually(async () => expect(await highlighted()).toBe(true));
     await browser.action("key").down(Key.Escape).up(Key.Escape).perform(true);
-    expect(await highlighted()).toBe(false);
+    await eventually(async () => expect(await highlighted()).toBe(false));
     await browser.action("pointer", device).up().perform(true);
   } else await pointer.up().perform(true);
 }
