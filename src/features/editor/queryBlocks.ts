@@ -3,6 +3,7 @@ import { type EditorState, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { backend, HL_END, HL_START, type SearchHit } from "../../ipc";
 import { useAppStore } from "../../app/store";
+import { textSelections } from "./blockSelectionState";
 
 // Obsidian's search embeds: a ```query block shows the live results of its search, as
 // Obsidian's Search core plugin does. Move the caret into the block to edit the query.
@@ -117,7 +118,7 @@ function build(state: EditorState): DecorationSet {
         return false;
       const first = state.doc.lineAt(node.from);
       const last = state.doc.lineAt(node.to);
-      if (state.selection.ranges.some((sel) => sel.from <= last.to && sel.to >= first.from))
+      if (textSelections(state).some((sel) => sel.from <= last.to && sel.to >= first.from))
         return false; // being edited
       const closed = last.number > first.number && /^\s*(```|~~~)/.test(last.text);
       const codeEnd = closed ? last.from - 1 : last.to;

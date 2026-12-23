@@ -5,6 +5,7 @@ import { backend } from "../../ipc";
 import { mediaKind, parseMarkdownEmbed } from "../../lib/attachments";
 import { loadAllIcons, lucideFor } from "../icons/iconSet";
 import { lucideSvg } from "./lucideSvg";
+import { textSelections } from "./blockSelectionState";
 
 export const ICON_PACK_ROOT = ".axisnotes/packs/icons/";
 
@@ -100,7 +101,7 @@ function decorations(view: EditorView) {
         if (!target || !image) return;
         if (
           view.hasFocus &&
-          state.selection.ranges.some((r) => r.from < node.to && r.to > node.from)
+          textSelections(state).some((r) => r.from < node.to && r.to > node.from)
         )
           return;
         out.push(

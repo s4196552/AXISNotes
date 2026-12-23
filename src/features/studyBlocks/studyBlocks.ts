@@ -4,6 +4,7 @@ import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemir
 import type { Root } from "react-dom/client";
 import { notePath } from "../editor/embeds";
 import { studyKind, type StudyKind } from "./model";
+import { textSelections } from "../editor/blockSelectionState";
 
 // ```flashcards, ```quiz and ```mindmap blocks (T-267) render as study cards while the
 // cursor is outside them, like ```heatmap blocks. Moving the cursor in (or "Edit source")
@@ -123,7 +124,7 @@ function build(state: EditorState): DecorationSet {
       if (!kind) return false;
       const first = state.doc.lineAt(node.from);
       const last = state.doc.lineAt(node.to);
-      if (state.selection.ranges.some((sel) => sel.from <= last.to && sel.to >= first.from))
+      if (textSelections(state).some((sel) => sel.from <= last.to && sel.to >= first.from))
         return false; // being edited
       const closed = last.number > first.number && /^\s*(```|~~~)/.test(last.text);
       if (!closed) return false; // still being typed

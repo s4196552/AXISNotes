@@ -4,7 +4,7 @@ import { Decoration, EditorView, ViewPlugin, type ViewUpdate, WidgetType } from 
 import { GripVertical, Plus } from "lucide-react";
 import { type DragPreview, startDragPreview } from "../../app/dragPreview";
 import { DRAG_START } from "../../app/usePointerDrag";
-import { headingTitleAt, structuralLine } from "./headingSections";
+import { codeFences, headingTitleAt, structuralLine } from "./headingSections";
 import { dropTarget } from "./imageEditor";
 import { currentBlocks, selectBlockAt, selectBlockLines } from "./blockSelection";
 import { lucideSvg } from "./lucideSvg";
@@ -32,11 +32,13 @@ function addBelow(view: EditorView, n: number) {
   openCommandMenu(view);
 }
 
-/** Opens the menu of the selected blocks at x, y, or closes it (T-355, Editor.tsx). */
-export const blockMenu =
-  Facet.define<(view: EditorView, at: { x: number; y: number } | null) => void>();
+/** Under the handle, or ending at `above` when there is no room below. */
+type MenuPlace = { x: number; y: number; above: number };
 
-const callMenu = (view: EditorView, at: { x: number; y: number } | null) => {
+/** Opens the menu of the selected blocks, or closes it (T-355, Editor.tsx). */
+export const blockMenu = Facet.define<(view: EditorView, at: MenuPlace | null) => void>();
+
+const callMenu = (view: EditorView, at: MenuPlace | null) => {
   for (const open of view.state.facet(blockMenu)) open(view, at);
 };
 
@@ -59,9 +61,9 @@ function selectedTogether(state: EditorState, n: number) {
 /** A click on the handle: select its block, unless it is among the selected ones, and open
  *  the menu under the handle. */
 function openMenu(view: EditorView, n: number, handle: Element) {
-  const { left, bottom } = handle.getBoundingClientRect();
+  const { left, top, bottom } = handle.getBoundingClientRect();
   if (!selectedTogether(view.state, n) && !selectBlockAt(view, n)) return;
-  callMenu(view, { x: left, y: bottom + 2 });
+  callMenu(view, { x: left, y: bottom + 2, above: top - 2 });
 }
 
 function targetBoundary(view: EditorView, x: number, y: number) {
@@ -80,7 +82,13 @@ function targetBoundary(view: EditorView, x: number, y: number) {
   // splitting a multi-line Setext heading from its underline.
   if (after === 0 && /^\uFEFF?---[ \t]*$/.test(doc.line(1).text) && !structuralLine(state, 1))
     return null;
-  if (!structuralLine(state, after) && !structuralLine(state, before)) return null;
+  // Inside code, but not at its edges.
+  if (
+    !structuralLine(state, after) &&
+    !structuralLine(state, before) &&
+    !codeFences(state).some((f) => f.first === before || f.last === after)
+  )
+    return null;
   const heading = headingTitleAt(state, after);
   if (heading && heading === headingTitleAt(state, before)) return null;
   return { ...target, after };
@@ -238,7 +246,8 @@ export const blockTools = ViewPlugin.fromClass(
     start(event: PointerEvent, n: number) {
       const { view } = this;
       if (event.button !== 0 || view.state.readOnly || this.stopDrag) return;
-      const block = selectedTogether(view.state, n) ?? handledBlockAt(view.state, n);
+      const together = selectedTogether(view.state, n);
+      const block = together ?? handledBlockAt(view.state, n);
       if (!block) return;
       const pressed = event.target instanceof Element ? event.target : null;
       const handle = pressed?.closest(".cm-line-grip, .cm-table-block-grip");
@@ -368,6 +377,8 @@ export const blockTools = ViewPlugin.fromClass(
         const first = view.state.doc.lineAt(view.state.selection.main.anchor).number;
         const landed = { first, last: first + block.last - block.first };
         stop(true);
+        // Blocks dragged together stay selected together.
+        if (together) selectBlockLines(view, landed.first, landed.last);
         view.dispatch({ effects: setDragLook.of({ landed }) });
         // The moved block glows briefly where it landed.
         win.setTimeout(() => {

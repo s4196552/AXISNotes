@@ -2186,11 +2186,8 @@ img.cm-image-invert {
   background: color-mix(in srgb, var(--accent) 18%, transparent);
 }
 .cm-editor.cm-blocks-selected .cm-line::selection,
-.cm-editor.cm-blocks-selected .cm-line ::selection {
+.cm-editor.cm-blocks-selected .cm-content ::selection {
   background-color: transparent !important;
-}
-.cm-editor.cm-blocks-selected .cm-blurredSelection {
-  background-color: transparent;
 }
 .cm-editor.cm-blocks-selected > .cm-scroller > .cm-cursorLayer {
   display: none;
@@ -2198,7 +2195,7 @@ img.cm-image-invert {
 /* While the editor isn't focused, the browser's selection is elsewhere (the AI chat, the
    search box), so the selected text is marked instead (T-305, blurredSelection.ts), a
    little lighter, as an inactive selection. */
-.cm-editor:not(.cm-focused) .cm-blurredSelection {
+.cm-editor:not(.cm-focused, .cm-blocks-selected) .cm-blurredSelection {
   background-color: color-mix(in srgb, var(--selection) 75%, transparent);
 }
 /* The text cursor in a code block: at least 2px, so it shows on the code background and

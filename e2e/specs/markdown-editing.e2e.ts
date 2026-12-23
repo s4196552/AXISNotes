@@ -34,6 +34,8 @@ describe("Markdown editing in live preview", () => {
     );
     fs.writeFileSync(file("List edits"), "- [x] Packed");
     fs.writeFileSync(file("Quick quote"), "");
+    fs.writeFileSync(file("Blocks"), "One\n\nTwo\n\nThree\n");
+    fs.writeFileSync(file("Block target"), "Here\n");
     fs.writeFileSync(file("Resizable diagram"), diagramDoc);
     fs.writeFileSync(
       file("Line controls"),
@@ -120,6 +122,40 @@ describe("Markdown editing in live preview", () => {
     await browser.waitUntil(
       () => read("Line controls") === "Opening\n\n# Second\nTarget row\n# First\n## Child\nBody\n",
     );
+  });
+
+  it("selects blocks with Escape and changes them from the handle's menu", async () => {
+    await open("Blocks");
+    await $(".cm-line=Two").click();
+    await browser.keys(Key.Escape);
+    await $(".cm-blockSelected").waitForExist();
+    await browser.keys([Key.Shift, Key.ArrowDown]);
+    await browser.waitUntil(async () => (await $$(".cm-blockSelected").length) === 2);
+    await browser.keys([Key.Ctrl, Key.Shift, Key.ArrowUp]);
+    await browser.waitUntil(() => read("Blocks") === "Two\n\nThree\n\nOne\n");
+    // Typing goes on in the text rather than over the blocks.
+    await browser.keys("!");
+    await browser.waitUntil(() => read("Blocks") === "Two\n\nThree!\n\nOne\n");
+
+    await $(".cm-line=One").moveTo();
+    await $(".cm-line=One").$(".cm-line-grip").click();
+    await $("[role=menuitem]*=Turn into").click();
+    await $("[role=menuitemradio]*=Heading 2").click();
+    await browser.waitUntil(() => read("Blocks") === "Two\n\nThree!\n\n## One\n");
+    // The block is still selected, and the keyboard goes to the note.
+    await browser.keys([Key.Ctrl, "d"]);
+    await browser.waitUntil(() => read("Blocks") === "Two\n\nThree!\n\n## One\n\n## One\n");
+    await browser.keys(Key.Delete);
+    await browser.waitUntil(() => read("Blocks") === "Two\n\nThree!\n\n## One\n");
+
+    await $(".cm-line=Two").moveTo();
+    await $(".cm-line=Two").$(".cm-line-grip").click();
+    await $("[role=menuitem]*=Move to").click();
+    await $('[role="dialog"] input').waitForDisplayed();
+    await browser.keys("Block target");
+    await browser.keys(Key.Enter);
+    await browser.waitUntil(() => read("Block target") === "Here\n\nTwo\n");
+    await browser.waitUntil(() => read("Blocks") === "Three!\n\n## One\n");
   });
 
   it("inserts the Quote template from Ctrl+/", async () => {

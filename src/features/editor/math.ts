@@ -2,6 +2,7 @@ import { syntaxTree } from "@codemirror/language";
 import { type EditorState, type Range, StateField } from "@codemirror/state";
 import { Decoration, type DecorationSet, EditorView, WidgetType } from "@codemirror/view";
 import { maskCode } from "../../lib/markdown";
+import { textSelections } from "./blockSelectionState";
 
 // `$…$` and `$$…$$` math, rendered with KaTeX when the cursor is elsewhere (like Obsidian's
 // live preview). `$$…$$` on a line of its own is display math; inside a sentence it's
@@ -221,11 +222,11 @@ interface MathState {
 }
 
 function decorate(spans: MathSpan[], state: EditorState): MathState {
-  const sel = state.selection.main;
+  const sel = textSelections(state)[0];
   const shown: Range<Decoration>[] = [];
   const editing: number[] = [];
   spans.forEach((s, i) => {
-    if (sel.from <= s.to && sel.to >= s.from) {
+    if (sel && sel.from <= s.to && sel.to >= s.from) {
       editing.push(i); // being edited: show the source
       return;
     }

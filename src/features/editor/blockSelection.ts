@@ -339,6 +339,15 @@ function indentBlocks(dir: 1 | -1) {
   };
 }
 
+const BLEED = 4;
+
+/** The padding over a line's text, less the same bleed as at its sides. */
+function spaceAbove(view: EditorView, pos: number): number {
+  const { node } = view.domAtPos(pos);
+  const el = (node instanceof Element ? node : node.parentElement)?.closest(".cm-line");
+  return el ? Math.max(0, (parseFloat(getComputedStyle(el).paddingTop) || 0) - BLEED) : 0;
+}
+
 /** Selected blocks are boxes over the page, so tables and images get them like text does. */
 const boxes = layer({
   above: true,
@@ -350,24 +359,33 @@ const boxes = layer({
     u.startState.field(blockSelectionField) !== u.state.field(blockSelectionField),
   markers(view) {
     const { state } = view;
-    const blocks = currentBlocks(state);
+    // Only what is near the screen, as the editor draws the text itself.
+    const { from: top, to: end } = view.viewport;
+    const blocks = currentBlocks(state).filter(
+      (b) => state.doc.line(b.first).from <= end && state.doc.line(b.last).to >= top,
+    );
     if (!blocks.length) return [];
     const scroller = view.scrollDOM.getBoundingClientRect();
     const content = view.contentDOM.getBoundingClientRect();
     const style = getComputedStyle(view.contentDOM);
-    const left = content.left + (parseFloat(style.paddingLeft) || 0) * view.scaleX;
-    const right = content.right - (parseFloat(style.paddingRight) || 0) * view.scaleX;
+    // A little wider than the text, so its first letters don't touch the edge.
+    const left = content.left + ((parseFloat(style.paddingLeft) || 0) - BLEED) * view.scaleX;
+    const right = content.right - ((parseFloat(style.paddingRight) || 0) - BLEED) * view.scaleX;
     const baseLeft = scroller.left - view.scrollDOM.scrollLeft * view.scaleX;
     const baseTop = scroller.top - view.scrollDOM.scrollTop * view.scaleY;
     return blocks.map((b) => {
-      const top = view.lineBlockAt(state.doc.line(b.first).from).top;
+      const { from } = state.doc.line(b.first);
+      let { top } = view.lineBlockAt(from);
+      // The space above a heading isn't part of it.
+      if (b.kind === "heading") top += spaceAbove(view, from);
       const { bottom } = view.lineBlockAt(state.doc.line(b.last).to);
       return new RectangleMarker(
         "cm-blockSelected",
         left - baseLeft,
-        view.documentTop + top * view.scaleY - baseTop,
+        // A hair apart, so blocks on lines next to each other show as separate boxes.
+        view.documentTop + (top + 1) * view.scaleY - baseTop,
         Math.max(0, right - left),
-        (bottom - top) * view.scaleY,
+        Math.max(0, bottom - top - 2) * view.scaleY,
       );
     });
   },

@@ -12,6 +12,7 @@ import { highlightTree } from "@lezer/highlight";
 import { insideMath } from "./math";
 import { axisHighlight } from "./theme";
 import { type CodeColor, codeColor, codeColorClass } from "./codeColors";
+import { textSelections } from "./blockSelectionState";
 
 type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
@@ -195,7 +196,7 @@ export function buildTaggedDecorations(
 ): DecorationSet {
   const active = new Set<number>();
   if (focused)
-    for (const r of state.selection.ranges)
+    for (const r of textSelections(state))
       for (let n = state.doc.lineAt(r.from).number; n <= state.doc.lineAt(r.to).number; n++)
         active.add(n);
   const out: Range<Decoration>[] = [];

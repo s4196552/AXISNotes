@@ -54,11 +54,13 @@ export interface BlockMenuAt {
   path: string;
   x: number;
   y: number;
+  /** Its lower edge when there is no room below the handle. */
+  above: number;
 }
 
-export function BlockMenu({ view, path, x, y, onClose }: BlockMenuAt & { onClose(): void }) {
+export function BlockMenu({ view, path, x, y, above, onClose }: BlockMenuAt & { onClose(): void }) {
   const menuRef = useRef<HTMLDivElement>(null);
-  useFitToViewport(menuRef, x, y);
+  useFitToViewport(menuRef, x, y, undefined, above);
   useEffect(() => {
     const outside = (e: MouseEvent) => {
       if (!menuRef.current?.contains(e.target as Node)) onClose();

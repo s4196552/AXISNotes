@@ -20,25 +20,27 @@ export function fitMenu(
   vw: number,
   vh: number,
   margin = MARGIN,
+  /** Where its bottom edge goes when it opens upwards: over a button, not on it. */
+  above = box.top,
 ): { left: number; top: number; maxHeight?: number } {
   let { left, top } = box;
   if (box.height > vh - 2 * margin)
     return { left: fitAxis(left, box.width, vw, margin), top: margin, maxHeight: vh - 2 * margin };
-  top = fitAxis(top, box.height, vh, margin);
+  top = fitAxis(top, box.height, vh, margin, above);
   left = fitAxis(left, box.width, vw, margin);
   return { left, top };
 }
 
 /** Open towards the far edge if it fits, else back from the pointer, else against the edge. */
-function fitAxis(start: number, size: number, limit: number, margin: number): number {
+function fitAxis(start: number, size: number, limit: number, margin: number, back = start): number {
   if (start + size <= limit - margin) return start;
-  const flipped = start - size;
+  const flipped = back - size;
   if (flipped >= margin) return flipped;
   return Math.max(margin, limit - margin - size);
 }
 
 /** Move `el` (`position: fixed` at x, y) so all of it is on screen. */
-export function fitToViewport(el: HTMLElement, x: number, y: number) {
+export function fitToViewport(el: HTMLElement, x: number, y: number, above = y) {
   el.style.left = `${x}px`;
   el.style.top = `${y}px`;
   el.style.maxHeight = "";
@@ -47,7 +49,13 @@ export function fitToViewport(el: HTMLElement, x: number, y: number) {
   if (!r.width || !r.height) return;
   // A zoomed panel scales the menu: style pixels are its own, the box is on screen.
   const scale = el.offsetHeight ? r.height / el.offsetHeight : 1;
-  const fit = fitMenu(r, window.innerWidth, window.innerHeight);
+  const fit = fitMenu(
+    r,
+    window.innerWidth,
+    window.innerHeight,
+    MARGIN,
+    r.top + (above - y) * scale,
+  );
   el.style.left = `${x + (fit.left - r.left) / scale}px`;
   el.style.top = `${y + (fit.top - r.top) / scale}px`;
   if (fit.maxHeight !== undefined) {
@@ -59,15 +67,16 @@ export function fitToViewport(el: HTMLElement, x: number, y: number) {
 /**
  * Keep the menu in `ref`, opened at x, y, inside the window (before it is painted).
  * `opened` changes each time the menu opens, so a menu reopened at the same point is
- * fitted again.
+ * fitted again; `above` is where it ends when it has to open upwards (default: at y).
  */
 export function useFitToViewport(
   ref: RefObject<HTMLElement | null>,
   x: number,
   y: number,
   opened?: unknown,
+  above?: number,
 ) {
   useLayoutEffect(() => {
-    if (ref.current) fitToViewport(ref.current, x, y);
-  }, [ref, x, y, opened]);
+    if (ref.current) fitToViewport(ref.current, x, y, above);
+  }, [ref, x, y, opened, above]);
 }

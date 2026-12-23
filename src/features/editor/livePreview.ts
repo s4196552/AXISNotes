@@ -20,6 +20,7 @@ import { isHeatmapInfo } from "../comprehension/heatmapBlock";
 import { useAppStore } from "../../app/store";
 import { lucideSvg } from "./lucideSvg";
 import { codePlace } from "./currentLine";
+import { textSelections } from "./blockSelectionState";
 
 type SyntaxNode = ReturnType<typeof syntaxTree>["topNode"];
 
@@ -222,7 +223,7 @@ const linkMark = mark("cm-lp-link");
 /** Line numbers (1-based) touched by any selection range. */
 function activeLines(state: EditorState): Set<number> {
   const lines = new Set<number>();
-  for (const r of state.selection.ranges) {
+  for (const r of textSelections(state)) {
     const first = state.doc.lineAt(r.from).number;
     const last = state.doc.lineAt(r.to).number;
     for (let n = first; n <= last; n++) lines.add(n);
@@ -257,7 +258,7 @@ export function buildDecorations(
   };
   /** A selection on `from..to` (inclusive): a list marker shows raw only then. */
   const touched = (from: number, to: number) =>
-    focused && state.selection.ranges.some((r) => r.from <= to && r.to >= from);
+    focused && textSelections(state).some((r) => r.from <= to && r.to >= from);
   // A `-` in an equation is a minus sign, shown as typed while the equation is edited.
   const maths = mathRanges(state);
   const inMath = (pos: number) => maths.some((m) => pos > m.from && pos < m.to);
