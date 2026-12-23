@@ -1,15 +1,5 @@
 import { createElement, useEffect, useMemo, useRef, useState } from "react";
-import {
-  ArrowUp,
-  ChevronDown,
-  Ellipsis,
-  FileText,
-  Shapes,
-  Square,
-  SquarePen,
-  TextSelect,
-  X,
-} from "lucide-react";
+import { ArrowUp, ChevronDown, Ellipsis, Square, SquarePen, TextSelect, X } from "lucide-react";
 import { AiIcon } from "./AiIcon";
 import { create } from "zustand";
 import { type AiPlan, type AiRule, type AiRunRequest, backend } from "../../ipc";
@@ -69,6 +59,7 @@ import {
 } from "./sidebarChatOutput";
 import { emptyCanvas, serializeCanvas } from "../../lib/canvas";
 import { extractHtml } from "../skills/skills";
+import { DrawingIcon, NoteIcon } from "../icons/fileIcons";
 import "./ai.css";
 import "./sidebarChat.css";
 
@@ -729,7 +720,7 @@ export function SidebarChat() {
 
   const fileChip = (path: string, remove: () => void) => (
     <span className="sidebar-chat-chip" key={path} title={path}>
-      <FileText size={14} aria-hidden />
+      <NoteIcon size={14} aria-hidden />
       <span className="sidebar-chat-chip-name">{noteName(path)}</span>
       <button
         type="button"
@@ -1107,7 +1098,7 @@ export function SidebarChat() {
             )}
             {canvas && (
               <span className="sidebar-chat-chip" title={canvas.path}>
-                <Shapes size={14} aria-hidden />
+                <DrawingIcon size={14} aria-hidden />
                 <span className="sidebar-chat-chip-name">{canvasName(canvas.path)}</span>
                 <button
                   type="button"

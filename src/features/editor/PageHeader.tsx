@@ -1,5 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from "react";
-import { FileText, ImageIcon, Smile } from "lucide-react";
+import { ImageIcon, Smile } from "lucide-react";
 import { useConfig } from "../../app/config";
 import { useAppStore } from "../../app/store";
 import { backend } from "../../ipc";
@@ -22,6 +22,7 @@ import { EntryIcon } from "../icons/EntryIcon";
 import { ImageChooser } from "../icons/ImageChooser";
 import { isPackPath } from "../packs/packs";
 import { ImagePacks } from "../packs/PackParts";
+import { NoteIcon } from "../icons/fileIcons";
 import "../icons/icons.css";
 import "./pageHeader.css";
 
@@ -71,7 +72,7 @@ export function PageHeader({
       <div className="page-meta">
         {icon && (
           <button className="page-icon" aria-label="Change page icon" onClick={openIcon}>
-            <EntryIcon icon={icon} size={64} fallback={<FileText size={64} aria-hidden />} />
+            <EntryIcon icon={icon} size={64} fallback={<NoteIcon size={64} aria-hidden />} />
           </button>
         )}
         <div className="page-add">

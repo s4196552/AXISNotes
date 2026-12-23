@@ -6,7 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { ChevronLeft, ChevronRight, FileText } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import { CalendarIcon } from "../icons/selectedIcons";
 import { backend, isBackendError, type TaskRef } from "../../ipc";
 import { useAppStore } from "../../app/store";
@@ -18,6 +18,7 @@ import { editNote } from "../files/editNote";
 import { InlineText } from "../tasks/InlineText";
 import { toggleTask } from "../tasks/toggleTask";
 import { appendToNote, type ScheduleItem, selectSchedule } from "../dashboard/dashboardModel";
+import { NoteIcon } from "../icons/fileIcons";
 import {
   type Block,
   type CalendarMode,
@@ -309,7 +310,7 @@ function MonthView(props: {
                 onClick={() => onDay(day)}
               >
                 {dateOf(day).getDate()}
-                {info?.note && <FileText size={12} aria-label="Has a daily note" />}
+                {info?.note && <NoteIcon size={12} aria-label="Has a daily note" />}
               </button>
               <ul>
                 {shown.map((e) =>
@@ -490,7 +491,7 @@ function TimeGrid(props: {
               aria-label={`Open daily note for ${formatDate(dateOf(day), "MMMM D")}`}
               onClick={() => void openDailyNote(dateOf(day))}
             >
-              <FileText size={14} />
+              <NoteIcon size={14} />
             </button>
           </div>
         ))}

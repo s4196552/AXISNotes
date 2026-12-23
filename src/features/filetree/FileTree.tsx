@@ -1,4 +1,5 @@
 import {
+  createElement,
   type CSSProperties,
   memo,
   useCallback,
@@ -24,7 +25,6 @@ import {
   File,
   FolderInput,
   Grid3x3,
-  FilePlus,
   FileText,
   Folder,
   FolderOpen,
@@ -42,9 +42,7 @@ import {
   Pencil,
   Scissors,
   Search,
-  Shapes,
   Database,
-  Sheet,
   ShieldCheck,
   Smile,
   SquarePlus,
@@ -52,7 +50,6 @@ import {
   StarOff,
   Trash2,
   Wand2,
-  LayoutGrid,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
 import { CONVERT_KINDS, convertFiles, convertKind } from "../convert/convertFile";
@@ -100,6 +97,7 @@ import { useSkills } from "../skills/skills";
 import { skillIcon } from "../skills/skillIcons";
 import { runSkillOnPicked, skillsForPicked } from "../skills/skillOnFiles";
 import { sendFilesToSidebar } from "../ai/sidebarChatState";
+import { FILE_ICONS, fileIcon, NewNoteIcon } from "../icons/fileIcons";
 import { clipFor, itemsLabel, useTreeClipboard } from "./clipboard";
 import { TreeDrop } from "./treeDrop";
 import {
@@ -1055,7 +1053,7 @@ export function FileTree() {
     <div className="filetree">
       <div className="filetree-toolbar" role="toolbar" aria-label="File actions">
         <button aria-label="New note" title="New note" onClick={() => void createNote(targetDir())}>
-          <FilePlus size={16} />
+          <NewNoteIcon size={16} />
         </button>
         <button
           aria-label="New folder"
@@ -1209,22 +1207,22 @@ export function FileTree() {
               <MenuGroup>
                 <MenuItem
                   label="New Note"
-                  icon={FilePlus}
+                  icon={NewNoteIcon}
                   onClick={() => void createNote(menuDir)}
                 />
                 <MenuItem
                   label="New Grid"
-                  icon={Sheet}
+                  icon={FILE_ICONS.grid}
                   onClick={() => void createNote(menuDir, "grid")}
                 />
                 <MenuItem
                   label="New Canvas"
-                  icon={Shapes}
+                  icon={FILE_ICONS.canvas}
                   onClick={() => void createNote(menuDir, "canvas")}
                 />
                 <MenuItem
                   label="New Board"
-                  icon={LayoutGrid}
+                  icon={FILE_ICONS.board}
                   onClick={() => void createNote(menuDir, "board")}
                 />
                 <MenuItem
@@ -1380,8 +1378,6 @@ function AiMenu({ entry }: { entry: VaultEntry }) {
   );
 }
 
-const KIND_ICONS = { markdown: FileText, grid: Sheet, canvas: Shapes, board: LayoutGrid };
-
 /** "Convert to ▸": a new file of another kind, with the originals kept (T-351). */
 function ConvertMenu({ paths }: { paths: string[] }) {
   const kinds = paths.map(convertKind);
@@ -1393,7 +1389,7 @@ function ConvertMenu({ paths }: { paths: string[] }) {
         <MenuItem
           key={kind}
           label={label}
-          icon={KIND_ICONS[kind]}
+          icon={FILE_ICONS[kind]}
           onClick={() => void convertFiles(paths, kind)}
         />
       ))}
@@ -1560,25 +1556,25 @@ const TreeRow = memo(function TreeRow({
     ? expanded
       ? FolderOpen
       : Folder
-    : docKind(entry.name) === "grid"
-      ? Sheet
-      : docKind(entry.name) === "canvas"
-        ? Shapes
-        : docKind(entry.name) === "board"
-          ? LayoutGrid
-          : docKind(entry.name) === "base"
-            ? Database
-            : docKind(entry.name) === "pdf"
-              ? BookOpen
-              : docKind(entry.name) === "image"
-                ? Image
-                : docKind(entry.name) === "media"
-                  ? Film
-                  : docKind(entry.name) === "web"
-                    ? Globe
-                    : openable
-                      ? FileText
-                      : File;
+    : (fileIcon(entry.name) ??
+      (docKind(entry.name) === "base"
+        ? Database
+        : docKind(entry.name) === "pdf"
+          ? BookOpen
+          : docKind(entry.name) === "image"
+            ? Image
+            : docKind(entry.name) === "media"
+              ? Film
+              : docKind(entry.name) === "web"
+                ? Globe
+                : openable
+                  ? FileText
+                  : File));
+  const kindIcon = createElement(Icon, {
+    size: 16,
+    className: "filetree-icon",
+    "aria-hidden": true,
+  });
   const classes = [
     "filetree-row",
     selected && "selected",
@@ -1649,14 +1645,7 @@ const TreeRow = memo(function TreeRow({
       >
         {isDir && <ChevronRight size={14} aria-hidden />}
       </span>
-      {customIcon ? (
-        <EntryIcon
-          icon={customIcon}
-          fallback={<Icon size={16} className="filetree-icon" aria-hidden />}
-        />
-      ) : (
-        <Icon size={16} className="filetree-icon" aria-hidden />
-      )}
+      {customIcon ? <EntryIcon icon={customIcon} fallback={kindIcon} /> : kindIcon}
       {renaming ? (
         <RenameInput entry={entry} actions={actions} />
       ) : (

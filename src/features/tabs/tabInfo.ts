@@ -11,10 +11,8 @@ import {
   ListChecks,
   type LucideIcon,
   Waypoints,
-  PenTool,
-  Table,
-  LayoutGrid,
 } from "lucide-react";
+import { fileIcon } from "../icons/fileIcons";
 import { CalendarIcon, LibraryIcon } from "../icons/selectedIcons";
 import type { Loc, TabGroup } from "../../app/tabs";
 import { docKind, hiddenExt } from "../../lib/fileKinds";
@@ -46,13 +44,9 @@ export function kindIcon(loc: Loc): LucideIcon | null {
   if (loc.view === "calendar") return CalendarIcon;
   if (loc.view === "library") return LibraryIcon;
   if (loc.path === null) return null;
+  const own = fileIcon(loc.path);
+  if (own) return own;
   switch (docKind(loc.path)) {
-    case "grid":
-      return Table;
-    case "board":
-      return LayoutGrid;
-    case "canvas":
-      return PenTool;
     case "image":
       return Image;
     case "pdf":
