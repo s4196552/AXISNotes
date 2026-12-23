@@ -2,8 +2,13 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, "agent/**"]
+  workflow_dispatch:
   pull_request:
+
+env:
+  # Colors would hide errors from the problem matcher (.github/rust-problems.json).
+  CARGO_TERM_COLOR: never
 
 jobs:
   check:
@@ -31,22 +36,31 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
       - run: pnpm install --frozen-lockfile
+      # Every check runs even when an earlier one fails, so one can't hide the others.
       - run: pnpm typecheck
       - run: pnpm lint
+        if: ${{ !cancelled() }}
       - run: pnpm format:check
+        if: ${{ !cancelled() }}
       - run: pnpm test
+        if: ${{ !cancelled() }}
       - run: pnpm build
+        if: ${{ !cancelled() }}
+      - run: echo "::add-matcher::.github/rust-problems.json"
+        if: ${{ !cancelled() }}
       - run: cargo fmt --check
+        if: ${{ !cancelled() }}
         working-directory: src-tauri
       - run: cargo clippy --all-targets -- -D warnings
+        if: ${{ !cancelled() }}
         working-directory: src-tauri
       - run: cargo test
+        if: ${{ !cancelled() }}
         working-directory: src-tauri
 
   e2e-linux:
     # Real app + real files via tauri-driver (WebKitWebDriver). Windows E2E runs locally
     # with msedgedriver; see docs/DECISIONS.md.
-    needs: check
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -66,4 +80,5 @@ jobs:
       - run: cargo install tauri-driver --locked
       - run: pnpm install --frozen-lockfile
       - run: pnpm e2e:build
-      - run: xvfb-run pnpm e2e
+      # As big as the app's own window, so nothing is cut off.
+      - run: xvfb-run --server-args="-screen 0 1600x1000x24" pnpm e2e

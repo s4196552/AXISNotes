@@ -13,6 +13,9 @@
 //! icons are kept, as pins may still point at them. At startup the current one is applied at
 //! once, so a fresh launch shows the logo before the page loads.
 
+// Only Windows uses the saved icons; they are built and tested everywhere.
+#![cfg_attr(not(windows), allow(dead_code))]
+
 use crate::error::{AppError, AppResult};
 #[cfg(windows)]
 use tauri::Manager;

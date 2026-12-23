@@ -954,9 +954,7 @@ pub fn list_tasks(state: State<AppState>) -> AppResult<Vec<TaskRef>> {
 
 /// Every indexed file with its properties, tags and links (database views, T-321).
 #[tauri::command(async)]
-pub fn note_records(
-    state: State<AppState>,
-) -> AppResult<Vec<crate::index::records::NoteRecord>> {
+pub fn note_records(state: State<AppState>) -> AppResult<Vec<crate::index::records::NoteRecord>> {
     state.with_index(|idx| idx.records())
 }
 

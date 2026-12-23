@@ -93,7 +93,7 @@ pub fn list(root: &Path, path: &str) -> AppResult<Vec<Version>> {
             size,
         });
     }
-    out.sort_by(|a, b| b.saved_ms.cmp(&a.saved_ms));
+    out.sort_by_key(|v| std::cmp::Reverse(v.saved_ms));
     Ok(out)
 }
 
