@@ -84,6 +84,23 @@ const SEEDS: Record<string, (dir: string) => void> = {
     fs.writeFileSync(path.join(dir, "dot.png"), DOT_PNG);
     write(dir, "Paste here.md", "# Paste here\n\nScreenshot:");
   },
+  freeform(dir) {
+    write(dir, "Note.md", "# Note\n\nSome text to zoom.\n");
+    write(
+      dir,
+      "Plan.axboard",
+      JSON.stringify({
+        type: "axboard",
+        version: 1,
+        cells: {
+          "1,0": "# Plan",
+          "1,2": "- [ ] Read",
+          "1,4": "a long line of text over many cells",
+        },
+        items: [],
+      }),
+    );
+  },
   convert(dir) {
     write(
       dir,

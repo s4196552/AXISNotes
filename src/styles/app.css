@@ -389,10 +389,45 @@ body.pointer-dragging * {
 .sidebar-slot.right .side-hint {
   zoom: var(--area-zoom, 1);
 }
-/* The canvas and the graph have their own zoom: a zoomed main view doesn't scale them too
+/* The canvas, freeforms and the graph have their own zoom: a zoomed main view doesn't scale them too
    (their pointer maths assumes it doesn't). */
-[data-zoom-area="main"] :is(.excalidraw, .graph-canvas, [data-testid="graph-canvas"]) {
+[data-zoom-area="main"]
+  :is(.excalidraw, .graph-canvas, [data-testid="graph-canvas"], .board-stage) {
   zoom: calc(1 / var(--area-zoom, 1));
+}
+/* Ctrl + mouse wheel zooms what is in the view, never the rows above it (T-354): the title,
+   properties, tools, text bars, filters and banners keep their size. */
+[data-zoom-area="main"]
+  :is(
+    .editor-header,
+    .editor-banner,
+    .page-header,
+    .props,
+    .grid-toolbar,
+    .grid-formula-bar,
+    .board-toolbar,
+    .graph-toolbar,
+    .pdf-toolbar,
+    .dashboard-header,
+    .library-head,
+    .axcal-head,
+    .heatmap-view-head
+  ) {
+  zoom: calc(1 / var(--area-zoom, 1));
+}
+/* A note's title still lines up with its zoomed text. ("Full width" is `none`, which makes
+   the sum invalid, so there is no limit then either.) */
+[data-zoom-area="main"] .editor :is(.editor-header, .page-meta) {
+  max-width: calc(var(--editor-width) * var(--area-zoom, 1));
+  padding-inline-start: calc(var(--note-inline-padding) * var(--area-zoom, 1));
+}
+[data-zoom-area="main"] .editor .props {
+  width: calc(100% - 48px * var(--area-zoom, 1));
+  max-width: calc(712px * var(--area-zoom, 1));
+  padding-inline-start: calc(28px * (var(--area-zoom, 1) - 1));
+}
+[data-zoom-area="main"] .dashboard-header {
+  max-width: calc(1200px * var(--area-zoom, 1));
 }
 .sidebar-slot > .sidebar {
   flex: 1;

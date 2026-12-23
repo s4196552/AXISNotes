@@ -1221,7 +1221,7 @@ export function FileTree() {
                   onClick={() => void createNote(menuDir, "canvas")}
                 />
                 <MenuItem
-                  label="New Board"
+                  label="New Freeform"
                   icon={FILE_ICONS.board}
                   onClick={() => void createNote(menuDir, "board")}
                 />

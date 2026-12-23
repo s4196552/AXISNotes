@@ -84,7 +84,7 @@ function clipboardEvent(type: string, data: Record<string, string> = {}) {
   return { e, store };
 }
 
-describe("Board", () => {
+describe("Freeform", () => {
   it("renders cell text as Markdown, with no lines between cells", async () => {
     await open();
     expect(screen.getByRole("heading", { name: "Study" })).toBeInTheDocument();
@@ -93,7 +93,7 @@ describe("Board", () => {
     expect(cell.querySelector("em")).toHaveTextContent("soft");
     expect(screen.getByRole("button", { name: /Open plan/ })).toBeInTheDocument();
     expect(body()).not.toHaveClass("show-grid");
-    fireEvent.click(screen.getByRole("button", { name: "Show cell lines while arranging" }));
+    fireEvent.click(screen.getByRole("button", { name: "Show cell lines" }));
     expect(body()).toHaveClass("show-grid");
   });
 
@@ -158,7 +158,7 @@ describe("Board", () => {
     const button = saved().items.find((i) => i.kind === "button" && i.label === "Go to plan");
     expect(button).toMatchObject({
       c: 0,
-      r: 0,
+      r: 1, // under the text in the selected cell
       color: "purple",
       action: { type: "open", target: "Plan.md" },
     });
@@ -175,7 +175,7 @@ describe("Board", () => {
     typeHere("Where", "Edit table cell 2, 2");
     await flushSave();
     const table = saved().items.find((i) => i.kind === "table");
-    expect(table).toMatchObject({ c: 0, r: 1, w: 12, h: 3 });
+    expect(table).toMatchObject({ c: 0, r: 4, w: 12, h: 3 });
     expect(table?.kind === "table" && table.cells).toEqual([
       ["**Stage**", "", ""],
       ["", "Where", ""],
@@ -202,7 +202,7 @@ describe("Board", () => {
     await waitFor(() => expect(document.querySelector(".board-image")).not.toBeNull());
     await flushSave();
     const image = saved().items.find((i) => i.kind === "image");
-    expect(image).toMatchObject({ c: 0, r: 1 });
+    expect(image).toMatchObject({ c: 0, r: 4 });
     expect(image?.kind === "image" && image.src).toMatch(/^Attachments\/Pasted image \d+\.png$/);
     expect(Object.keys(h.b.files())).toContain(image?.kind === "image" ? image.src : "");
   });
@@ -234,6 +234,94 @@ describe("Board", () => {
     const added = saved().items.filter((i) => i.id !== "go");
     expect(added.map((i) => i.kind === "button" && i.label)).toEqual(["Plan", "Bio"]);
     expect(added[1]!.r).toBe(added[0]!.r + 1);
+  });
+
+  // jsdom puts everything at 0,0; the view starts a little left of and above A1.
+  const place = (c: number, r: number) => {
+    const m = /translate(?:3d)?\(([-\d.]+)px, ([-\d.]+)px/.exec(
+      document.querySelector<HTMLElement>(".board-plane")!.style.transform,
+    )!;
+    return { clientX: Number(m[1]) + (c + 0.5) * 32, clientY: Number(m[2]) + (r + 0.5) * 32 };
+  };
+  const press = (target: Element, from: object, to: object = from, keys: object = {}) => {
+    fireEvent.pointerDown(target, { button: 0, buttons: 1, pointerId: 1, ...from, ...keys });
+    fireEvent.pointerMove(body(), { buttons: 1, pointerId: 1, ...to, ...keys });
+    fireEvent.pointerUp(body(), { button: 0, pointerId: 1, ...to, ...keys });
+  };
+  const cell = (k: string) => document.querySelector(`[data-cell="${k}"]`)!;
+
+  it("picks the cell that is pressed, and the text that runs over it (T-354)", async () => {
+    await open();
+    press(body(), place(6, 5));
+    expect(address()).toBe("G6");
+    press(cell("0,0"), place(2, 0)); // text from A1 is drawn over C1
+    expect(address()).toBe("A1");
+    // A slightly shaky press is still a press, not a move.
+    const at = place(0, 0);
+    press(cell("0,0"), at, { clientX: at.clientX + 2, clientY: at.clientY + 2 });
+    expect(cell("0,0")).not.toBeNull();
+    expect(address()).toBe("A1");
+  });
+
+  it("picks the table cell pressed inside a selected area (T-354)", async () => {
+    await open();
+    press(body(), place(8, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Add a table" }));
+    fireEvent.keyDown(body(), { key: "a", ctrlKey: true });
+    expect(address()).toMatch(/^A.*:/);
+    press(document.querySelector('[data-table-cell="1,2"]')!, place(17, 9));
+    expect(address()).toBe("Table 2:3");
+  });
+
+  it("drags text to another cell, and copies it with Ctrl (T-354)", async () => {
+    await open();
+    press(cell("0,0"), place(0, 0), place(8, 6));
+    expect(address()).toBe("I7");
+    press(cell("8,6"), place(8, 6), place(8, 9), { ctrlKey: true });
+    await flushSave();
+    expect(saved().cells["0,0"]).toBeUndefined();
+    expect(saved().cells).toMatchObject({
+      "8,6": "**Bold** and *soft*",
+      "8,9": "**Bold** and *soft*",
+    });
+  });
+
+  it("copies a button and pastes it with its settings (T-354)", async () => {
+    await open();
+    fireEvent.contextMenu(screen.getByRole("button", { name: /Open plan/ }));
+    fireEvent.keyDown(body(), { key: "Escape" });
+    const copy = clipboardEvent("copy");
+    fireEvent(body(), copy.e);
+    press(body(), place(8, 8));
+    fireEvent(body(), clipboardEvent("paste", copy.store).e);
+    await flushSave();
+    const [first, second] = saved().items;
+    expect(second).toMatchObject({ label: "Open plan", color: "green", c: 8, r: 8 });
+    expect(second!.id).not.toBe(first!.id);
+  });
+
+  it("styles the selected text with shortcuts (T-354)", async () => {
+    await open();
+    press(body(), place(6, 5));
+    typeHere("Cells", "Edit G6");
+    fireEvent.keyDown(body(), { key: "ArrowUp" });
+    fireEvent.keyDown(body(), { key: "b", ctrlKey: true });
+    fireEvent.click(screen.getByRole("button", { name: /heading/i }));
+    await flushSave();
+    expect(saved().cells["6,5"]).toBe("# **Cells**");
+  });
+
+  it("adds a table row with Tab from the last cell and moves what is below (T-354)", async () => {
+    await open();
+    press(body(), place(8, 11));
+    typeHere("Below", "Edit I12");
+    press(body(), place(8, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Add a table" }));
+    for (let i = 0; i < 9; i++) fireEvent.keyDown(body(), { key: "Tab" });
+    expect(address()).toBe("Table 4:1");
+    await flushSave();
+    expect(saved().items.find((i) => i.kind === "table")).toMatchObject({ c: 8, r: 8, h: 4 });
+    expect(saved().cells["8,12"]).toBe("Below");
   });
 
   it("opens a newer board read-only without saving it", async () => {

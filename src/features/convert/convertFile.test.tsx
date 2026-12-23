@@ -129,13 +129,13 @@ describe("Convert to", () => {
     expect(menu.getAllByRole("menuitem").map((b) => b.textContent)).toEqual([
       "Grid",
       "Canvas",
-      "Board",
+      "Freeform",
     ]);
-    fireEvent.click(menu.getByRole("menuitem", { name: "Board" }));
+    fireEvent.click(menu.getByRole("menuitem", { name: "Freeform" }));
     await waitFor(() =>
       expect([store().error, made("B.axboard")]).toEqual([null, expect.any(String)]),
     );
-    await waitFor(() => expect(store().notice).toContain("Converted to 2 boards."));
+    await waitFor(() => expect(store().notice).toContain("Converted to 2 freeforms."));
     fireEvent.keyDown(screen.getByRole("tree"), { key: "z", ctrlKey: true });
     await waitFor(() => expect(made("A.axboard")).toBeUndefined());
     expect(made("A.md")).toBe("a");
@@ -151,7 +151,7 @@ describe("Convert to", () => {
   it("the palette command needs a file of another kind", async () => {
     await setup({ "A.md": "a" });
     convertOpenFile("grid");
-    expect(store().notice).toBe("Open a note, grid, canvas or board to convert it.");
+    expect(store().notice).toBe("Open a note, grid, canvas or freeform to convert it.");
     act(() => store().openFile("A.md"));
     convertOpenFile("markdown");
     expect(store().notice).toBe("This is already a note.");

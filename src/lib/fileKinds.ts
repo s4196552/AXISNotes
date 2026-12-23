@@ -5,7 +5,8 @@ export type DocKind =
 
 export const GRID_EXT = ".axgrid";
 export const CANVAS_EXT = ".axcanvas";
-/** Boards: endless invisible square cells with buttons, images and tables (T-345). */
+/** Freeforms: endless invisible square cells with text, buttons, images and tables (T-345).
+ *  They were called boards until T-354; the extension and the "board" kind stay. */
 export const BOARD_EXT = ".axboard";
 /** Obsidian Bases: a database view of the vault's notes (T-321). */
 export const BASE_EXT = ".base";
