@@ -1,16 +1,18 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { File, FileText, Folder, Shapes, Sheet } from "lucide-react";
+import { File, Folder } from "lucide-react";
 import { backend } from "../../ipc";
+import { BoardIcon, DrawingIcon, GridIcon, NoteIcon } from "../icons/fileIcons";
 import { createIconPainter, nodeIcon } from "./nodeIcons";
 
 describe("node icons", () => {
   const icons = { "Ideas.md": { icon: "💡" }, School: { icon: "lucide:Book", color: "#30a46c" } };
 
   it("uses the custom icon, else one for the kind of item", () => {
-    expect(nodeIcon("Ideas.md", icons)).toEqual({ custom: { icon: "💡" }, kind: FileText });
-    expect(nodeIcon("Plain.md", icons)).toEqual({ custom: null, kind: FileText });
-    expect(nodeIcon("Budget.axgrid", icons).kind).toBe(Sheet);
-    expect(nodeIcon("Board.axcanvas", icons).kind).toBe(Shapes);
+    expect(nodeIcon("Ideas.md", icons)).toEqual({ custom: { icon: "💡" }, kind: NoteIcon });
+    expect(nodeIcon("Plain.md", icons)).toEqual({ custom: null, kind: NoteIcon });
+    expect(nodeIcon("Budget.axgrid", icons).kind).toBe(GridIcon);
+    expect(nodeIcon("Sketch.axcanvas", icons).kind).toBe(DrawingIcon);
+    expect(nodeIcon("Plan.axboard", icons).kind).toBe(BoardIcon);
     expect(nodeIcon("School/", icons, { folder: true })).toEqual({
       custom: icons.School,
       kind: Folder,
@@ -105,6 +107,8 @@ describe("node icons", () => {
       expect(c.drawImage).not.toHaveBeenCalled();
       const book = made.find((m) => decodeURIComponent(m.src).includes("#30a46c"));
       expect(book).toBeDefined();
+      // Solid parts are filled with currentColor, so the image needs the colour too.
+      expect(decodeURIComponent(book!.src)).toContain(' color="#30a46c"');
       for (const m of made) m.onload?.();
       expect(onReady).toHaveBeenCalled();
       painter.draw(c, icon, 2, 3, 16);

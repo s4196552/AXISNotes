@@ -1558,3 +1558,10 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **Two in-between forms instead of twelve converters:** a flow of blocks (notes, grids) and a board (anything with positions). Each kind has one reader and one writer.
 - **The new file keeps the original's AI access** (rule and allowed models), set before its content is written, as do pictures saved out of a canvas into another folder. A rule is only added where the new place is looser, since a file's own rule replaces its folder's.
 - **Canvas `customData` marks** `axisTable` (the boxes of a converted table) and `axisImage` (the vault path a picture came from) let a canvas convert back. Other apps ignore them.
+
+## 2026-12-23 — Icons for notes, grids, boards and drawings (T-352)
+
+- **AXISNotes' own icons replace the Lucide ones** for the four files it makes: a page with a turned corner, a table with a solid header, a board with an image and a button on it, and a pen with the loop it drew. Drawn in-house, no new dependency.
+- **One family:** a line shape with one or two solid parts, and a different outline each, so they can be told apart at 12 px without colour.
+- **One source:** `src/features/icons/fileIcons.ts`. The file tree, tabs, menus, quick switcher, favorites, dashboard and graph all read it; tabs used to show different icons from the tree.
+- **The graph paints icons as images**, where `currentColor` is black, so it sets the image's own colour.
