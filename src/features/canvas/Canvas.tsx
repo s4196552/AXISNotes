@@ -14,6 +14,7 @@ import {
 } from "../../lib/canvas";
 import { isNotePath } from "../../lib/markdown";
 import { PATH_MIME } from "../../lib/fileKinds";
+import { droppedPaths } from "../filetree/treeDrop";
 import { Picker } from "../commands/Picker";
 import { DocBanner } from "../files/DocBanner";
 import { STATUS_TEXT, useFileDocument } from "../files/useFileDocument";
@@ -530,19 +531,16 @@ export function Canvas({ path }: { path: string }) {
   };
 
   const onDrop = (e: React.DragEvent) => {
-    const dropped = e.dataTransfer.getData(PATH_MIME);
-    if (!dropped || !lib || !api.current) return;
+    const dropped = droppedPaths(e.dataTransfer);
+    if (!dropped.length || !lib || !api.current) return;
     e.preventDefault();
     e.stopPropagation();
-    if (!isNotePath(dropped)) {
+    const cards = dropped.filter(isNotePath);
+    if (cards.length < dropped.length)
       useAppStore.getState().notify("Only notes can be added as cards.");
-      return;
-    }
     const st = api.current.getAppState();
-    addCard(
-      dropped,
-      lib.viewportCoordsToSceneCoords({ clientX: e.clientX, clientY: e.clientY }, st),
-    );
+    const at = lib.viewportCoordsToSceneCoords({ clientX: e.clientX, clientY: e.clientY }, st);
+    for (const path of cards) addCard(path, at); // each a little below the last
   };
 
   const notes = useAppStore((s) => s.notes);

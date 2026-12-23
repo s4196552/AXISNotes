@@ -88,13 +88,14 @@ export function hintDecorations(view: EditorView, blank: string): DecorationSet 
   const add = (at: number, text: string) =>
     out.push(Decoration.widget({ widget: new Hint(text), side: 1 }).range(at));
   const { main, ranges } = state.selection;
-  const here = view.hasFocus && main.empty && ranges.length === 1 ? state.doc.lineAt(main.head) : null;
+  const here =
+    view.hasFocus && main.empty && ranges.length === 1 ? state.doc.lineAt(main.head) : null;
   if (here && main.head === here.to) {
     const text = hintFor(here.text, blank);
     if (text && inText(state, here.to) && !inFencedText(state, here.number)) add(here.to, text);
   }
   for (const { from, to } of view.visibleRanges) {
-    for (let pos = from; pos <= to; ) {
+    for (let pos = from; pos <= to;) {
       const line = state.doc.lineAt(pos);
       pos = line.to + 1;
       if (line.from === here?.from) continue;

@@ -1,8 +1,9 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
 import { useAppStore } from "../../app/store";
 import type { Board as BoardData } from "../../lib/board";
+import { PATH_MIME, PATHS_MIME } from "../../lib/fileKinds";
 import { AUTOSAVE_DELAY_MS } from "../files/useFileDocument";
 import { Board } from "./Board";
 
@@ -204,6 +205,35 @@ describe("Board", () => {
     expect(image).toMatchObject({ c: 0, r: 1 });
     expect(image?.kind === "image" && image.src).toMatch(/^Attachments\/Pasted image \d+\.png$/);
     expect(Object.keys(h.b.files())).toContain(image?.kind === "image" ? image.src : "");
+  });
+
+  it("undoes a typed button name in one step (T-349)", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Add a button" }));
+    for (const value of ["P", "Pl", "Pla", "Plan B"])
+      fireEvent.change(screen.getByLabelText("Label"), { target: { value } });
+    expect(screen.getByLabelText("Label")).toHaveValue("Plan B");
+    fireEvent.keyDown(body(), { key: "z", ctrlKey: true });
+    expect(screen.getByLabelText("Label")).toHaveValue("Button");
+  });
+
+  it("takes several files dropped from the file tree (T-349)", async () => {
+    await open();
+    const paths = ["Plan.md", "Notes/Bio.md"];
+    const data: Record<string, string> = {
+      [PATH_MIME]: paths[0]!,
+      [PATHS_MIME]: JSON.stringify(paths),
+    };
+    const drop = createEvent.drop(body(), {
+      dataTransfer: { types: Object.keys(data), getData: (t: string) => data[t] ?? "" },
+    });
+    // jsdom's drag events have no pointer position of their own.
+    Object.defineProperties(drop, { clientX: { value: 80 }, clientY: { value: 200 } });
+    fireEvent(body(), drop);
+    await flushSave();
+    const added = saved().items.filter((i) => i.id !== "go");
+    expect(added.map((i) => i.kind === "button" && i.label)).toEqual(["Plan", "Bio"]);
+    expect(added[1]!.r).toBe(added[0]!.r + 1);
   });
 
   it("opens a newer board read-only without saving it", async () => {

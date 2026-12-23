@@ -78,7 +78,9 @@ export interface FoundEmbed {
 function embedOn(line: Line, cell: number): FoundEmbed | null {
   const cells = rowCells(line.text);
   if (!cells)
-    return cell > 0 ? null : { from: line.from, to: line.to, text: line.text, line, cell: -1, cells };
+    return cell > 0
+      ? null
+      : { from: line.from, to: line.to, text: line.text, line, cell: -1, cells };
   const c = cells[cell];
   return c
     ? { from: line.from + c.from, to: line.from + c.to, text: c.text, line, cell, cells }

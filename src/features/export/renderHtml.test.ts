@@ -75,7 +75,11 @@ describe("export to HTML", () => {
     expect(
       await render('![[cat.png]] <!-- axis-image {"crop":[1,0,0,0]} --> ![x](https://x.org/a.png)'),
     ).toContain("image-row");
-    for (const other of ["![[cat.png]]", "![[cat.png]] and ![[cat.png]]", "![[cat.png]] ![[Cells]]"])
+    for (const other of [
+      "![[cat.png]]",
+      "![[cat.png]] and ![[cat.png]]",
+      "![[cat.png]] ![[Cells]]",
+    ])
       expect(await render(other)).not.toContain("image-row");
   });
 
@@ -104,7 +108,7 @@ describe("export to HTML", () => {
     );
     expect(html).toContain('<math data-display="false">E=mc^2</math>');
     expect(html).toContain("costs $5 and $10");
-    expect(html).not.toContain("<math data-display=\"false\">5");
+    expect(html).not.toContain('<math data-display="false">5');
     expect(html).toContain('<math data-display="true">x^2</math>');
     expect(html).toContain("Escaped $x$ stays text");
     expect(html).toContain(String.raw`<math data-display="false">a \$ b</math>`);

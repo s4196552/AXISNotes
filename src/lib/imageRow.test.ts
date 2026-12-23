@@ -43,7 +43,13 @@ describe("image rows (T-349)", () => {
       { width: 300, height: 200 },
       { width: 150, height: 200 },
     ]);
-    const fitted = fitSizes([{ width: 700, height: 350 }], { width: 800, height: 400 }, 0, 700, 12)!;
+    const fitted = fitSizes(
+      [{ width: 700, height: 350 }],
+      { width: 800, height: 400 },
+      0,
+      700,
+      12,
+    )!;
     expect(fitted).toEqual([
       { width: 344, height: 172 },
       { width: 344, height: 172 },
