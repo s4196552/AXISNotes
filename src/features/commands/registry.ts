@@ -16,6 +16,7 @@ import {
   openHandwriting,
   openDiagram,
 } from "./actions";
+import { CONVERT_KINDS, convertOpenFile } from "../convert/convertFile";
 import { useUi } from "./ui";
 import { contextFold, pageFold } from "./contextFold";
 import { effectiveShortcut, formatHotkey, matches, type Shortcut } from "./hotkeys";
@@ -308,6 +309,11 @@ registerCommands([
     label: "New board (buttons, images and tables on invisible cells)",
     run: () => void newBoard(),
   },
+  ...CONVERT_KINDS.map(({ kind, label }) => ({
+    id: `convert-${kind}`,
+    label: `Convert this file to a ${label.toLowerCase()}`,
+    run: () => convertOpenFile(kind),
+  })),
   { id: "new-base", label: "New base (database view)", run: () => void newBase() },
   {
     id: "version-history",

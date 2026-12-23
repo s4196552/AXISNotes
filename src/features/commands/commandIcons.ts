@@ -1,4 +1,5 @@
 import {
+  ArrowLeftRight,
   Bot,
   Maximize2,
   Bold,
@@ -92,6 +93,10 @@ export const COMMAND_ICONS: Record<string, LucideIcon> = {
   "stop-timer": Square,
   "new-grid": Sheet,
   "new-canvas": Shapes,
+  "convert-markdown": ArrowLeftRight,
+  "convert-grid": ArrowLeftRight,
+  "convert-canvas": ArrowLeftRight,
+  "convert-board": ArrowLeftRight,
   daily: CalendarDays,
   search: Search,
   graph: Waypoints,

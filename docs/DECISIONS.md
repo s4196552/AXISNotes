@@ -1551,3 +1551,10 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **Block widgets may not have vertical margins** in `.cm-content`. CodeMirror measures an element without its margins, so each one shifts every click below it. Use padding on the block's outer element.
 - **A click below the text adds a temporary line.** It is not saved, not an undo step, and is removed if left empty (`noteText` is what gets written to disk).
 - **The file tree keeps its pointer-based dragging** (the Windows webview swallows HTML drag and drop) and, outside the tree, sends the element under the pointer the drag events it already handles (`treeDrop.ts`).
+
+## 2026-12-23 — Converting between notes, grids, canvases and boards (T-351)
+
+- **A conversion always makes a new file.** The original is never changed, because no kind can hold everything the others do. What is left out is counted and shown.
+- **Two in-between forms instead of twelve converters:** a flow of blocks (notes, grids) and a board (anything with positions). Each kind has one reader and one writer.
+- **The new file keeps the original's AI access** (rule and allowed models), set before its content is written, as do pictures saved out of a canvas into another folder. A rule is only added where the new place is looser, since a file's own rule replaces its folder's.
+- **Canvas `customData` marks** `axisTable` (the boxes of a converted table) and `axisImage` (the vault path a picture came from) let a canvas convert back. Other apps ignore them.
