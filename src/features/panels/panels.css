@@ -72,6 +72,15 @@
     display: inline;
   }
 }
+/* Too narrow for a name: icons only, so the Add panel button stays inside (T-357). */
+@container right-tabs (max-width: 250px) {
+  .sidebar-right-tabs [role="tab"][aria-selected="true"] {
+    padding: 0 6px;
+  }
+  .sidebar-right-tabs [role="tab"] > span {
+    display: none;
+  }
+}
 .sidebar-right .sidebar-tabs [aria-selected="true"] {
   color: var(--accent);
   background: var(--bg-active);

@@ -229,7 +229,9 @@ describe("Sidebar AI chat", () => {
     await expect($("h1")).toHaveText("Energy page");
     // The chat is zoomed by now, and the Linux driver misses in a zoomed frame. A real press
     // in an answer is in skill-destinations.
-    await browser.execute(() => document.querySelector("button")!.click());
+    if (process.platform === "linux")
+      await browser.execute(() => document.querySelector("button")!.click());
+    else await $("button").click();
     await expect($("button")).toHaveText("Correct!");
     expect(
       await browser.execute(() => {

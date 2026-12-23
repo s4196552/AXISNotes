@@ -57,28 +57,30 @@ function structure(state: EditorState): Structure {
   let fence: { marker: string; depth: number } | null = null;
   let comment = false;
   let start = 1;
+  // Read in one go: this runs on every edit, and looking up each line of a long note is slow.
+  const lines = [...doc.iterLines()];
+  const textOf = (n: number) => lines[n - 1]!;
   if (
-    doc
-      .line(1)
-      .text.replace(/^\uFEFF/, "")
+    textOf(1)
+      .replace(/^\uFEFF/, "")
       .trimEnd() === "---"
   ) {
     start = doc.lines + 1;
     for (let n = 2; n <= doc.lines; n++) {
-      if (/^(---|\.\.\.)[ \t]*$/.test(doc.line(n).text)) {
+      if (/^(---|\.\.\.)[ \t]*$/.test(textOf(n))) {
         start = n + 1;
         break;
       }
     }
   }
   const finish = (heading: HeadingSection, last: number) => {
-    while (last > heading.first && !doc.line(last).text.trim()) last--;
+    while (last > heading.first && !textOf(last).trim()) last--;
     heading.last = Math.max(last, doc.lineAt(heading.to).number);
     heading.bodyTo = doc.line(heading.last).to;
   };
   for (let n = start; n <= doc.lines; n++) {
-    const line = doc.line(n);
-    let unquoted = line.text;
+    const text = textOf(n);
+    let unquoted = text;
     let depth = 0;
     while (/^ {0,3}>[ \t]?/.test(unquoted)) {
       unquoted = unquoted.replace(/^ {0,3}>[ \t]?/, "");
@@ -100,11 +102,11 @@ function structure(state: EditorState): Structure {
       continue;
     }
     if (comment) {
-      if (line.text.includes("-->")) comment = false;
+      if (text.includes("-->")) comment = false;
       continue;
     }
-    if (/^ {0,3}<!--/.test(line.text)) {
-      comment = !line.text.includes("-->");
+    if (/^ {0,3}<!--/.test(text)) {
+      comment = !text.includes("-->");
       continue;
     }
     if (f && !(f[1]![0] === "`" && f[2]!.includes("`"))) {
@@ -113,39 +115,40 @@ function structure(state: EditorState): Structure {
       continue;
     }
     structural.add(n);
-    const toggle = TOGGLE_HEAD.exec(line.text);
-    const atx = ATX.exec(line.text);
+    const toggle = TOGGLE_HEAD.exec(text);
+    const atx = ATX.exec(text);
     let first = n;
     let level = toggle?.[1] ? Number(toggle[1]) : atx?.[1]!.length;
-    let title = toggle?.[1] ? line.text.slice(toggle[0].length) : (atx?.[2] ?? "");
+    let title = toggle?.[1] ? text.slice(toggle[0].length) : (atx?.[2] ?? "");
     if (
       !level &&
-      /^ {0,3}(=+|-+)[ \t]*$/.test(line.text) &&
+      /^ {0,3}(=+|-+)[ \t]*$/.test(text) &&
       n > start &&
       structural.has(n - 1) &&
-      paragraph(doc.line(n - 1).text)
+      paragraph(textOf(n - 1))
     ) {
       first = n - 1;
       while (
         first > start &&
         structural.has(first - 1) &&
-        paragraph(doc.line(first - 1).text) &&
+        paragraph(textOf(first - 1)) &&
         !byLine.has(first - 1)
       )
         first--;
-      level = line.text.trimStart()[0] === "=" ? 1 : 2;
+      level = text.trimStart()[0] === "=" ? 1 : 2;
       title = state.sliceDoc(doc.line(first).from, doc.line(n - 1).to).replace(/\n/g, " ");
     }
     if (!level) continue;
     while (stack.length && stack[stack.length - 1]!.level >= level) finish(stack.pop()!, first - 1);
+    const { to } = doc.line(n);
     const heading: HeadingSection = {
       kind: toggle?.[1] ? "toggle" : "markdown",
       first,
       last: n,
       level,
       from: doc.line(first).from,
-      to: line.to,
-      bodyTo: line.to,
+      to,
+      bodyTo: to,
       title: title.replace(/[ \t]+#+[ \t]*$/, "").trim(),
     };
     headings.push(heading);
@@ -156,14 +159,12 @@ function structure(state: EditorState): Structure {
   while (stack.length) finish(stack.pop()!, doc.lines);
   // Callouts and toggles alike end at the next callout's title, so every reader agrees.
   const callouts: CalloutBlock[] = [];
-  const calloutHead = (n: number) =>
-    structural.has(n) ? CALLOUT_HEAD.exec(doc.line(n).text) : null;
+  const calloutHead = (n: number) => (structural.has(n) ? CALLOUT_HEAD.exec(textOf(n)) : null);
   for (let n = start; n <= doc.lines; n++) {
     const head = calloutHead(n);
     if (!head) continue;
     let last = n;
-    while (last < doc.lines && doc.line(last + 1).text.startsWith(">") && !calloutHead(last + 1))
-      last++;
+    while (last < doc.lines && textOf(last + 1).startsWith(">") && !calloutHead(last + 1)) last++;
     callouts.push({ first: n, last, head });
     n = last;
   }

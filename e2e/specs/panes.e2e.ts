@@ -17,7 +17,8 @@ async function chooseTheme(theme: string, liquid = false) {
   await $('button[aria-label="Settings"]').click();
   await $(`label[data-theme-id="${theme}"]`).click();
   await browser.waitUntil(() => config().theme === theme);
-  if (theme === "axis:translucent") {
+  // The window is see-through on Windows only; the slider is off elsewhere.
+  if (theme === "axis:translucent" && process.platform === "win32") {
     await browser.execute(() =>
       document.querySelector<HTMLInputElement>('input[aria-label="Window effect"]')!.focus(),
     );
@@ -107,9 +108,11 @@ describe("Rounded modular panes (T-128)", () => {
       expect(config().appearance).toEqual(preferences);
       await screenshot(theme.replace("axis:", ""));
     }
-    await chooseTheme("axis:translucent", true);
-    await paneLayout();
-    await screenshot("liquid");
+    if (process.platform === "win32") {
+      await chooseTheme("axis:translucent", true);
+      await paneLayout();
+      await screenshot("liquid");
+    }
     await chooseTheme("axis:translucent");
     await chooseTheme("dark");
     expect(config().appearance).toEqual(preferences);

@@ -67,7 +67,7 @@ export async function ctrlWheelAt(at: { x: number; y: number }, deltaY: number) 
     return;
   }
   await browser.performActions([
-    { type: "key", id: "zoom-key", actions: [{ type: "keyDown", value: Key.Ctrl }] },
+    { type: "key", id: "zoom-key", actions: [{ type: "keyDown", value: "\uE009" /* Ctrl */ }] },
   ]);
   try {
     await browser.performActions([

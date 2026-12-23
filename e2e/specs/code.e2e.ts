@@ -27,11 +27,15 @@ describe("Code syntax and commands (T-135)", () => {
     await option.click();
     // The cursor waits after the opening fence for the language.
     await browser.keys("python");
+    await browser.pause(300); // for suggestions, if any, so Escape closes them
     await browser.keys("Escape");
     await browser.keys("Enter");
     await browser.keys('print("hello")');
-    await browser.waitUntil(() =>
-      fs.readFileSync(file, "utf8").includes('```python\nprint("hello")\n```'),
-    );
+    const added = () => fs.readFileSync(file, "utf8").slice(text.length);
+    await browser
+      .waitUntil(() => added().includes('```python\nprint("hello")\n```'))
+      .catch(() => {
+        throw new Error(`added ${JSON.stringify(added())}`);
+      });
   });
 });

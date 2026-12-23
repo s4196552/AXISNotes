@@ -17,6 +17,7 @@ describe("Emoji command", () => {
     const menu = $(".cm-tooltip-autocomplete");
     await menu.waitForDisplayed();
     await browser.keys("rocket");
+    await browser.pause(200); // completions ignore a choice for a moment after they change
     await menu.$(".cm-completionLabel*=rocket").click();
     await browser.waitUntil(() => fs.readFileSync(note, "utf8") === "🚀");
 

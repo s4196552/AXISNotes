@@ -136,6 +136,7 @@ describe("Obsidian tables and image layout on the real app (T-125)", () => {
             ),
           };
         });
+      await $(".shell.compact").waitForExist(); // the side panels are out of the way
       await browser.waitUntil(async () => (await measure()).scrolls);
       expect(await measure()).toEqual({
         contained: true,
