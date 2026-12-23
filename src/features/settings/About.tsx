@@ -21,7 +21,7 @@ export function About() {
       <h3>Where your things are</h3>
       <ul>
         <li>
-          <strong>Notes, grids and canvases:</strong> plain files in your vault
+          <strong>Notes, grids, canvases and freeforms:</strong> plain files in your vault
           {vault && (
             <>
               {" "}

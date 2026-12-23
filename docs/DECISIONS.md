@@ -1565,3 +1565,13 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **One family:** a line shape with one or two solid parts, and a different outline each, so they can be told apart at 12 px without colour.
 - **One source:** `src/features/icons/fileIcons.ts`. The file tree, tabs, menus, quick switcher, favorites, dashboard and graph all read it; tabs used to show different icons from the tree.
 - **The graph paints icons as images**, where `currentColor` is black, so it sets the image's own colour.
+
+## 2026-12-23 — Boards are called freeforms, and draw only what is seen (T-354)
+
+- **Only the name people read changed.** The `.axboard` extension, `"type": "axboard"`, the `board` kind and the command ids (`new-board`, `convert-board`) stay, so existing files, hotkeys and quick commands keep working.
+- **Layers instead of one big render.** Cells and items are separate memoized layers that change only when the view passes an 8-cell block; hovering, dragging and scrolling move a layer without rendering it. Long tables draw only their visible rows and columns.
+- **Below 40% zoom, text is painted on one canvas.** It is too small to read, and thousands of elements were what made zooming out slow. A press there finds its text by an estimate of the text's width.
+- **A press on text picks the cell the text is in**, also where it runs over the cells beside it.
+- **Dropped text never covers other text or items:** it settles in the first free row below. A table that grows moves what is below (or right of) it.
+- **Copied items** use the clipboard type `application/x-axis-freeform` next to plain text, so other apps still get text.
+- **Ctrl + wheel zooms a view's content only.** Titles, properties, toolbars and filter rows undo the main view's zoom in CSS (`app.css`, one list); a new view's header row belongs in that list. Freeforms, like canvases and graphs, have their own zoom and ignore it.

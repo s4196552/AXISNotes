@@ -48,13 +48,13 @@ describe("Converting files on a real vault", () => {
     expect(read("School/Cells.md")).toBe(before);
   });
 
-  it("makes a grid and a board from it, and the same note back from the board", async () => {
+  it("makes a grid and a freeform from it, and the same note back from the freeform", async () => {
     await convert("School/Cells.md", "Grid");
     const grid = JSON.parse(await made("School/Cells.axgrid")) as { cells: Record<string, string> };
     expect(grid.cells.A1).toBe("Cells");
     await expect($('[data-addr="A1"]')).toHaveText("Cells");
 
-    await convert("School/Cells.md", "Board");
+    await convert("School/Cells.md", "Freeform");
     await made("School/Cells.axboard");
     await convert("School/Cells.axboard", "Note");
     const back = await made("School/Cells 1.md");

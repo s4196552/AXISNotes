@@ -306,7 +306,7 @@ registerCommands([
   { id: "new-canvas", label: "New canvas (whiteboard)", run: () => void newCanvas() },
   {
     id: "new-board",
-    label: "New board (buttons, images and tables on invisible cells)",
+    label: "New freeform (a board of text, buttons, images and tables)",
     run: () => void newBoard(),
   },
   ...CONVERT_KINDS.map(({ kind, label }) => ({
@@ -320,9 +320,10 @@ registerCommands([
     label: "Show version history",
     run: () => {
       const path = useAppStore.getState().activePath;
-      if (path && /\.(md|axgrid|axcanvas)$/i.test(path))
+      if (path && /\.(md|axgrid|axcanvas|axboard)$/i.test(path))
         useUi.getState().open({ kind: "history", path });
-      else useAppStore.getState().notify("Open a note, grid or canvas to see its history.");
+      else
+        useAppStore.getState().notify("Open a note, grid, canvas or freeform to see its history.");
     },
   },
   {

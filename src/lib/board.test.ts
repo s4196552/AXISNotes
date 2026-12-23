@@ -1,16 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
+  addAll,
   addItem,
   boardText,
   cellName,
+  changeTable,
+  clearDrop,
   clearRect,
+  clipAt,
+  contentBounds,
+  copyClip,
+  deleteRect,
   emptyBoard,
+  freeSpot,
+  indexCells,
   insertTableCol,
   insertTableRow,
   itemAt,
-  newTable,
+  MAX_SPAN,
+  moveRect,
   NewerBoardError,
+  newTable,
   parseBoard,
+  parseClip,
   parseTsv,
   pasteRows,
   rectOf,
@@ -21,8 +33,10 @@ import {
   setCell,
   setTableCell,
   setTableColWidth,
+  shownCells,
   tableColAt,
   tableColLeft,
+  textOver,
   type Board,
   type ButtonItem,
 } from "./board";
@@ -181,5 +195,91 @@ describe("helpers", () => {
     b = addItem(b, button({ label: "Go" }));
     b = addItem(b, setTableCell(newTable({ c: 0, r: 5 }, 1, 1), 0, 0, "in table"));
     expect(boardText(b).split("\n")).toEqual(["cell", "Go", "in table"]);
+  });
+});
+
+describe("moving things about (T-354)", () => {
+  const at = (cells: Record<string, string>, ...items: ReturnType<typeof button>[]) => ({
+    cells,
+    items,
+  });
+  const area = rectOf({ c: 0, r: 0 }, { c: 1, r: 1 });
+
+  it("moves or copies text and the items wholly inside", () => {
+    const inside = button({ id: "in", c: 0, r: 1, w: 2, h: 1 });
+    const half = button({ id: "half", c: 1, r: 0, w: 3, h: 1 });
+    const b = at({ "0,0": "a", "5,5": "far" }, inside, half);
+    const moved = moveRect(b, area, 3, 4);
+    expect(moved.cells).toEqual({ "3,4": "a", "5,5": "far" });
+    expect(moved.items.map((i) => [i.id, i.c, i.r])).toEqual([
+      ["in", 3, 5],
+      ["half", 1, 0],
+    ]);
+    const copied = moveRect(b, area, 3, 4, true);
+    expect(copied.cells).toEqual({ "0,0": "a", "3,4": "a", "5,5": "far" });
+    expect(copied.items).toHaveLength(3);
+    expect(new Set(copied.items.map((i) => i.id)).size).toBe(3);
+  });
+
+  it("settles below text and items instead of covering them", () => {
+    const b = at({ "0,0": "a", "4,0": "b" }, button({ id: "x", c: 3, r: 1, w: 4, h: 1 }));
+    const one = rectOf({ c: 0, r: 0 }, { c: 0, r: 0 });
+    expect(clearDrop(b, one, 4, 0)).toBe(2); // on "b", then on the button, then free
+    expect(clearDrop(b, one, 8, 0)).toBe(0);
+    expect(clearDrop(b, one, 0, 0)).toBe(0); // its own place
+  });
+
+  it("clears an area, and finds room for something new", () => {
+    const b = at({ "0,0": "a", "3,3": "c" }, button({ id: "in", c: 0, r: 1, w: 2, h: 1 }));
+    expect(deleteRect(b, area)).toEqual({ cells: { "3,3": "c" }, items: [] });
+    expect(freeSpot(b, { c: 0, r: 0 }, 2, 1)).toEqual({ c: 0, r: 2 });
+    expect(freeSpot(b, { c: 9, r: 9 }, 2, 1)).toEqual({ c: 9, r: 9 });
+  });
+
+  it("finds the edges of everything", () => {
+    expect(contentBounds(emptyBoard())).toBeNull();
+    const b = at({ "-2,1": "a" }, button({ id: "x", c: 3, r: 4, w: 4, h: 2 }));
+    expect(contentBounds(b)).toEqual({ c0: -2, r0: 1, c1: 6, r1: 5 });
+  });
+
+  it("carries text and items through the clipboard, with new ids", () => {
+    const b = at({ "0,0": "a" }, button({ id: "in", c: 0, r: 1, w: 2, h: 1 }));
+    const clip = parseClip(JSON.stringify(copyClip(b, area)))!;
+    const pasted = addAll(b, clipAt(clip, { c: 10, r: 10 }));
+    expect(pasted.cells).toEqual({ "0,0": "a", "10,10": "a" });
+    expect(pasted.items[1]).toMatchObject({ c: 10, r: 11 });
+    expect(pasted.items[1]!.id).not.toBe("in");
+    expect(parseClip("not json")).toBeNull();
+  });
+
+  it("knows which text is over a cell, and how far text may run", () => {
+    const index = indexCells({ "0,0": "a long line of text", "6,0": "stop", "0,3": "x" });
+    expect(textOver(index, { c: 3, r: 0 })).toEqual({ c: 0, r: 0 });
+    expect(textOver(index, { c: 6, r: 0 })).toEqual({ c: 6, r: 0 });
+    expect(textOver(index, { c: 3, r: 3 })).toBeNull();
+    expect(textOver(index, { c: 0, r: 1 })).toBeNull();
+    const shown = shownCells(index, [button({ id: "b", c: 4, r: 0, w: 1, h: 1 })], {
+      c0: 0,
+      r0: 0,
+      c1: 9,
+      r1: 1,
+    });
+    expect(shown.map(({ c, r, span }) => [c, r, span])).toEqual([
+      [0, 0, 4], // stops at the button
+      [6, 0, MAX_SPAN],
+    ]);
+  });
+
+  it("makes room when a table grows, and only when it has to", () => {
+    const t = { ...newTable({ c: 0, r: 0 }, 2, 2), id: "t" };
+    const b = { cells: { "0,2": "under", "0,4": "lower", "20,2": "beside" }, items: [t] };
+    const grown = changeTable(b, "t", (x) => insertTableRow(x, 2));
+    expect(grown.cells).toEqual({ "0,3": "under", "0,5": "lower", "20,2": "beside" });
+    const free = { cells: { "0,4": "lower" }, items: [t] };
+    expect(changeTable(free, "t", (x) => insertTableRow(x, 2)).cells).toEqual({ "0,4": "lower" });
+    const right = changeTable({ cells: { "8,1": "r" }, items: [t] }, "t", (x) =>
+      insertTableCol(x, 2),
+    );
+    expect(right.cells).toEqual({ "12,1": "r" });
   });
 });

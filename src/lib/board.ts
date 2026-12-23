@@ -1,4 +1,4 @@
-// The `.axboard` file format (T-345): an endless sheet of square cells with no visible
+// The `.axboard` file format (T-345), shown as "Freeform" since T-354: an endless sheet of square cells with no visible
 // lines. Any cell holds Markdown text, like a spreadsheet cell; buttons, images and tables
 // sit on top, snapped to the cells. Cells and items use whole-cell coordinates that may be
 // negative: the board goes on in every direction.
@@ -281,6 +281,10 @@ export function rectToTsv(board: Board, x: Rect): string {
   return lines.join("\n");
 }
 
+/** Rows of text as tab-separated text. */
+export const rowsToTsv = (rows: string[][]) =>
+  rows.map((row) => row.map(quoteTsv).join("\t")).join("\n");
+
 const quoteTsv = (s: string) => (/[\t\n"]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
 /** Tab-separated text as rows of cells (quoted cells may hold tabs and line breaks). */
@@ -376,6 +380,226 @@ export function itemAt(board: Board, p: Pos): BoardItem | undefined {
   return undefined;
 }
 
+/** The items lying wholly inside `x`. A single cell never picks up an item: it is a place to
+ *  type, not a selection of things. */
+export function itemsIn(board: Board, x: Rect): BoardItem[] {
+  if (x.c0 === x.c1 && x.r0 === x.r1) return [];
+  return board.items.filter((i) => isInside(i, x));
+}
+
+export const isInside = (i: BoardItem, x: Rect) =>
+  i.c >= x.c0 && i.r >= x.r0 && i.c + i.w - 1 <= x.c1 && i.r + i.h - 1 <= x.r1;
+
+/** Move (or copy) the text and items in `x` by whole cells. Text already at the new place is
+ *  replaced where text lands on it. */
+export function moveRect(board: Board, x: Rect, dc: number, dr: number, copy = false): Board {
+  if (!dc && !dr) return board;
+  const moved: [string, string][] = [];
+  const cells: Record<string, string> = {};
+  for (const [k, v] of Object.entries(board.cells)) {
+    const p = parseKey(k)!;
+    const inside = inRect(p, x);
+    if (inside) moved.push([key(p.c + dc, p.r + dr), v]);
+    if (!inside || copy) cells[k] = v;
+  }
+  for (const [k, v] of moved) cells[k] = v;
+  const picked = new Set(itemsIn(board, x));
+  if (!moved.length && !picked.size) return board;
+  const shift = (i: BoardItem): BoardItem => ({ ...i, c: i.c + dc, r: i.r + dr });
+  const items = copy
+    ? [...board.items, ...[...picked].map((i) => ({ ...shift(i), id: newId() }))]
+    : board.items.map((i) => (picked.has(i) ? shift(i) : i));
+  return { cells, items };
+}
+
+/** How far down to move the text and items in `x` by about (`dc`, `dr`) so that no text lands
+ *  on other text or under an item: `dr` or a few rows more, or null when there's no room near. */
+export function clearDrop(board: Board, x: Rect, dc: number, dr: number, copy = false) {
+  const from = Object.keys(board.cells)
+    .map((k) => parseKey(k)!)
+    .filter((p) => inRect(p, x));
+  const moved = copy ? [] : itemsIn(board, x);
+  const items = board.items.filter((i) => !moved.includes(i));
+  const blocked = (c: number, r: number) =>
+    (board.cells[key(c, r)] !== undefined && (copy || !inRect({ c, r }, x))) ||
+    items.some((i) => c >= i.c && c < i.c + i.w && r >= i.r && r < i.r + i.h);
+  for (let y = dr; y <= dr + 20; y++) if (!from.some((p) => blocked(p.c + dc, p.r + y))) return y;
+  return null;
+}
+
+/** Clear the text in `x` and remove the items wholly inside it. */
+export function deleteRect(board: Board, x: Rect): Board {
+  const next = clearRect(board, x);
+  const picked = new Set(itemsIn(board, x));
+  return picked.size ? { ...next, items: next.items.filter((i) => !picked.has(i)) } : next;
+}
+
+/** About how many cells wide a text is drawn. */
+const textWidth = (text: string) =>
+  Math.max(1, Math.ceil((Math.max(...text.split("\n").map((l) => l.length)) * 7.5 + 12) / CELL));
+
+/** Everything on the board, or null when it is empty. `drawn` counts text at about its drawn
+ *  size, else as the one cell that holds it. */
+export function contentBounds(board: Board, drawn = false): Rect | null {
+  let out: Rect | null = null;
+  const add = (c: number, r: number, w: number, h: number) => {
+    out = out
+      ? {
+          c0: Math.min(out.c0, c),
+          r0: Math.min(out.r0, r),
+          c1: Math.max(out.c1, c + w - 1),
+          r1: Math.max(out.r1, r + h - 1),
+        }
+      : { c0: c, r0: r, c1: c + w - 1, r1: r + h - 1 };
+  };
+  for (const [k, text] of Object.entries(board.cells)) {
+    const p = parseKey(k)!;
+    if (drawn) add(p.c, p.r, Math.min(40, textWidth(text)), text.split("\n").length);
+    else add(p.c, p.r, 1, 1);
+  }
+  for (const i of board.items) add(i.c, i.r, i.w, i.h);
+  return out;
+}
+
+/** The nearest place at or below `at` where `w`×`h` cells hold nothing. */
+export function freeSpot(board: Board, at: Pos, w: number, h: number): Pos {
+  const taken = (r: number) => {
+    const x = { c0: at.c, r0: r, c1: at.c + w - 1, r1: r + h - 1 };
+    if (board.items.some((i) => i.c <= x.c1 && i.c + i.w > x.c0 && i.r <= x.r1 && i.r + i.h > x.r0))
+      return true;
+    for (let y = x.r0; y <= x.r1; y++)
+      for (let c = x.c0; c <= x.c1; c++) if (board.cells[key(c, y)] !== undefined) return true;
+    return false;
+  };
+  for (let r = at.r; r < at.r + 500; r++) if (!taken(r)) return { c: at.c, r };
+  return at;
+}
+
+// ---- Copying parts of a board ----
+
+/** Copied text and items, placed from their own top-left corner (0,0). */
+export interface Clip extends Board {
+  w: number;
+  h: number;
+}
+
+const placed = (board: Board, dc: number, dr: number): Board => ({
+  cells: Object.fromEntries(
+    Object.entries(board.cells).map(([k, v]) => {
+      const p = parseKey(k)!;
+      return [key(p.c + dc, p.r + dr), v];
+    }),
+  ),
+  items: board.items.map((i) => ({ ...i, c: i.c + dc, r: i.r + dr })),
+});
+
+/** What is in `x`, or one item. */
+export function copyClip(board: Board, from: Rect | BoardItem): Clip {
+  if ("kind" in from)
+    return { ...placed({ cells: {}, items: [from] }, -from.c, -from.r), w: from.w, h: from.h };
+  const cells = Object.fromEntries(
+    Object.entries(board.cells).filter(([k]) => inRect(parseKey(k)!, from)),
+  );
+  return {
+    ...placed({ cells, items: itemsIn(board, from) }, -from.c0, -from.r0),
+    w: from.c1 - from.c0 + 1,
+    h: from.r1 - from.r0 + 1,
+  };
+}
+
+/** A clip from its JSON, checked like a file; null when it isn't one. */
+export function parseClip(text: string): Clip | null {
+  try {
+    const board = parseBoard(text);
+    const o = JSON.parse(text) as { w?: unknown; h?: unknown };
+    return { ...board, w: Math.max(1, int(o.w, 1)), h: Math.max(1, int(o.h, 1)) };
+  } catch {
+    return null;
+  }
+}
+
+/** The clip's contents with its corner at `at`, its items under new ids. */
+export function clipAt(clip: Clip, at: Pos): Board {
+  const b = placed(clip, at.c, at.r);
+  return { cells: b.cells, items: b.items.map((i) => ({ ...i, id: newId() })) };
+}
+
+export const addAll = (board: Board, more: Board): Board => ({
+  cells: { ...board.cells, ...more.cells },
+  items: [...board.items, ...more.items],
+});
+
+// ---- Finding what is on screen ----
+
+/** Cell text by row, left to right, so drawing looks only at the rows on screen. */
+export interface CellIndex {
+  rows: Map<number, { c: number; text: string }[]>;
+  /** Cells of several lines, which reach into the rows below them. */
+  tall: { c: number; r: number; lines: number; text: string }[];
+}
+
+export function indexCells(cells: Board["cells"]): CellIndex {
+  const rows: CellIndex["rows"] = new Map();
+  const tall: CellIndex["tall"] = [];
+  for (const k in cells) {
+    const text = cells[k]!;
+    const comma = k.indexOf(",");
+    const c = Number(k.slice(0, comma));
+    const r = Number(k.slice(comma + 1));
+    const row = rows.get(r);
+    if (row) row.push({ c, text });
+    else rows.set(r, [{ c, text }]);
+    if (text.includes("\n")) tall.push({ c, r, lines: text.split("\n").length, text });
+  }
+  for (const row of rows.values()) row.sort((a, b) => a.c - b.c);
+  return { rows, tall };
+}
+
+export interface ShownCell extends Pos {
+  text: string;
+  /** Cells its text may run over: up to the next filled cell or item, like a spreadsheet. */
+  span: number;
+}
+
+/** How far text runs into empty cells on its right. */
+export const MAX_SPAN = 40;
+
+/** The filled cell whose text is drawn over cell `p` (its own or one further left), by an
+ *  estimate of the text's width. */
+export function textOver(index: CellIndex, p: Pos): Pos | null {
+  const row = index.rows.get(p.r);
+  let i = (row?.length ?? 0) - 1;
+  while (i >= 0 && row![i]!.c > p.c) i--;
+  if (i < 0) return null;
+  const { c, text } = row![i]!;
+  return p.c < c + Math.min(MAX_SPAN, textWidth(text)) ? { c, r: p.r } : null;
+}
+
+/** The cells whose text can be seen in `v`. */
+export function shownCells(index: CellIndex, items: BoardItem[], v: Rect): ShownCell[] {
+  const out: ShownCell[] = [];
+  const near = items.filter((i) => i.r <= v.r1 && i.r + i.h > v.r0 && i.c + i.w > v.c0 - MAX_SPAN);
+  const spanOf = (row: { c: number }[], i: number, r: number) => {
+    const { c } = row[i]!;
+    let end = c + MAX_SPAN;
+    const next = row[i + 1];
+    if (next) end = Math.min(end, next.c);
+    for (const it of near)
+      if (r >= it.r && r < it.r + it.h && it.c + it.w > c + 1) end = Math.min(end, it.c);
+    return Math.max(1, end - c);
+  };
+  for (let r = v.r0; r <= v.r1; r++) {
+    const row = index.rows.get(r);
+    row?.forEach(({ c, text }, i) => {
+      if (c <= v.c1 && c > v.c0 - MAX_SPAN) out.push({ c, r, text, span: spanOf(row, i, r) });
+    });
+  }
+  for (const t of index.tall)
+    if (t.r < v.r0 && t.r + t.lines > v.r0 && t.c <= v.c1 && t.c > v.c0 - MAX_SPAN)
+      out.push({ c: t.c, r: t.r, text: t.text, span: MAX_SPAN });
+  return out;
+}
+
 // ---- Tables ----
 
 export function newTable(at: Pos, cols = 3, rows = 3): TableItem {
@@ -454,6 +678,43 @@ export function setTableColWidth(t: TableItem, col: number, width: number): Tabl
     t.widths.map((v, i) => (i === col ? w : v)),
     t.cells,
   );
+}
+
+/** Change a table. When it grows over something, what is below it (or right of it) moves out
+ *  of the way instead of ending up underneath. */
+export function changeTable(board: Board, id: string, fn: (t: TableItem) => TableItem): Board {
+  const t = board.items.find((i) => i.id === id);
+  if (t?.kind !== "table") return board;
+  const next = fn(t);
+  let b = board;
+  if (next.h > t.h) b = makeRoom(b, t, "r", next.h - t.h);
+  if (next.w > t.w) b = makeRoom(b, { ...t, h: next.h }, "c", next.w - t.w);
+  return updateItem(b, id, next);
+}
+
+/** Move what is past `t`'s bottom ("r") or right ("c") edge on by `n` cells, if the first
+ *  `n` cells there hold anything. */
+function makeRoom(board: Board, t: TableItem, axis: "r" | "c", n: number): Board {
+  const down = axis === "r";
+  const edge = down ? t.r + t.h : t.c + t.w;
+  const beside = (c: number, r: number, w: number, h: number) =>
+    down ? c < t.c + t.w && c + w > t.c : r < t.r + t.h && r + h > t.r;
+  const cells = Object.entries(board.cells).map(([k, text]) => ({ k, p: parseKey(k)!, text }));
+  const cellPast = (p: Pos) => p[axis] >= edge && beside(p.c, p.r, 1, 1);
+  const itemPast = (i: BoardItem) => i.id !== t.id && i[axis] >= edge && beside(i.c, i.r, i.w, i.h);
+  const taken =
+    cells.some(({ p }) => cellPast(p) && p[axis] < edge + n) ||
+    board.items.some((i) => itemPast(i) && i[axis] < edge + n);
+  if (!taken) return board;
+  return {
+    cells: Object.fromEntries(
+      cells.map(({ k, p, text }) => [
+        cellPast(p) ? key(p.c + (down ? 0 : n), p.r + (down ? n : 0)) : k,
+        text,
+      ]),
+    ),
+    items: board.items.map((i) => (itemPast(i) ? { ...i, [axis]: i[axis] + n } : i)),
+  };
 }
 
 /** The column whose cells cover board column offset `dc` from the table's left edge. */

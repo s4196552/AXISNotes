@@ -1,10 +1,11 @@
-/* Boards (T-345): an endless sheet of invisible square cells. */
+/* Freeform (T-345, called boards until T-354): an endless sheet of invisible square cells. */
 
 .board-view {
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  container: board / inline-size;
 }
 
 .board-header {
@@ -17,7 +18,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 2px;
-  padding: 4px 16px;
+  padding: 4px 16px 8px;
 }
 .board-tool {
   margin-left: 0;
@@ -55,14 +56,19 @@
   cursor: pointer;
 }
 
-.board-bar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 4px 16px 8px;
+/* In a narrow pane the "add" buttons are only their icons. */
+@container board (max-width: 720px) {
+  .board-tool.with-text {
+    width: var(--header-btn);
+    padding: 0;
+    justify-content: center;
+  }
+  .board-tool.with-text span {
+    display: none;
+  }
 }
 .board-addr {
-  min-width: 72px;
+  min-width: 56px;
   padding: 3px 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -72,30 +78,58 @@
   white-space: nowrap;
 }
 .board-bar-input {
-  flex: 1;
+  flex: 1 1 140px;
+  min-width: 0;
+  margin-left: 6px;
   font-family: var(--font-mono);
   font-size: 13px;
+}
+
+/* The sheet with its floating view tools (zoom and the rest). */
+.board-stage {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  border-top: 1px solid var(--border);
+}
+.board-view-tools {
+  position: absolute;
+  z-index: 15;
+  left: 12px;
+  bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  box-shadow: var(--shadow-pop);
 }
 
 /* The board itself: clipped, with the plane moved and scaled inside it. */
 .board-body {
   position: relative;
   flex: 1;
-  min-height: 0;
+  min-width: 0;
   overflow: hidden;
   outline: none;
-  cursor: cell;
+  cursor: default;
   touch-action: none;
   user-select: none;
-  border-top: 1px solid var(--border);
 }
-.board-body.panning {
-  cursor: grab;
+.board-body.panning,
+.board-body.panning * {
+  cursor: grab !important;
 }
-.board-body.panning:active {
-  cursor: grabbing;
+.board-body.panning:active,
+.board-body.panning:active *,
+.board-body.in-drag,
+.board-body.in-drag * {
+  cursor: grabbing !important;
 }
-/* Cell lines are invisible; this optional guide shows them while arranging items. */
+/* Cell lines are invisible; they show while something is dragged, or always if switched on. */
 .board-body.show-grid {
   background-image:
     linear-gradient(to right, color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1px),
@@ -111,6 +145,20 @@
   transform-origin: 0 0;
 }
 
+/* Text painted instead of drawn as elements, zoomed far out. */
+.board-far {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  font-family: var(--font-ui);
+  pointer-events: none;
+}
+.board-far-table {
+  height: 100%;
+  border: 2px solid color-mix(in srgb, var(--fg) 30%, transparent);
+}
+
 /* Cell text: one line high, running into empty cells on its right (like a spreadsheet),
    rendered as Markdown. */
 .board-cell {
@@ -121,6 +169,25 @@
   line-height: 32px;
   font-size: 14px;
   white-space: nowrap;
+  border-radius: 4px;
+}
+/* Pressing the text picks it, dragging moves it. */
+.board-body:not(.panning) .board-cell:hover {
+  background: color-mix(in srgb, var(--fg) 5%, transparent);
+}
+.board-cell.focused {
+  min-width: 32px;
+  cursor: move;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* Where a click would go. */
+.board-hover {
+  position: absolute;
+  display: none;
+  width: 32px;
+  height: 32px;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
   pointer-events: none;
 }
 .board-cell .answer-text,
@@ -132,6 +199,8 @@
 .board-cell .answer-text p,
 .board-table td .answer-text p {
   margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: pre;
 }
 .board-cell .answer-text .answer-h,
@@ -149,12 +218,17 @@
 .board-cell .answer-text pre {
   padding: 0 6px;
 }
-/* Links in cells stay clickable. */
-.board-cell a,
-.board-cell .inline-wikilink,
-.board-cell .inline-weblink,
-.board-cell input {
-  pointer-events: auto;
+/* A checkbox is ticked by pressing it (the board finds it by its place). */
+.board-cell input,
+.board-table td input {
+  pointer-events: none;
+}
+.board-cell .answer-task {
+  margin: 0;
+}
+.board-cell ul:has(> li > .answer-task) {
+  padding-left: 0;
+  list-style: none;
 }
 
 .board-range {
@@ -163,10 +237,56 @@
   pointer-events: none;
   z-index: 2;
 }
+.board-range.area {
+  border-radius: 4px;
+  box-shadow: 0 0 0 1px var(--accent);
+}
 .board-focus {
   position: absolute;
   box-shadow: inset 0 0 0 2px var(--accent);
-  border-radius: 2px;
+  border-radius: 4px;
+}
+.board-range.area .board-focus {
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+/* What is being dragged follows the pointer; the outline shows the cells it will snap to. */
+.board-lifted {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 6;
+  opacity: 0.85;
+  pointer-events: none;
+}
+.board-landing {
+  position: absolute;
+  z-index: 4;
+  border: 2px dashed var(--accent);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  pointer-events: none;
+}
+.board-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 24px;
+  color: var(--fg-muted);
+  font-size: 13px;
+  text-align: center;
+  pointer-events: none;
+}
+.board-empty strong {
+  color: var(--fg);
+  font-size: 16px;
+  font-weight: 600;
+}
+.board-empty span {
+  max-width: 380px;
 }
 
 .board-edit {
@@ -191,9 +311,27 @@
   outline: none;
   user-select: text;
 }
+/* A heading is typed at its size. */
+.board-edit.h1 {
+  font-size: 21px;
+  font-weight: 600;
+}
+.board-edit.h2 {
+  font-size: 18.2px;
+  font-weight: 600;
+}
+.board-edit.h3 {
+  font-size: 16.1px;
+  font-weight: 600;
+}
 .board-edit.in-table {
   position: static;
+  display: block;
   width: 100%;
+  height: 30px;
+  min-height: 0;
+  padding: 0;
+  line-height: 30px;
   box-shadow: none;
   background: transparent;
 }
@@ -208,14 +346,16 @@
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
+.board-item.picked {
+  outline: 2px solid color-mix(in srgb, var(--accent) 60%, transparent);
+  outline-offset: 1px;
+}
 .board-item.dragging {
   opacity: 0.85;
   z-index: 5;
 }
 .board-resize {
   position: absolute;
-  right: -6px;
-  bottom: -6px;
   width: 11px;
   height: 11px;
   border: 2px solid var(--accent);
@@ -223,8 +363,24 @@
   background: var(--bg);
   cursor: nwse-resize;
 }
+.board-resize:is(.nw, .ne) {
+  top: -6px;
+}
+.board-resize:is(.sw, .se) {
+  bottom: -6px;
+}
+.board-resize:is(.nw, .sw) {
+  left: -6px;
+}
+.board-resize:is(.ne, .se) {
+  right: -6px;
+}
+.board-resize:is(.ne, .sw) {
+  cursor: nesw-resize;
+}
 
 .board-button-face {
+  display: block;
   width: calc(100% - 4px);
   height: calc(100% - 4px);
   margin: 2px;
@@ -237,6 +393,7 @@
   font: inherit;
   font-size: 13.5px;
   font-weight: 600;
+  text-align: center;
   text-overflow: ellipsis;
   white-space: nowrap;
   cursor: pointer;
@@ -289,9 +446,6 @@
   text-align: center;
 }
 
-.board-table {
-  cursor: cell;
-}
 .board-table table {
   border-collapse: collapse;
   table-layout: fixed;
@@ -311,7 +465,12 @@
 .board-table table.lines td {
   border: 1px solid color-mix(in srgb, var(--fg) 22%, transparent);
 }
-.board-table table.header tr:first-child td {
+.board-table tr.board-table-gap td {
+  max-height: none;
+  padding: 0;
+  border: none;
+}
+.board-table table.header tr.first td {
   font-weight: 600;
   background: color-mix(in srgb, var(--fg) 5%, transparent);
 }
@@ -323,9 +482,9 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: -12px;
-  height: 10px;
-  border-radius: 4px 4px 0 0;
+  top: -14px;
+  height: 14px;
+  border-radius: 6px 6px 0 0;
   background: color-mix(in srgb, var(--accent) 35%, transparent);
   cursor: move;
   opacity: 0;
@@ -334,6 +493,42 @@
 .board-table:hover .board-table-grip,
 .board-table.selected .board-table-grip {
   opacity: 1;
+}
+
+.board-col-edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  cursor: col-resize;
+}
+.board-col-edge:hover {
+  background: linear-gradient(to right, transparent 3px, var(--accent) 3px 5px, transparent 5px);
+}
+.board-table-add {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--accent);
+}
+.board-table-add:hover {
+  background: color-mix(in srgb, var(--accent) 32%, transparent);
+}
+.board-table-add.bottom {
+  left: 0;
+  right: 0;
+  bottom: -18px;
+  height: 14px;
+}
+.board-table-add.right {
+  top: 0;
+  bottom: 0;
+  right: -18px;
+  width: 14px;
 }
 
 /* An item's settings, in screen space over the board. */

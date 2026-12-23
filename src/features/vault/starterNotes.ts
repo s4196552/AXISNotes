@@ -25,6 +25,8 @@ yours: open them in any editor, sync them however you like, and they still work.
 
 - **Grids** (spreadsheets with formulas) and **canvases** (an infinite whiteboard with
   note cards and pen input): Ctrl+P → "New grid" or "New canvas".
+- **Freeforms** (click anywhere and type; add buttons, images and tables): Ctrl+P →
+  "New freeform".
 - **Daily notes**: Ctrl+Shift+D, or the calendar on the right.
 - **Tasks** from every note: Ctrl+Shift+T. **Graph** of your links: Ctrl+G.
 

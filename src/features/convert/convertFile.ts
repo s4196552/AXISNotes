@@ -25,7 +25,7 @@ export const CONVERT_KINDS: { kind: ConvertKind; label: string; plural: string; 
   { kind: "markdown", label: "Note", plural: "notes", ext: ".md" },
   { kind: "grid", label: "Grid", plural: "grids", ext: GRID_EXT },
   { kind: "canvas", label: "Canvas", plural: "canvases", ext: CANVAS_EXT },
-  { kind: "board", label: "Board", plural: "boards", ext: BOARD_EXT },
+  { kind: "board", label: "Freeform", plural: "freeforms", ext: BOARD_EXT },
 ];
 
 /** The kind a file can be converted from, or null. */
@@ -244,7 +244,7 @@ export async function convertFiles(paths: string[], to: ConvertKind): Promise<vo
 export function convertOpenFile(to: ConvertKind) {
   const { activePath, mainView, notify } = useAppStore.getState();
   const from = mainView === "note" && activePath ? convertKind(activePath) : null;
-  if (!from) notify("Open a note, grid, canvas or board to convert it.");
+  if (!from) notify("Open a note, grid, canvas or freeform to convert it.");
   else if (from === to)
     notify(`This is already a ${CONVERT_KINDS.find((k) => k.kind === to)!.label.toLowerCase()}.`);
   else void convertFiles([activePath!], to);

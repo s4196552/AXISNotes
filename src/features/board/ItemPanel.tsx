@@ -7,6 +7,7 @@ import {
   BetweenVerticalEnd,
   BetweenVerticalStart,
   Columns3,
+  CopyPlus,
   Play,
   Rows3,
   Trash2,
@@ -44,6 +45,7 @@ interface Props {
   /** Replace the item (a table with rows or columns added or removed). */
   onReplace(next: BoardItem): void;
   onDelete(): void;
+  onDuplicate(): void;
   onFront(front: boolean): void;
   onRun?(): void;
   onClose(): void;
@@ -95,6 +97,14 @@ export function ItemPanel(props: Props) {
           onClick={() => props.onFront(false)}
         >
           <ArrowDownToLine size={14} />
+        </button>
+        <button
+          type="button"
+          title="Duplicate (Ctrl+D)"
+          aria-label="Duplicate"
+          onClick={props.onDuplicate}
+        >
+          <CopyPlus size={14} />
         </button>
         <span className="board-panel-gap" />
         <button type="button" className="danger" onClick={props.onDelete}>

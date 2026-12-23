@@ -116,7 +116,7 @@ export const useAreaZoom = create<AreaZoomState>((set, get) => {
  * Props for a part of the window that zooms on its own: its marker and, when zoomed,
  * `--area-zoom` with the CSS zoom. With `content`, the part itself keeps its size and look
  * and only `--area-zoom` is set; CSS zooms the content inside (the side panels, see
- * app.css). Places with their own zoom (the canvas, the graph) use it to undo the zoom.
+ * app.css). Places with their own zoom (the canvas, freeforms, the graph) use it to undo the zoom.
  */
 export function useAreaZoomProps(area: ZoomArea, { content = false } = {}) {
   const z = useAreaZoom((s) => s.areas[area] ?? 1);
@@ -137,9 +137,9 @@ function zoomAreaAt(target: Element, dir: 1 | -1): boolean {
   return true;
 }
 
-/** Places with their own zoom (the canvas and the graph), where Ctrl + wheel/keys stay theirs. */
+/** Places with their own zoom (the canvas, freeforms and the graph), where Ctrl + wheel/keys stay theirs. */
 export const OWN_ZOOM =
-  ".excalidraw, .graph-canvas, [data-testid='graph-canvas'], .local-graph-canvas";
+  ".excalidraw, .graph-canvas, [data-testid='graph-canvas'], .local-graph-canvas, .board-stage";
 
 /**
  * Apply the saved zoom, and handle the zoom gestures the command shortcuts don't cover:
