@@ -59,7 +59,12 @@ async function ctrlWheel(selector: string, deltaY: number) {
   await browser.action("key").up(Key.Ctrl).perform();
   await browser.pause(300);
 }
-const height = async (selector: string) => Math.round((await $(selector).getSize()).height);
+/** Height on screen (the driver's own size leaves CSS zoom out). */
+const height = (selector: string) =>
+  browser.execute(
+    (sel) => Math.round(document.querySelector(sel)!.getBoundingClientRect().height),
+    selector,
+  );
 
 describe("Freeforms", () => {
   it("picks what is pressed and types there", async () => {
@@ -75,8 +80,12 @@ describe("Freeforms", () => {
   });
 
   it("ticks a checkbox and moves text by dragging", async () => {
-    const box = await $('[data-cell="1,2"] input');
-    await box.click();
+    // The box lets the press through to the board, so press where it is.
+    const box = await browser.execute(() => {
+      const b = document.querySelector('[data-cell="1,2"] input')!.getBoundingClientRect();
+      return { x: Math.round(b.left + b.width / 2), y: Math.round(b.top + b.height / 2) };
+    });
+    await browser.action("pointer").move(box).down().up().perform();
     await onDisk((b) => b.cells["1,2"] === "- [x] Read", "the checkbox was not ticked");
     await drag([3, 7], [5, 9]);
     await onDisk(
@@ -101,8 +110,31 @@ describe("Freeforms", () => {
     await ctrlWheel(".board-body", -300);
     expect(await zoom()).not.toBe("100%");
     expect([await height(".board-header"), await height(".board-toolbar")]).toEqual(rows);
-    await press(2, 1);
-    expect(await address()).toBe("C2");
+    // Empty cells at a few places on screen, in the middle and near the edges.
+    for (const [fx, fy] of [
+      [0.5, 0.75],
+      [0.05, 0.6],
+      [0.95, 0.9],
+      [0.7, 0.05],
+    ] as const) {
+      const at = await browser.execute(
+        (x, y) => {
+          const body = document.querySelector(".board-body")!.getBoundingClientRect();
+          const plane = document.querySelector<HTMLElement>(".board-plane")!;
+          const cell = 32 * new DOMMatrix(getComputedStyle(plane).transform).a;
+          const from = plane.getBoundingClientRect();
+          return {
+            c: Math.floor((body.left + body.width * x - from.left) / cell),
+            r: Math.floor((body.top + body.height * y - from.top) / cell),
+          };
+        },
+        fx,
+        fy,
+      );
+      await press(at.c, at.r);
+      const name = `${at.c < 0 ? "-" : ""}${String.fromCharCode(64 + (at.c < 0 ? -at.c : at.c + 1))}`;
+      expect(await address()).toBe(`${name}${at.r < 0 ? at.r : at.r + 1}`);
+    }
   });
 
   it("keeps a note's title its size while its text zooms", async () => {
@@ -111,6 +143,7 @@ describe("Freeforms", () => {
     const title = await height(".editor-header");
     const line = await height(".cm-line");
     await ctrlWheel(".cm-content", -300);
+    await expect($("footer, .status-bar")).toHaveText(expect.stringContaining("Main view"));
     expect(await height(".cm-line")).toBeGreaterThan(line);
     expect(await height(".editor-header")).toBe(title);
   });
