@@ -1,4 +1,4 @@
-import { EditorView } from "@codemirror/view";
+import { EditorView, ViewPlugin } from "@codemirror/view";
 import { backend, type Imported, isBackendError } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
@@ -260,7 +260,7 @@ export function textForTreeDrop(path: string): string {
   return `[[${path}]]`;
 }
 
-export const mediaInput = EditorView.domEventHandlers({
+const pasteMedia = EditorView.domEventHandlers({
   paste(e, view) {
     const files = pastedMedia(e.clipboardData);
     if (!files.length) return false;
@@ -268,29 +268,48 @@ export const mediaInput = EditorView.domEventHandlers({
     void pasteFiles(view, files);
     return true;
   },
-  dragover(e, view) {
-    if (!e.dataTransfer?.types.includes(PATH_MIME) || view.state.readOnly) return false;
-    e.preventDefault();
-    e.dataTransfer.dropEffect = "link";
-    showDropLine(view, e.clientX, e.clientY, droppedPaths(e.dataTransfer));
-    return true;
-  },
-  dragleave() {
-    hideDropLine();
-    return false;
-  },
-  drop(e, view) {
-    hideDropLine();
-    const paths = droppedPaths(e.dataTransfer);
-    if (!paths.length || view.state.readOnly) return false;
-    e.preventDefault();
-    const place = dropPlace(view, e.clientX, e.clientY);
-    // Only media goes beside an image; a link to a note gets its own line.
-    if (!paths.every((p) => mediaKind(p))) place.beside = null;
-    insertDropped(view, paths.map(textForTreeDrop), place);
-    return true;
-  },
 });
+
+/** Files dragged from the file tree. Heard on the whole editor: CodeMirror's own handlers
+ *  skip events on widgets, so none would reach a drop beside an image. */
+const treeDrops = ViewPlugin.fromClass(
+  class {
+    private readonly on = {
+      dragover: (e: DragEvent) => {
+        const { view } = this;
+        if (!e.dataTransfer?.types.includes(PATH_MIME) || view.state.readOnly) return;
+        e.preventDefault();
+        e.dataTransfer.dropEffect = "link";
+        showDropLine(view, e.clientX, e.clientY, droppedPaths(e.dataTransfer));
+      },
+      dragleave: () => hideDropLine(),
+      drop: (e: DragEvent) => {
+        hideDropLine();
+        const { view } = this;
+        const paths = droppedPaths(e.dataTransfer);
+        if (!paths.length || view.state.readOnly) return;
+        e.preventDefault();
+        const place = dropPlace(view, e.clientX, e.clientY);
+        // Only media goes beside an image; a link to a note gets its own line.
+        if (!paths.every((p) => mediaKind(p))) place.beside = null;
+        insertDropped(view, paths.map(textForTreeDrop), place);
+      },
+    };
+
+    constructor(readonly view: EditorView) {
+      for (const [type, run] of Object.entries(this.on))
+        view.dom.addEventListener(type, run as EventListener);
+    }
+
+    destroy() {
+      for (const [type, run] of Object.entries(this.on))
+        this.view.dom.removeEventListener(type, run as EventListener);
+      hideDropLine();
+    }
+  },
+);
+
+export const mediaInput = [pasteMedia, treeDrops];
 
 // ---- The line showing where files dragged over a note would go ----
 

@@ -78,6 +78,16 @@ export function calloutsToHtml(md: string): string {
   return out.join("\n");
 }
 
+/** Whether a paragraph is only images, two or more, on one line. */
+function isImageRow(tokens: readonly Token[]): boolean {
+  let images = 0;
+  for (const t of tokens) {
+    if (t.type === "image" || (t.type === "wikiEmbed" && (t as Embed).src !== undefined)) images++;
+    else if (!/^(?:[ \t]+|\s*<!-- axis-image .*-->\s*)$/.test(t.raw)) return false;
+  }
+  return images > 1;
+}
+
 /** Render one note's Markdown (frontmatter included or not) to HTML. */
 export async function renderMarkdown(
   md: string,
@@ -274,6 +284,11 @@ export async function renderMarkdown(
         if (t.lang === "mermaid" && svg) return `<div class="mermaid">${svg}</div>\n`;
         return false;
       },
+      // Images side by side in the note stay so (T-349).
+      paragraph(t) {
+        if (!isImageRow(t.tokens)) return false;
+        return `<p class="image-row">${this.parser.parseInline(t.tokens)}</p>\n`;
+      },
     },
     async walkTokens(token: Token) {
       if (token.type === "code" && token.lang === "mermaid") {
@@ -386,6 +401,8 @@ table { border-collapse: collapse; }
 th, td { border: 1px solid #d0d7de; padding: 6px 10px; }
 th { background: #f6f8fa; }
 img, svg { max-width: 100%; height: auto; }
+.image-row { display: flex; align-items: flex-start; gap: 12px; }
+.image-row img { flex: 0 1 auto; min-width: 0; }
 hr { border: none; border-top: 1px solid #d0d7de; margin: 2em 0; }
 mark { background: #fff3a3; padding: 0 0.1em; }
 mark.hl-red { background: #ffd2d2; } mark.hl-orange { background: #ffe0c2; }

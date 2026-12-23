@@ -69,6 +69,16 @@ describe("export to HTML", () => {
     expect(await render("![[Loop]]", "Other.md")).toContain("Loop");
   });
 
+  it("keeps images that are side by side in the note side by side (T-349)", async () => {
+    const row = await render("![[cat.png|200]] ![[cat.png|100]]");
+    expect(row).toMatch(/^<p class="image-row"><img [^>]+width="200"> <img [^>]+width="100"><\/p>/);
+    expect(
+      await render('![[cat.png]] <!-- axis-image {"crop":[1,0,0,0]} --> ![x](https://x.org/a.png)'),
+    ).toContain("image-row");
+    for (const other of ["![[cat.png]]", "![[cat.png]] and ![[cat.png]]", "![[cat.png]] ![[Cells]]"])
+      expect(await render(other)).not.toContain("image-row");
+  });
+
   it("renders math, mermaid, callouts and footnotes", async () => {
     const html = await render(
       [
