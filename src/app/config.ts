@@ -367,6 +367,8 @@ export interface CursorStyle {
   /** Highlight the line the cursor is on, and show its place in code blocks (T-299).
    *  Off by default since T-327. */
   highlightLine: boolean;
+  /** Say faintly what an empty line is ("Heading 2", "To-do") or offers (T-349). */
+  lineHint: boolean;
   /** 2 = the T-327 default (highlight off); older vaults are migrated once on load. */
   highlightVersion: number;
 }
@@ -393,6 +395,7 @@ export const DEFAULT_CONFIG: AxisConfig = {
       color: "",
       blink: true,
       highlightLine: false,
+      lineHint: true,
       highlightVersion: 2,
     },
     editorWidth: "medium",

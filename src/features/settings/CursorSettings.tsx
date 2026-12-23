@@ -79,6 +79,17 @@ export function CursorSettings({ config, set }: SectionProps) {
           onChange={(e) => setC({ highlightLine: e.target.checked })}
         />
       </Field>
+      <Field
+        label="Hints on empty lines"
+        hint="Faint text on an empty line, such as “Heading 2” or “To-do”, so you can see where you'll type."
+      >
+        <input
+          type="checkbox"
+          aria-label="Hints on empty lines"
+          checked={c.lineHint}
+          onChange={(e) => setC({ lineHint: e.target.checked })}
+        />
+      </Field>
       <Field label="Try it">
         <input
           aria-label="Cursor preview"

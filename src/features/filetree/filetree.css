@@ -132,6 +132,11 @@ body.filetree-dragging * {
   cursor: grabbing !important;
   user-select: none;
 }
+/* Over a note, board or canvas that takes the files being dragged. */
+body.filetree-drop-outside,
+body.filetree-drop-outside * {
+  cursor: copy !important;
+}
 .filetree-row.dimmed {
   color: var(--fg-muted);
   opacity: 0.6;

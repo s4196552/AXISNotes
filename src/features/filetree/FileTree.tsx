@@ -99,6 +99,7 @@ import { skillIcon } from "../skills/skillIcons";
 import { runSkillOnPicked, skillsForPicked } from "../skills/skillOnFiles";
 import { sendFilesToSidebar } from "../ai/sidebarChatState";
 import { clipFor, itemsLabel, useTreeClipboard } from "./clipboard";
+import { TreeDrop } from "./treeDrop";
 import {
   batch,
   beforeDelete,
@@ -635,6 +636,8 @@ export function FileTree() {
     let frame: number | undefined;
     // The dragged row's copy, and the line where it would land (T-310, T-314).
     let preview: DragPreview | null = null;
+    // Files held over something outside the tree: a note, a board… (T-349).
+    let outside: TreeDrop | null = null;
     /** The row a drop before or after `over` goes next to on screen: after an open folder
      *  means after everything shown inside it. */
     const slotFor = (over: DropAt | null): DropSlot | null => {
@@ -661,6 +664,8 @@ export function FileTree() {
     const end = (dropped = false) => {
       preview?.end(dropped);
       preview = null;
+      outside?.cancel();
+      outside = null;
       stopOpening();
       if (frame !== undefined) cancelAnimationFrame(frame);
       frame = undefined;
@@ -669,12 +674,14 @@ export function FileTree() {
       pressed.current = null;
       current = null;
       if (p?.element.hasPointerCapture?.(p.pointerId)) p.element.releasePointerCapture(p.pointerId);
-      document.body.classList.remove("filetree-dragging");
+      document.body.classList.remove("filetree-dragging", "filetree-drop-outside");
       setDrag(undefined);
     };
     const updateTarget = () => {
       if (!current) return;
       const over = dropAt(current.paths, current.x, current.y);
+      const taken = !over && !!outside?.over(current.x, current.y);
+      document.body.classList.toggle("filetree-drop-outside", taken);
       // Hovering over a closed folder opens it after a moment.
       const folder = over?.side === "into" && over.path !== "" ? over.path : null;
       if (folder !== (opening?.path ?? null)) {
@@ -721,6 +728,7 @@ export function FileTree() {
         current = { path: p.path, paths: p.paths, over: null, x: e.clientX, y: e.clientY };
         document.body.classList.add("filetree-dragging");
         setMenu(null);
+        outside = new TreeDrop(p.paths, () => treeRef.current);
         const first = p.paths[0]!;
         // The copy shows the first item moved (a picked folder, when one of its rows was pressed).
         const lifted =
@@ -748,7 +756,8 @@ export function FileTree() {
       // Hit-test while the drag-only root target is still mounted and before
       // releasing pointer capture can dispatch another event and flush a render.
       const over = done ? dropAt(done.paths, e.clientX, e.clientY) : null;
-      end(!!over);
+      const handedOver = !!done && !over && !!outside?.drop(e.clientX, e.clientY);
+      end(!!over || handedOver);
       if (!done) return;
       // The click that ends a drag doesn't also open the row under the pointer.
       const swallow = (ev: MouseEvent) => ev.stopPropagation();

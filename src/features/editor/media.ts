@@ -5,10 +5,12 @@ import { useConfig } from "../../app/config";
 import { attachmentDir, embedFor, mediaKind, pastedFileName } from "../../lib/attachments";
 import { isNotePath } from "../../lib/markdown";
 import { PATH_MIME } from "../../lib/fileKinds";
+import { droppedPaths } from "../filetree/treeDrop";
 import { editNote } from "../files/editNote";
 import { currentVault, keepForRetry, trackClosingWrite, trackPending } from "../files/unsavedWork";
 import { getActiveEditor } from "./activeEditor";
 import { notePath } from "./embeds";
+import { addBeside, besideTarget, dropTarget } from "./imageEditor";
 import { linkTargetFor } from "./triggers";
 
 // Getting images, video and audio into a note (T-075): paste, drag from the file tree,
@@ -52,6 +54,47 @@ export function insertLines(view: EditorView, lines: string[], at?: number) {
   view.focus();
 }
 
+/** Where files dropped on a note go: beside an image, or on lines of their own at `at`
+ *  (above or below a line of text, never in the middle of it). */
+interface DropPlace {
+  at: number | undefined;
+  /** The image or row they go beside (its line as it is now), and their place in it. */
+  beside: { line: string; index: number } | null;
+}
+
+function dropPlace(view: EditorView, x: number, y: number): DropPlace {
+  const { doc } = view.state;
+  const beside = besideTarget(view, x, y);
+  if (beside) {
+    const line = doc.line(beside.row);
+    return { at: line.to, beside: { line: line.text, index: beside.index } };
+  }
+  const pos = view.posAtCoords({ x, y });
+  // On a blank line they take its place.
+  if (pos !== null && !doc.lineAt(pos).text.trim()) return { at: pos, beside: null };
+  const after = dropTarget(view, x, y)?.after;
+  if (after === undefined) return { at: pos ?? undefined, beside: null };
+  return { at: after === 0 ? 0 : doc.line(after).to, beside: null };
+}
+
+/** Put `lines` where they were dropped: in the image row there, or on lines of their own. */
+function insertDropped(view: EditorView, lines: string[], place: DropPlace) {
+  const { doc } = view.state;
+  if (place.beside && place.at !== undefined && place.at <= doc.length) {
+    const line = doc.lineAt(place.at);
+    const spec =
+      line.text === place.beside.line
+        ? addBeside(view.state, line.number, place.beside.index, lines)
+        : null;
+    if (spec) {
+      view.dispatch(spec);
+      view.focus();
+      return;
+    }
+  }
+  insertLines(view, lines, place.at);
+}
+
 /** The note an import is for, and where in it, as it was when the import started. */
 interface Target {
   view: EditorView;
@@ -60,6 +103,9 @@ interface Target {
   dir: string;
   at: number;
   text: string;
+  /** Put side by side (T-349): beside this image, or as a new row of their own. */
+  beside?: DropPlace["beside"];
+  row?: boolean;
 }
 
 function targetOf(view: EditorView, at?: number): Target {
@@ -85,11 +131,13 @@ async function embedSaved(t: Target, paths: string[]) {
   if (!paths.length) return;
   await useAppStore.getState().refreshTree();
   const tree = useAppStore.getState().tree;
-  const lines = paths.map((p) => embedFor(p, tree));
+  const embeds = paths.map((p) => embedFor(p, tree));
+  const lines = t.row ? [embeds.join(" ")] : embeds;
   const place = (text: string) => withLines(text, text === t.text ? t.at : text.length, lines);
   const { view } = t;
   if (view.dom.isConnected && view.state.facet(notePath) === t.note) {
-    insertLines(view, lines, view.state.doc.toString() === t.text ? t.at : undefined);
+    if (view.state.doc.toString() !== t.text) insertLines(view, lines);
+    else insertDropped(view, lines, { at: t.at, beside: t.beside ?? null });
     return;
   }
   // Open again in a new editor: the change goes through it (and its saving).
@@ -123,8 +171,9 @@ function runImport(
   failure: string,
   save: (t: Target) => Promise<Imported>,
   at?: number,
+  layout: Pick<Target, "beside" | "row"> = {},
 ): Promise<void> {
-  const t = targetOf(view, at);
+  const t = { ...targetOf(view, at), ...layout };
   return trackPending(
     (async () => {
       try {
@@ -179,10 +228,15 @@ export function pasteFiles(view: EditorView, files: File[], now = new Date()) {
   );
 }
 
-/** Pick images, video or audio from disk and embed them at the cursor. */
-export function pickAndEmbed(view: EditorView) {
-  return runImport(view, "Couldn't add", (t) =>
-    backend.pickAttachments(t.dir, t.vault ?? undefined),
+/** Pick images, video or audio from disk and embed them at the cursor: on lines of their
+ *  own or, with `row`, side by side on one line. */
+export function pickAndEmbed(view: EditorView, row = false) {
+  return runImport(
+    view,
+    "Couldn't add",
+    (t) => backend.pickAttachments(t.dir, t.vault ?? undefined),
+    undefined,
+    { row },
   );
 }
 
@@ -214,21 +268,62 @@ export const mediaInput = EditorView.domEventHandlers({
     void pasteFiles(view, files);
     return true;
   },
-  dragover(e) {
-    if (!e.dataTransfer?.types.includes(PATH_MIME)) return false;
+  dragover(e, view) {
+    if (!e.dataTransfer?.types.includes(PATH_MIME) || view.state.readOnly) return false;
     e.preventDefault();
     e.dataTransfer.dropEffect = "link";
+    showDropLine(view, e.clientX, e.clientY, droppedPaths(e.dataTransfer));
     return true;
   },
+  dragleave() {
+    hideDropLine();
+    return false;
+  },
   drop(e, view) {
-    const path = e.dataTransfer?.getData(PATH_MIME);
-    if (!path) return false;
+    hideDropLine();
+    const paths = droppedPaths(e.dataTransfer);
+    if (!paths.length || view.state.readOnly) return false;
     e.preventDefault();
-    const at = view.posAtCoords({ x: e.clientX, y: e.clientY }) ?? undefined;
-    insertLines(view, [textForTreeDrop(path)], at);
+    const place = dropPlace(view, e.clientX, e.clientY);
+    // Only media goes beside an image; a link to a note gets its own line.
+    if (!paths.every((p) => mediaKind(p))) place.beside = null;
+    insertDropped(view, paths.map(textForTreeDrop), place);
     return true;
   },
 });
+
+// ---- The line showing where files dragged over a note would go ----
+
+let dropLine: HTMLElement | null = null;
+
+function hideDropLine() {
+  dropLine?.remove();
+  dropLine = null;
+}
+
+function showDropLine(view: EditorView, x: number, y: number, paths: string[]) {
+  const beside = paths.every((p) => mediaKind(p)) ? besideTarget(view, x, y) : null;
+  const line = beside ? null : dropTarget(view, x, y);
+  if (!beside && !line) return hideDropLine();
+  if (!dropLine) {
+    dropLine = document.createElement("div");
+    dropLine.className = "cm-image-drop-line";
+    document.body.append(dropLine);
+  }
+  dropLine.classList.toggle("beside", !!beside);
+  const r = view.contentDOM.getBoundingClientRect();
+  Object.assign(
+    dropLine.style,
+    beside
+      ? {
+          left: `${beside.x - 1}px`,
+          top: `${beside.top}px`,
+          width: "",
+          height: `${beside.height}px`,
+        }
+      : { left: `${r.left}px`, top: `${line!.y - 1}px`, width: `${r.width}px`, height: "" },
+  );
+}
 
 /** The note editor at a point in the window (the outer one, not an embed inside it). */
 function editorAt(x: number, y: number): EditorView | null {
@@ -260,12 +355,13 @@ export function installFileDrops(): () => void {
       const content = target?.closest(".content");
       const view = editorAt(cx, cy) ?? (content ? (getActiveEditor()?.view ?? null) : null);
       if (!view) return;
-      const at = view.posAtCoords({ x: cx, y: cy }) ?? undefined;
+      const { at, beside } = dropPlace(view, cx, cy);
       await runImport(
         view,
         "Couldn't add",
         (t) => backend.importDropped(t.dir, t.vault ?? undefined),
         at,
+        { beside },
       );
     })
     .then((u) => (gone ? u() : (stop = u)));

@@ -232,6 +232,8 @@ class PropertiesChip extends WidgetType {
     return true;
   }
   toDOM(view: EditorView) {
+    const block = document.createElement("div");
+    block.className = "cm-lp-props";
     const el = document.createElement("div");
     el.className = "cm-lp-props-chip";
     el.textContent = "Properties (edit above, or click to show YAML)";
@@ -240,7 +242,8 @@ class PropertiesChip extends WidgetType {
       view.dispatch({ selection: { anchor: 4 } });
       view.focus();
     });
-    return el;
+    block.append(el);
+    return block;
   }
   ignoreEvent() {
     return true;

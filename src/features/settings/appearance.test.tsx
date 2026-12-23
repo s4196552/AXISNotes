@@ -401,6 +401,7 @@ describe("text cursor (T-250)", () => {
       color: "#ff8800",
       blink: false,
       highlightLine: false,
+      lineHint: true,
       highlightVersion: 2,
     });
     expect(root.style.getPropertyValue("--caret-width")).toBe("4px");
@@ -415,6 +416,7 @@ describe("text cursor (T-250)", () => {
       color: "red; x: y",
       blink: true,
       highlightLine: true,
+      lineHint: true,
       highlightVersion: 2,
     });
     expect(root.style.getPropertyValue("--caret-width")).toBe("8px");
@@ -448,6 +450,7 @@ describe("text cursor (T-250)", () => {
         color: "#00aa55",
         blink: false,
         highlightLine: true,
+        lineHint: true,
         highlightVersion: 2,
       }),
     );
@@ -475,6 +478,7 @@ describe("text cursor (T-250)", () => {
     expect(useConfig.getState().config.appearance.cursor).toEqual({
       ...old,
       highlightLine: false,
+      lineHint: true,
       highlightVersion: 2,
     });
     // Chosen again after the move: kept on the next load.
@@ -509,6 +513,7 @@ describe("reset to defaults (T-253)", () => {
             color: "",
             blink: false,
             highlightLine: true,
+            lineHint: true,
             highlightVersion: 2,
           },
         },

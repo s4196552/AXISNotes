@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { createEvent, act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { EditorView } from "@codemirror/view";
 import { EditorState } from "@codemirror/state";
 import { undo } from "@codemirror/commands";
@@ -492,12 +492,20 @@ describe("adding media to a note", () => {
   it("embeds a file dragged from the file tree; a note becomes a link", async () => {
     await setup({ "Bio.md": "Top", "Media/diagram.png": "", "Cells.md": "# Cells" });
     const view = await open("Bio.md");
-    // Where the drop lands (jsdom has no layout): the end of the note.
+    // Lines are 20px high here; each drop is on the lower half of the last one.
+    fakeLayout(view);
     vi.spyOn(view, "posAtCoords").mockImplementation(() => view.state.doc.length);
-    const drop = (path: string) =>
-      fireEvent.drop(view.contentDOM, {
+    const drop = (path: string) => {
+      const event = createEvent.drop(view.contentDOM, {
         dataTransfer: { getData: (t: string) => (t === PATH_MIME ? path : ""), types: [PATH_MIME] },
       });
+      // jsdom's drag events have no pointer position of their own.
+      Object.defineProperties(event, {
+        clientX: { value: 10 },
+        clientY: { value: view.state.doc.lines * 20 - 5 },
+      });
+      fireEvent(view.contentDOM, event);
+    };
     drop("Media/diagram.png");
     expect(text(view)).toBe("Top\n![[diagram.png]]");
     drop("Cells.md");

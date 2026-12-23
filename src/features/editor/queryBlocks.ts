@@ -45,7 +45,10 @@ class QueryWidget extends WidgetType {
     const head = document.createElement("div");
     head.className = "cm-query-head";
     const list = document.createElement("div");
-    wrap.append(head, list);
+    const box = document.createElement("div");
+    box.className = "cm-query-box";
+    box.append(head, list);
+    wrap.append(box);
     let live = true;
     cleanups.set(wrap, () => (live = false));
     const show = (hits: SearchHit[]) => {

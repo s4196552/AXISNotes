@@ -39,6 +39,8 @@ export function docKind(path: string): DocKind | null {
 
 /** Drag type the file tree sets with an entry's path (e.g. to drop notes onto a canvas). */
 export const PATH_MIME = "application/x-axis-path";
+/** Every path of a drag of several rows, as JSON (PATH_MIME has the first). */
+export const PATHS_MIME = "application/x-axis-paths";
 
 /** Extensions hidden in the file tree and kept on rename. */
 export const HIDDEN_EXTS = [".md", GRID_EXT, CANVAS_EXT, BOARD_EXT, BASE_EXT];

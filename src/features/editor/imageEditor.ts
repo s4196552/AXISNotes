@@ -1,5 +1,6 @@
 import {
   EditorState,
+  type Line,
   MapMode,
   Prec,
   StateEffect,
@@ -8,11 +9,15 @@ import {
 } from "@codemirror/state";
 import { EditorView, ViewPlugin } from "@codemirror/view";
 import {
+  ArrowLeft,
+  ArrowRight,
+  Columns2,
   Copy,
   Crop,
   ExternalLink,
   type LucideIcon,
   RotateCcw,
+  Rows2,
   SquarePen,
   Trash2,
 } from "lucide-react";
@@ -23,6 +28,15 @@ import {
   writeImageLayout,
   type ImageLayout,
 } from "../../lib/imageLayout";
+import {
+  type CellSize,
+  fitSizes,
+  joinRow,
+  mediaCells,
+  resizeEmbed,
+  type RowCell,
+  rowCells,
+} from "../../lib/imageRow";
 import { lucideSvg } from "./lucideSvg";
 
 // Images in a note (T-154): click once to select (an outline; the cursor stays where it
@@ -31,12 +45,16 @@ import { lucideSvg } from "./lucideSvg";
 // written back as Obsidian's `|width`. Right-click has the rest: edit the link, copy,
 // crop and exact size, reset, delete. Dragging uses pointer events: the desktop webview
 // swallows HTML drag and drop on Windows (as in the file tree).
+//
+// Images side by side (T-349) share one line of the note (lib/imageRow.ts). Dropped on the
+// middle of another image, an image goes beside it; near its top or bottom edge, on a line
+// of its own above or below. Everything else works on each image of a row by itself.
 
 // ---- Which image is selected ----
 
 const selectImage = StateEffect.define<number | null>();
 
-/** Where the line of the selected image starts, or null. Moving the cursor clears it. */
+/** Where the selected image's embed starts, or null. Moving the cursor clears it. */
 export const imageSelection = StateField.define<number | null>({
   create: () => null,
   update(value, tr) {
@@ -46,8 +64,42 @@ export const imageSelection = StateField.define<number | null>({
   },
 });
 
-const lineFromOf = (view: EditorView, wrap: HTMLElement) =>
-  view.state.doc.lineAt(view.posAtDOM(wrap)).from;
+/** An embed in the note: a whole line, or (with `cell`) one of the embeds of a row. */
+export interface FoundEmbed {
+  from: number;
+  to: number;
+  text: string;
+  line: Line;
+  /** Its place in the row, or -1 when it has the line to itself. */
+  cell: number;
+  cells: RowCell[] | null;
+}
+
+function embedOn(line: Line, cell: number): FoundEmbed | null {
+  const cells = rowCells(line.text);
+  if (!cells)
+    return cell > 0 ? null : { from: line.from, to: line.to, text: line.text, line, cell: -1, cells };
+  const c = cells[cell];
+  return c
+    ? { from: line.from + c.from, to: line.from + c.to, text: c.text, line, cell, cells }
+    : null;
+}
+
+/** The embed that starts at `at`, as the note is now (null if it's gone). */
+export function embedAt(state: EditorState, at: number): FoundEmbed | null {
+  if (at > state.doc.length) return null;
+  const line = state.doc.lineAt(at);
+  const cells = rowCells(line.text);
+  const found = embedOn(line, cells ? cells.findIndex((c) => line.from + c.from === at) : -1);
+  return found?.from === at ? found : null;
+}
+
+/** The embed an image element of the note stands for (its line, and its place in a row). */
+const located = new WeakMap<HTMLElement, () => FoundEmbed | null>();
+
+/** The line number of a widget of the note (an image, a row). */
+const lineOf = (view: EditorView, widget: HTMLElement) =>
+  view.state.doc.lineAt(view.posAtDOM(widget)).number;
 
 /** The image widgets of this editor (not those inside an embedded note's editor). */
 const imageWraps = (view: EditorView) =>
@@ -79,18 +131,11 @@ const showSelection = ViewPlugin.fromClass(
       for (const wrap of imageWraps(this.view))
         wrap.classList.toggle(
           "cm-image-selected",
-          at !== null && lineFromOf(this.view, wrap) === at,
+          at !== null && located.get(wrap)?.()?.from === at,
         );
     }
   },
 );
-
-/** The embed line `at` starts, as it is now (null if it's gone). */
-function embedLine(state: EditorState, at: number) {
-  if (at > state.doc.length) return null;
-  const line = state.doc.lineAt(at);
-  return line.from === at ? line : null;
-}
 
 /** Changes that take line `n` out of the note. With blank lines on both sides, one of
  *  them goes too, so moving an image doesn't leave a gap behind. */
@@ -105,44 +150,65 @@ function removeLine(state: EditorState, n: number, keepNext = false) {
   return { from: 0, to: doc.length };
 }
 
-/** Delete the embed on the line starting at `at`. */
+/** Changes that take an embed out: its line, or its place in a row and the space by it. */
+function removeEmbed(state: EditorState, found: FoundEmbed, keepNext = false) {
+  const { cell, cells, line } = found;
+  if (!cells) return removeLine(state, line.number, keepNext);
+  return cell < cells.length - 1
+    ? { from: found.from, to: line.from + cells[cell + 1]!.from }
+    : { from: line.from + cells[cell - 1]!.to, to: found.to };
+}
+
+/** Delete the embed starting at `at`. */
 export function deleteEmbed(view: EditorView, at: number) {
-  const line = embedLine(view.state, at);
-  if (!line || view.state.readOnly) return;
+  const found = embedAt(view.state, at);
+  if (!found || view.state.readOnly) return;
   view.dispatch({
-    changes: removeLine(view.state, line.number),
+    changes: removeEmbed(view.state, found),
     effects: selectImage.of(null),
     userEvent: "delete",
   });
 }
 
 /**
- * Put embed line `src` after line `after` (0: at the top), moving it or, with `copy`,
- * copying it. Null when that changes nothing. The image stays selected in its new place,
- * and the cursor stays off its line (a line with the cursor shows its text instead).
+ * Put embed line `src` (or, with `cell`, that one of its row) after line `after` (0: at the
+ * top), moving it or, with `copy`, copying it. Null when that changes nothing. The image
+ * stays selected in its new place, and the cursor stays off its line (a line with the
+ * cursor shows its text instead).
  */
 export function relocateEmbed(
   state: EditorState,
   src: number,
   after: number,
   copy: boolean,
+  cell = -1,
 ): TransactionSpec | null {
   const doc = state.doc;
   if (src < 1 || src > doc.lines || after < 0 || after > doc.lines) return null;
-  if (!copy && (after === src || after === src - 1)) return null;
-  const text = doc.line(src).text;
+  const inRow = cell >= 0;
+  if (!copy && !inRow && (after === src || after === src - 1)) return null;
+  const found = inRow ? embedOn(doc.line(src), cell) : null;
+  if (inRow && !found?.cells) return null;
+  const text = found?.text ?? doc.line(src).text;
   // A blank line between the image and text next to it, so it stays its own paragraph
   // (the line it leaves behind is tidied the same way).
   const isText = (k: number) =>
-    k >= 1 && k <= doc.lines && (copy || k !== src) && doc.line(k).text.trim() !== "";
+    k >= 1 && k <= doc.lines && (copy || inRow || k !== src) && doc.line(k).text.trim() !== "";
   const padAbove = isText(after) ? "\n" : "";
   const padBelow = isText(after + 1) ? "\n" : "";
   const insertAt = after === 0 ? 0 : doc.line(after).to;
   const insert = after === 0 ? text + "\n" + padBelow : "\n" + padAbove + text + padBelow;
   const specs = [{ from: insertAt, insert }];
-  if (!copy) specs.push({ ...removeLine(state, src, after === src + 1), insert: "" });
+  const gone = copy
+    ? null
+    : found
+      ? removeEmbed(state, found)
+      : removeLine(state, src, after === src + 1);
+  if (gone) specs.push({ ...gone, insert: "" });
   const changes = state.changes(specs);
-  const at = changes.mapPos(insertAt, -1) + (after === 0 ? 0 : 1 + padAbove.length);
+  // Counted, not mapped: a mapped position lands after the text when both changes touch.
+  const before = gone ? Math.max(0, Math.min(gone.to, insertAt) - gone.from) : 0;
+  const at = insertAt - before + (after === 0 ? 0 : 1 + padAbove.length);
   const assoc = after === 0 ? 1 : -1;
   return {
     changes,
@@ -150,6 +216,70 @@ export function relocateEmbed(
     effects: selectImage.of(at),
     userEvent: copy ? "input.copy" : "move.drop",
     scrollIntoView: false,
+  };
+}
+
+/**
+ * Put the embed starting at `src` beside those on line `row`, as number `index` of them,
+ * moving it or, with `copy`, copying it. `sizes` (one for each embed of the new row) makes
+ * them fit together. Null when that changes nothing, or line `row` isn't only media.
+ */
+export function placeBeside(
+  state: EditorState,
+  src: number,
+  row: number,
+  index: number,
+  copy: boolean,
+  sizes: { width: number; height: number }[] | null = null,
+): TransactionSpec | null {
+  const found = embedAt(state, src);
+  if (!found || row < 1 || row > state.doc.lines) return null;
+  const line = state.doc.line(row);
+  const texts = mediaCells(line.text)?.map((c) => c.text);
+  if (!texts || index < 0 || index > texts.length) return null;
+  const own = found.line.number === row && !copy ? Math.max(0, found.cell) : null;
+  let at = index;
+  if (own !== null) {
+    if (index === own || index === own + 1) return null;
+    texts.splice(own, 1);
+    if (index > own) at--;
+  }
+  texts.splice(at, 0, found.text.trim());
+  const fitted =
+    own === null && sizes?.length === texts.length
+      ? texts.map((text, i) => resizeEmbed(text, sizes[i]!))
+      : texts;
+  const joined = joinRow(fitted);
+  const gone = copy || own !== null ? null : removeEmbed(state, found);
+  const changes = state.changes([
+    { from: line.from, to: line.to, insert: joined.line },
+    ...(gone ? [gone] : []),
+  ]);
+  const start = line.from - (gone && gone.from < line.from ? gone.to - gone.from : 0);
+  return {
+    changes,
+    selection: state.selection.map(changes),
+    effects: selectImage.of(start + joined.starts[at]!),
+    userEvent: copy ? "input.copy" : "move.drop",
+    scrollIntoView: false,
+  };
+}
+
+/** Add embeds (new files) to the row, or the single image, on line `row`. */
+export function addBeside(
+  state: EditorState,
+  row: number,
+  index: number,
+  added: readonly string[],
+): TransactionSpec | null {
+  if (row < 1 || row > state.doc.lines || !added.length) return null;
+  const line = state.doc.line(row);
+  const texts = mediaCells(line.text)?.map((c) => c.text);
+  if (!texts) return null;
+  texts.splice(Math.max(0, Math.min(index, texts.length)), 0, ...added);
+  return {
+    changes: { from: line.from, to: line.to, insert: joinRow(texts).line },
+    userEvent: "input.paste",
   };
 }
 
@@ -164,15 +294,15 @@ const selectionKeys = Prec.highest(
       // The browser sends keydown before copy/cut: keep the image selected until
       // those handlers copy its embed, rather than acting on the old text cursor.
       if ((e.ctrlKey || e.metaKey) && !e.altKey && /^[cx]$/i.test(e.key)) return false;
-      const line = embedLine(view.state, at);
-      if (line && (e.key === "Delete" || e.key === "Backspace")) {
+      const embed = embedAt(view.state, at);
+      if (embed && (e.key === "Delete" || e.key === "Backspace")) {
         e.preventDefault();
         deleteEmbed(view, at);
         return true;
       }
-      if (line && e.key === "Enter") {
+      if (embed && e.key === "Enter") {
         e.preventDefault();
-        view.dispatch({ selection: { anchor: line.to }, effects: selectImage.of(null) });
+        view.dispatch({ selection: { anchor: embed.to }, effects: selectImage.of(null) });
         return true;
       }
       // Anything else (Escape, arrows, typing) lets go of the image, then goes ahead.
@@ -197,11 +327,11 @@ const selectionKeys = Prec.highest(
 /** Ctrl+C / Ctrl+X on a selected image copy its embed, which pastes back as the image. */
 function copyOrCut(e: ClipboardEvent, view: EditorView, cut: boolean) {
   const at = view.state.field(imageSelection, false) ?? null;
-  const line = at === null ? null : embedLine(view.state, at);
-  if (!line || !e.clipboardData) return false;
+  const embed = at === null ? null : embedAt(view.state, at);
+  if (!embed || !e.clipboardData) return false;
   e.preventDefault();
-  e.clipboardData.setData("text/plain", line.text);
-  if (cut) deleteEmbed(view, line.from);
+  e.clipboardData.setData("text/plain", embed.text);
+  if (cut) deleteEmbed(view, embed.from);
   return true;
 }
 
@@ -327,6 +457,73 @@ function renderedBlockAt(view: EditorView, y: number): HTMLElement | null {
   return el && !el.classList.contains("cm-gap") ? el : null;
 }
 
+/** Beside an image: number `index` of the media on line `row`, the drop line drawn there. */
+export interface BesideSpot {
+  row: number;
+  index: number;
+  x: number;
+  top: number;
+  height: number;
+}
+
+/** Images and players of the note that have a line of their own, and rows of them. */
+const MEDIA_BLOCK = ".cm-image-embed, .cm-image-row";
+
+/** What is drawn of each media embed in a block: the image itself, not the room by it. */
+const mediaBoxes = (block: HTMLElement) =>
+  (block.matches(".cm-image-row") ? [...block.children] : [block]).map((el) =>
+    (
+      el.querySelector(".cm-image-frame, video, audio, iframe, .cm-image-missing") ?? el
+    ).getBoundingClientRect(),
+  );
+
+/** Where dropping at (x, y) puts media beside other media: over the middle of an image (or
+ *  the room to its side). Null near its top and bottom edges, and everywhere else. */
+export function besideTarget(view: EditorView, x: number, y: number): BesideSpot | null {
+  const r = view.dom.getBoundingClientRect();
+  if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+  const block = renderedBlockAt(view, y);
+  if (!block?.matches(MEDIA_BLOCK)) return null;
+  const boxes = mediaBoxes(block);
+  const top = Math.min(...boxes.map((b) => b.top));
+  const height = Math.max(...boxes.map((b) => b.bottom)) - top;
+  const edge = height * 0.2;
+  if (!(height > 0) || y < top + edge || y > top + height - edge) return null;
+  const index = boxes.filter((b) => x > b.left + b.width / 2).length;
+  const left = boxes[index - 1];
+  const right = boxes[index];
+  return {
+    row: lineOf(view, block),
+    index,
+    x: left && right ? (left.right + right.left) / 2 : left ? left.right + 5 : right!.left - 5,
+    top,
+    height,
+  };
+}
+
+/** Sizes that fit an image drawn as `added` into the media on line `row` (see fitSizes). */
+function sizesBeside(view: EditorView, row: number, index: number, added: CellSize) {
+  const block = [...view.contentDOM.children].find(
+    (el): el is HTMLElement =>
+      el instanceof HTMLElement && el.matches(MEDIA_BLOCK) && lineOf(view, el) === row,
+  );
+  if (!block) return null;
+  const images = block.matches(".cm-image-row") ? [...block.children] : [block];
+  return fitSizes(
+    images.map((el) => drawnSize(view, el.querySelector(".cm-image-frame"))),
+    added,
+    index,
+    block.clientWidth,
+    ROW_GAP,
+  );
+}
+
+/** An image's size on screen, in the note's own pixels. */
+function drawnSize(view: EditorView, frame: Element | null): CellSize {
+  const r = frame?.getBoundingClientRect();
+  return r?.width ? { width: r.width / view.scaleX, height: r.height / view.scaleY } : null;
+}
+
 /** The nearest element that scrolls the note up and down. */
 function scrollerOf(view: EditorView): HTMLElement {
   for (let el: HTMLElement | null = view.scrollDOM; el; el = el.parentElement) {
@@ -339,6 +536,42 @@ function scrollerOf(view: EditorView): HTMLElement {
 const DRAG_START = 5;
 const MIN_WIDTH = 24;
 
+/** Space between the images of a row (`gap` of .cm-image-row in editor.css). */
+export const ROW_GAP = 12;
+
+/** The images' own sizes, kept so one drawn again (moved, resized) is right at once. */
+const naturalSizes = new Map<string, readonly [width: number, height: number]>();
+
+interface RowImage {
+  layout(): ImageLayout;
+  ratio(): number;
+  naturalHeight(): number;
+  refresh(): void;
+}
+
+/** The images of one row: those with no size of their own are as tall as the others. */
+export class ImageRow {
+  private readonly images: RowImage[] = [];
+
+  add(image: RowImage) {
+    this.images.push(image);
+  }
+
+  /** How tall images without a size are: as the smallest that has one, or the smallest. */
+  height(): number {
+    const sized = this.images.flatMap((image) => {
+      const { width, height } = image.layout();
+      return height ?? (width ? [width / image.ratio()] : []);
+    });
+    return Math.min(...(sized.length ? sized : this.images.map((image) => image.naturalHeight())));
+  }
+
+  /** `image` has a new size: the others follow. */
+  changed(image: RowImage) {
+    for (const other of this.images) if (other !== image) other.refresh();
+  }
+}
+
 export interface ImageActions {
   /** Show the embed's text for editing. */
   editLink(): void;
@@ -346,13 +579,15 @@ export interface ImageActions {
   open(newTab: boolean): void;
 }
 
-/** All transforms belong to this occurrence in the note; the source image is untouched. */
+/** All transforms belong to this occurrence in the note; the source image is untouched. In
+ *  a row, `root` is the row's element and `cell` the image's place in it. */
 export function imageTools(
   view: EditorView,
   wrap: HTMLElement,
   img: HTMLImageElement,
   source: string,
   actions: ImageActions,
+  place?: { row: ImageRow; root: HTMLElement; cell: number },
 ): () => void {
   const original = readImageLayout(source).layout;
   let current = structuredClone(original);
@@ -365,19 +600,24 @@ export function imageTools(
   img.draggable = false;
   frame.append(img);
   box.append(frame);
+  const natural = () =>
+    img.naturalWidth && img.naturalHeight
+      ? ([img.naturalWidth, img.naturalHeight] as const)
+      : (naturalSizes.get(img.src) ?? ([400, 300] as const));
   const ratio = (layout: ImageLayout) => {
     const [left, top, right, bottom] = layout.crop;
-    return (
-      ((img.naturalWidth || 400) * (100 - left - right)) /
-      ((img.naturalHeight || 300) * (100 - top - bottom))
-    );
+    const [w, h] = natural();
+    return (w * (100 - left - right)) / (h * (100 - top - bottom));
   };
-  const preview = (layout: ImageLayout) => {
+  let shown = current;
+  const draw = (layout: ImageLayout) => {
+    shown = layout;
     const [left, top, right, bottom] = layout.crop;
     const x = 100 - left - right,
       y = 100 - top - bottom;
-    const naturalWidth = ((img.naturalWidth || 400) * x) / 100;
+    const naturalWidth = place ? place.row.height() * ratio(layout) : (natural()[0] * x) / 100;
     const width = layout.width ?? (layout.height ? layout.height * ratio(layout) : naturalWidth);
+    if (place) wrap.style.flexBasis = `${width}px`;
     frame.style.width = `${width}px`;
     frame.style.aspectRatio = String(layout.height ? width / layout.height : ratio(layout));
     img.style.width = `${10000 / x}%`;
@@ -390,33 +630,49 @@ export function imageTools(
     else img.removeAttribute("height");
     view.requestMeasure();
   };
+  const inRow: RowImage = {
+    layout: () => shown,
+    ratio: () => ratio(shown),
+    naturalHeight: () => (natural()[1] * (100 - shown.crop[1] - shown.crop[3])) / 100,
+    refresh: () => draw(shown),
+  };
+  place?.row.add(inRow);
+  const preview = (layout: ImageLayout) => {
+    draw(layout);
+    place?.row.changed(inRow);
+  };
   const onLoad = () => {
-    if (!closed) preview(current);
+    if (closed) return;
+    if (img.naturalWidth && img.naturalHeight)
+      naturalSizes.set(img.src, [img.naturalWidth, img.naturalHeight]);
+    preview(current);
   };
   img.addEventListener("load", onLoad);
-  /** This image's line, if it still holds this embed. */
-  const ownLine = () => {
+  /** This image's embed in the note, if it is still what was drawn. */
+  const ownEmbed = () => {
     if (closed || !wrap.isConnected) return null;
-    const line = view.state.doc.lineAt(view.posAtDOM(wrap));
-    return line.text === source ? line : null;
+    const line = view.state.doc.lineAt(view.posAtDOM(place?.root ?? wrap));
+    const found = embedOn(line, place?.cell ?? -1);
+    return found?.text === source ? found : null;
   };
+  located.set(wrap, ownEmbed);
   const commit = (layout: ImageLayout) => {
     if (view.state.readOnly) return false;
-    const line = ownLine();
-    if (!line) return false;
+    const embed = ownEmbed();
+    if (!embed) return false;
     const insert = writeImageLayout(source, layout);
-    // The line is rewritten, so a selected image is selected again on it.
-    const selected = view.state.field(imageSelection, false) === line.from;
+    // The embed is rewritten, so a selected image is selected again on it.
+    const selected = view.state.field(imageSelection, false) === embed.from;
     if (insert !== source)
       view.dispatch({
-        changes: { from: line.from, to: line.to, insert },
-        effects: selected ? selectImage.of(line.from) : [],
+        changes: { from: embed.from, to: embed.to, insert },
+        effects: selected ? selectImage.of(embed.from) : [],
       });
     return true;
   };
   const select = () => {
-    const line = ownLine();
-    if (line) view.dispatch({ effects: selectImage.of(line.from) });
+    const embed = ownEmbed();
+    if (embed) view.dispatch({ effects: selectImage.of(embed.from) });
   };
 
   // ---- Crop and exact size (from the right-click menu) ----
@@ -578,8 +834,14 @@ export function imageTools(
     const dirX = handle.includes("w") ? -1 : handle.includes("e") ? 1 : 0;
     const dirY = handle.includes("n") ? -1 : handle.includes("s") ? 1 : 0;
     const proportion = startHeight > 0 ? startWidth / startHeight : ratio(current);
-    // Not wider than the text column (it would only show that wide).
-    const column = view.contentDOM.clientWidth;
+    // Not wider than the text column (it would only show that wide), less the row's others.
+    let column = view.contentDOM.clientWidth;
+    if (place && column > 0) {
+      column = place.root.clientWidth;
+      for (const other of place.root.children)
+        if (other !== wrap) column -= other.getBoundingClientRect().width / view.scaleX + ROW_GAP;
+      column = Math.max(column, startWidth);
+    }
     const max = Math.min(9999, column > 0 ? column : 9999);
     let next: ImageLayout | null = null;
     const move = (ev: PointerEvent) => {
@@ -650,7 +912,6 @@ export function imageTools(
   let dragging: { stop: () => void } | null = null;
   const startDrag = (e: PointerEvent) => {
     let started = false;
-    let target: { after: number; y: number } | null = null;
     let x = e.clientX,
       y = e.clientY,
       copy = false,
@@ -662,18 +923,37 @@ export function imageTools(
     ghost.src = img.src;
     ghost.alt = "";
     const scroller = scrollerOf(view);
-    const srcLine = () => ownLine()?.number ?? null;
-    const place = () => {
-      const src = srcLine();
-      target = dropTarget(view, x, y);
-      const useful =
-        target && src !== null && (copy || (target.after !== src && target.after !== src - 1));
-      marker.hidden = !useful;
-      if (target && useful) {
+    /** Where the image would go now, or null where that changes nothing. */
+    const target = () => {
+      const src = ownEmbed();
+      if (!src) return null;
+      const n = src.line.number;
+      const beside = besideTarget(view, x, y);
+      if (beside) {
+        const own = Math.max(0, src.cell);
+        const still = beside.row === n && (beside.index === own || beside.index === own + 1);
+        return still && !copy ? null : { src, beside, line: null };
+      }
+      const line = dropTarget(view, x, y);
+      if (!line) return null;
+      const still = src.cell < 0 && (line.after === n || line.after === n - 1);
+      return still && !copy ? null : { src, beside: null, line };
+    };
+    const show = () => {
+      const to = target();
+      marker.hidden = !to;
+      marker.classList.toggle("beside", !!to?.beside);
+      if (to?.beside) {
+        marker.style.left = `${to.beside.x - 1}px`;
+        marker.style.width = "";
+        marker.style.top = `${to.beside.top}px`;
+        marker.style.height = `${to.beside.height}px`;
+      } else if (to) {
         const r = view.contentDOM.getBoundingClientRect();
         marker.style.left = `${r.left}px`;
         marker.style.width = `${r.width}px`;
-        marker.style.top = `${target.y - 1}px`;
+        marker.style.top = `${to.line.y - 1}px`;
+        marker.style.height = "";
       }
       ghost.style.left = `${x + 12}px`;
       ghost.style.top = `${y + 12}px`;
@@ -687,7 +967,7 @@ export function imageTools(
       const step = y < r.top + edge ? -12 : y > r.bottom - edge ? 12 : 0;
       if (step) {
         scroller.scrollTop += step;
-        place();
+        show();
       }
       frameId = requestAnimationFrame(tick);
     };
@@ -706,7 +986,7 @@ export function imageTools(
         frameId = requestAnimationFrame(tick);
       }
       ev.preventDefault();
-      place();
+      show();
     };
     const up = (ev: PointerEvent) => {
       if (ev.pointerId !== e.pointerId) return;
@@ -714,11 +994,21 @@ export function imageTools(
       x = ev.clientX;
       y = ev.clientY;
       copy = ev.ctrlKey || ev.altKey || ev.metaKey;
-      const src = srcLine();
-      const drop = wasDragging ? dropTarget(view, x, y) : null;
+      const to = wasDragging ? target() : null;
+      const drawn = drawnSize(view, frame);
       stop();
-      if (!drop || src === null || view.state.readOnly) return;
-      const spec = relocateEmbed(view.state, src, drop.after, copy);
+      if (!to || view.state.readOnly) return;
+      const { src, beside } = to;
+      const spec = beside
+        ? placeBeside(
+            view.state,
+            src.from,
+            beside.row,
+            beside.index,
+            copy,
+            sizesBeside(view, beside.row, beside.index, drawn),
+          )
+        : relocateEmbed(view.state, src.line.number, to.line.after, copy, src.cell);
       if (spec) view.dispatch(spec);
       view.focus();
     };
@@ -729,7 +1019,7 @@ export function imageTools(
         stop();
       } else if (started && ["Control", "Alt", "Meta"].includes(ev.key)) {
         copy = ev.type === "keydown";
-        place();
+        show();
       }
     };
     const stop = () => {
@@ -763,6 +1053,55 @@ export function imageTools(
     select();
     if (!view.state.readOnly && !dragging && !resizing) startDrag(e);
   });
+  /** The menu's ways to lay images out together, without dragging. */
+  const layoutItems = (): MenuItem[] => {
+    const embed = ownEmbed();
+    if (!embed) return [];
+    const run = (make: (src: FoundEmbed) => TransactionSpec | null) => () => {
+      const src = ownEmbed();
+      const spec = src && make(src);
+      if (spec) view.dispatch(spec);
+      view.focus();
+    };
+    const { cell, cells, line } = embed;
+    if (cells) {
+      const beside = (index: number) =>
+        run((src) => placeBeside(view.state, src.from, src.line.number, index, false));
+      return [
+        ...(cell > 0 ? [{ label: "Move left", icon: ArrowLeft, run: beside(cell - 1) }] : []),
+        ...(cell < cells.length - 1
+          ? [{ label: "Move right", icon: ArrowRight, run: beside(cell + 2) }]
+          : []),
+        {
+          label: "Move to its own line",
+          icon: Rows2,
+          run: run((src) =>
+            relocateEmbed(view.state, src.line.number, src.line.number, false, src.cell),
+          ),
+        },
+      ];
+    }
+    let above = line.number - 1;
+    while (above > 0 && !view.state.doc.line(above).text.trim()) above--;
+    const count = above > 0 ? mediaCells(view.state.doc.line(above).text)?.length : 0;
+    if (!count) return [];
+    return [
+      {
+        label: "Place beside image above",
+        icon: Columns2,
+        run: run((src) =>
+          placeBeside(
+            view.state,
+            src.from,
+            above,
+            count,
+            false,
+            sizesBeside(view, above, count, drawnSize(view, frame)),
+          ),
+        ),
+      },
+    ];
+  };
   frame.addEventListener("dblclick", (e) => {
     e.preventDefault();
     actions.open(e.ctrlKey || e.metaKey);
@@ -787,6 +1126,7 @@ export function imageTools(
       },
     ];
     if (editable) {
+      items.push(...layoutItems());
       items.push({ label: "Crop and exact size…", icon: Crop, run: openControls });
       if (sized)
         items.push({
@@ -799,8 +1139,8 @@ export function imageTools(
         icon: Trash2,
         danger: true,
         run: () => {
-          const line = ownLine();
-          if (line) deleteEmbed(view, line.from);
+          const embed = ownEmbed();
+          if (embed) deleteEmbed(view, embed.from);
         },
       });
     }

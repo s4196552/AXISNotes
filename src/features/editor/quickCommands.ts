@@ -26,6 +26,7 @@ import {
   ChevronsUp,
   ChevronUp,
   Clock,
+  Columns2,
   FileInput,
   Globe,
   GraduationCap,
@@ -481,6 +482,17 @@ export const SLASH_COMMANDS: SlashCommand[] = [
     },
   },
   {
+    id: "image-row",
+    label: "Images side by side…",
+    icon: Columns2,
+    description: "Pick several; they share one line",
+    markdown: "![[a]] ![[b]]",
+    run: (v, f, t) => {
+      v.dispatch({ changes: { from: f, to: t, insert: "" } });
+      void pickAndEmbed(v, true);
+    },
+  },
+  {
     id: "web-embed",
     label: "Embed from the web",
     icon: Globe,
@@ -681,7 +693,7 @@ export const COMMAND_GROUPS: { name: string; ids: string[] }[] = [
   },
   { name: "Text style", ids: ["bold", "italic", "strikethrough"] },
   { name: "Links", ids: ["link", "embed"] },
-  { name: "Media", ids: ["media", "web-embed"] },
+  { name: "Media", ids: ["media", "image-row", "web-embed"] },
   {
     name: "Insert",
     ids: ["date", "time", "due", "priority-high", "priority-medium", "priority-low", "template"],
