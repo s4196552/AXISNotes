@@ -61,7 +61,8 @@ jobs:
   e2e-linux:
     # Real app + real files via tauri-driver (WebKitWebDriver). Windows E2E runs locally
     # with msedgedriver; see docs/DECISIONS.md.
-    runs-on: ubuntu-latest
+    # A fixed version, as the driver's package name differs between them.
+    runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -76,7 +77,7 @@ jobs:
       - name: System deps (Tauri, WebKitWebDriver, Xvfb)
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkit2gtk-driver xvfb
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf webkitgtk-webdriver xvfb
       - run: cargo install tauri-driver --locked
       - run: pnpm install --frozen-lockfile
       - run: pnpm e2e:build

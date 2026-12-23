@@ -211,6 +211,7 @@ beforeEach(() => {
     "Bio.md": "---\ntags: [x]\n---\n# Cells\n- mitochondria",
     "Ideas.md": "Build AXIS",
   });
+  h.api = null; // not the one of the test before
   h.mounts = 0;
   h.selected = {};
   h.exported = [];
@@ -233,6 +234,8 @@ const saved = () =>
 async function open() {
   const utils = render(<Canvas path="Board.axcanvas" />);
   await screen.findByTestId("excalidraw");
+  // It shows a moment before it can be used.
+  await waitFor(() => expect(h.api).not.toBeNull());
   return utils;
 }
 
