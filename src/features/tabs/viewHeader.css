@@ -1,5 +1,16 @@
 .view-header {
   min-height: 46px;
+  container: view-header / inline-size;
+}
+/* A narrower tab keeps the header to one row: the back button is only its arrow (its
+   tooltip names the note) and the filter is shorter. */
+@container view-header (max-width: 760px) {
+  .view-header-actions .view-back > span {
+    display: none;
+  }
+  .graph-toolbar.view-header input[type="search"] {
+    width: 180px;
+  }
 }
 .view-header-title {
   display: inline-flex;
@@ -17,8 +28,8 @@
 .view-header-icon {
   display: inline-grid;
   place-items: center;
-  width: 26px;
-  height: 26px;
+  width: 30px;
+  height: 30px;
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--bg-sidebar);
@@ -33,8 +44,11 @@
 .view-header-actions button {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 6px;
-  padding: 5px;
+  min-width: var(--header-btn);
+  height: var(--header-btn);
+  padding: 0 6px;
   border: none;
   background: transparent;
   color: var(--fg-muted);
@@ -49,7 +63,7 @@
 }
 .view-header-actions .view-back {
   max-width: 220px;
-  padding: 4px 8px;
+  padding: 0 8px;
   border: 1px solid var(--border);
   font-size: 12px;
 }

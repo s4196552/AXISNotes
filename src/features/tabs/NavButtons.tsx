@@ -95,7 +95,7 @@ export function NavButtons(props: {
           setMenu({ side, x: r.left, y: r.bottom + 4 });
         }}
       >
-        <Icon size={15} aria-hidden />
+        <Icon size={16} aria-hidden />
       </button>
     );
   };
@@ -144,7 +144,7 @@ function HistoryMenu(props: { side: Side; places: Loc[]; x: number; y: number; c
               useAppStore.getState().goHistory(props.side === "back" ? -(i + 1) : i + 1);
             }}
           >
-            {Kind && createElement(Kind, { size: 15, className: "menu-icon", "aria-hidden": true })}
+            {Kind && createElement(Kind, { size: 16, className: "menu-icon", "aria-hidden": true })}
             {tabTitle(loc)}
           </button>
         );

@@ -109,12 +109,12 @@ export function ImportDialog({ onClose }: { onClose(): void }) {
         onKeyDown={(e) => e.key === "Escape" && !busy && onClose()}
       >
         <header className="ask-ai-header">
-          <FolderInput size={15} />{" "}
+          <FolderInput size={16} />{" "}
           <strong>
             {step.kind === "ready" ? `Import from ${step.source.name}` : "Import notes"}
           </strong>
           <button className="ai-icon" aria-label="Close" onClick={onClose} disabled={busy}>
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
         <div className="ask-ai-body">

@@ -259,7 +259,7 @@ function ProviderCard(p: {
           </div>
           <div className="ai-provider-row">
             <span className={`ai-key-status${provider.hasKey ? " ok" : ""}`}>
-              <KeyRound size={13} />{" "}
+              <KeyRound size={14} />{" "}
               {provider.hasKey
                 ? "Key saved in keychain"
                 : provider.requiresKey
@@ -295,11 +295,11 @@ function ProviderCard(p: {
       )}
       <div className="ai-provider-row">
         <button onClick={() => void runTest()} disabled={busy}>
-          <RefreshCw size={13} className={busy ? "spin" : undefined} /> Test connection
+          <RefreshCw size={14} className={busy ? "spin" : undefined} /> Test connection
         </button>
         {test && (
           <span className={test.ok ? "ai-ok" : "ai-error"} role="status">
-            {test.ok ? <Check size={13} /> : <X size={13} />} {test.text}
+            {test.ok ? <Check size={14} /> : <X size={14} />} {test.text}
           </span>
         )}
       </div>
@@ -441,7 +441,7 @@ function Fallback({ view, save }: { view: AiSettingsView; save: Save }) {
               disabled={i === 0}
               onClick={() => move(i, -1)}
             >
-              <ArrowUp size={13} />
+              <ArrowUp size={14} />
             </button>
             <button
               className="ai-icon"
@@ -449,14 +449,14 @@ function Fallback({ view, save }: { view: AiSettingsView; save: Save }) {
               disabled={i === order.length - 1}
               onClick={() => move(i, 1)}
             >
-              <ArrowDown size={13} />
+              <ArrowDown size={14} />
             </button>
             <button
               className="ai-icon"
               aria-label={`Remove ${byId.get(id)?.name} from fallback`}
               onClick={() => save((s) => ({ ...s, fallback: s.fallback.filter((x) => x !== id) }))}
             >
-              <X size={13} />
+              <X size={14} />
             </button>
           </li>
         ))}
@@ -599,7 +599,7 @@ function FolderRules() {
                 aria-label={`Remove rule for ${p}`}
                 onClick={() => set(p, null)}
               >
-                <X size={13} />
+                <X size={14} />
               </button>
             </li>
           ))}

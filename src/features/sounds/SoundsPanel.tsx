@@ -54,12 +54,12 @@ export function SoundsPanel() {
                 title={description}
                 onClick={() => toggleSound(id)}
               >
-                <Icon size={15} aria-hidden="true" />
+                <Icon size={16} aria-hidden="true" />
                 <span className="sound-name">{label}</span>
                 {on ? (
-                  <Pause size={13} aria-hidden="true" />
+                  <Pause size={14} aria-hidden="true" />
                 ) : (
-                  <Play size={13} aria-hidden="true" />
+                  <Play size={14} aria-hidden="true" />
                 )}
               </button>
               {on && (

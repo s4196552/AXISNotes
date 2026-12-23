@@ -30,7 +30,7 @@ export function TimerButton({ path }: { path: string }) {
         title="Stop timer"
         onClick={() => void useTimer.getState().stop()}
       >
-        <Square size={13} /> {formatClock(durationMs(running))}
+        <Square size={14} /> {formatClock(durationMs(running))}
       </button>
     );
   }
@@ -41,7 +41,7 @@ export function TimerButton({ path }: { path: string }) {
       title="Track time on this note (saved in its time_log)"
       onClick={() => void useTimer.getState().start(path)}
     >
-      <Timer size={15} />
+      <Timer size={16} />
     </button>
   );
 }
@@ -59,7 +59,7 @@ export function TaskTimerButton({ path, task }: { path: string; task: string }) 
         void (here ? useTimer.getState().stop() : useTimer.getState().start(path, task))
       }
     >
-      {here ? <Square size={11} /> : <Play size={11} />}
+      {here ? <Square size={12} /> : <Play size={12} />}
     </button>
   );
 }
@@ -87,7 +87,7 @@ export function RunningTimer() {
         aria-label="Stop timer"
         onClick={() => void useTimer.getState().stop()}
       >
-        <Square size={11} />
+        <Square size={12} />
       </button>
     </span>
   );

@@ -1627,10 +1627,10 @@ const TreeRow = memo(function TreeRow({
       {customIcon ? (
         <EntryIcon
           icon={customIcon}
-          fallback={<Icon size={15} className="filetree-icon" aria-hidden />}
+          fallback={<Icon size={16} className="filetree-icon" aria-hidden />}
         />
       ) : (
-        <Icon size={15} className="filetree-icon" aria-hidden />
+        <Icon size={16} className="filetree-icon" aria-hidden />
       )}
       {renaming ? (
         <RenameInput entry={entry} actions={actions} />
@@ -1656,9 +1656,9 @@ const TreeRow = memo(function TreeRow({
           title={aiRule === "never" ? "AI: never" : "AI: local models only"}
         >
           {aiRule === "never" ? (
-            <Lock size={11} aria-hidden />
+            <Lock size={12} aria-hidden />
           ) : (
-            <HardDrive size={11} aria-hidden />
+            <HardDrive size={12} aria-hidden />
           )}
           <span className="visually-hidden">
             {aiRule === "never" ? ", AI: never" : ", AI: local models only"}

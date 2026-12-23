@@ -8,7 +8,7 @@ import { createRoot } from "react-dom/client";
 const cache = new Map<LucideIcon, Map<number, SVGElement>>();
 
 /** A plain `<svg>` of a Lucide icon (current colour), for non-React DOM. */
-export function lucideSvg(icon: LucideIcon, size = 15): SVGElement {
+export function lucideSvg(icon: LucideIcon, size = 16): SVGElement {
   let sizes = cache.get(icon);
   if (!sizes) cache.set(icon, (sizes = new Map()));
   let svg = sizes.get(size);

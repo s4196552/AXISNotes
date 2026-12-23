@@ -150,7 +150,7 @@ export function AgentChatPanel({ chat, on }: { chat: AgentChatView; on: ChatActi
         {voice && on.voice && <MicButton voice={voice} on={on.voice} />}
         {chat.running ? (
           <button type="button" aria-label="Stop" onClick={on.stop}>
-            <Square size={13} />
+            <Square size={14} />
           </button>
         ) : (
           <button type="button" aria-label="Send" disabled={!text.trim()} onClick={send}>
@@ -201,20 +201,20 @@ export function AgentChatPanel({ chat, on }: { chat: AgentChatView; on: ChatActi
       {chat.answer && !chat.running && (
         <div className="agent-chat-actions">
           <button type="button" onClick={on.draft}>
-            <FileText size={13} /> Open as draft
+            <FileText size={14} /> Open as draft
           </button>
           <button type="button" onClick={() => void navigator.clipboard?.writeText(chat.answer)}>
-            <Copy size={13} /> Copy
+            <Copy size={14} /> Copy
           </button>
           {voice &&
             on.voice &&
             (voice.reading ? (
               <button type="button" onClick={on.voice.stopReading}>
-                <VolumeX size={13} /> Stop reading
+                <VolumeX size={14} /> Stop reading
               </button>
             ) : (
               <button type="button" onClick={on.voice.readAnswer}>
-                <Volume2 size={13} /> Read aloud
+                <Volume2 size={14} /> Read aloud
               </button>
             ))}
         </div>

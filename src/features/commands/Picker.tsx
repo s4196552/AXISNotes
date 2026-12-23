@@ -152,7 +152,7 @@ export function Picker<T extends PickerItem>(p: PickerProps<T>) {
                   onMouseMove={() => setIndex(i)}
                   onClick={(e) => choose(i, e.ctrlKey || e.metaKey)}
                 >
-                  {Icon && <Icon className="picker-icon" size={15} aria-hidden="true" />}
+                  {Icon && <Icon className="picker-icon" size={16} aria-hidden="true" />}
                   <span className="picker-label">
                     <Highlighted text={item.label} query={match} />
                   </span>

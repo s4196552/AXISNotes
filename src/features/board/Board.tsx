@@ -837,14 +837,14 @@ export function Board({ path }: { path: string }) {
 
       <div className="board-toolbar" role="toolbar" aria-label="Board tools">
         <Tool label="Undo (Ctrl+Z)" onClick={undo} disabled={!docState.undo.length}>
-          <Undo2 size={15} />
+          <Undo2 size={16} />
         </Tool>
         <Tool label="Redo (Ctrl+Y)" onClick={redo} disabled={!docState.redo.length}>
-          <Redo2 size={15} />
+          <Redo2 size={16} />
         </Tool>
         <span className="board-sep" />
         <Tool label="Add a button" onClick={() => insertButton()} disabled={readOnly} text="Button">
-          <RectangleHorizontal size={15} />
+          <RectangleHorizontal size={16} />
         </Tool>
         <Tool
           label="Add an image"
@@ -852,10 +852,10 @@ export function Board({ path }: { path: string }) {
           disabled={readOnly}
           text="Image"
         >
-          <ImagePlus size={15} />
+          <ImagePlus size={16} />
         </Tool>
         <Tool label="Add a table" onClick={insertTable} disabled={readOnly} text="Table">
-          <Table2 size={15} />
+          <Table2 size={16} />
         </Tool>
         <span className="board-sep" />
         <Tool
@@ -863,20 +863,20 @@ export function Board({ path }: { path: string }) {
           onClick={() => setHand(!hand)}
           pressed={hand}
         >
-          <Hand size={15} />
+          <Hand size={16} />
         </Tool>
         <Tool
           label="Show cell lines while arranging"
           onClick={() => setShowGrid(!showGrid)}
           pressed={showGrid}
         >
-          <Grid3x3 size={15} />
+          <Grid3x3 size={16} />
         </Tool>
         <Tool
           label="Zoom out (Ctrl+-)"
           onClick={() => zoomAt(clampZoom(view.zoom / 1.2), size.w / 2, size.h / 2)}
         >
-          <ZoomOut size={15} />
+          <ZoomOut size={16} />
         </Tool>
         <button
           type="button"
@@ -890,7 +890,7 @@ export function Board({ path }: { path: string }) {
           label="Zoom in (Ctrl+=)"
           onClick={() => zoomAt(clampZoom(view.zoom * 1.2), size.w / 2, size.h / 2)}
         >
-          <ZoomIn size={15} />
+          <ZoomIn size={16} />
         </Tool>
         <Tool
           label="Back to the start (A1)"
@@ -899,7 +899,7 @@ export function Board({ path }: { path: string }) {
             setSel({ kind: "cells", anchor: { c: 0, r: 0 }, focus: { c: 0, r: 0 } });
           }}
         >
-          <LocateFixed size={15} />
+          <LocateFixed size={16} />
         </Tool>
       </div>
 

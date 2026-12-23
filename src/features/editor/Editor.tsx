@@ -755,7 +755,7 @@ export function Editor({ path }: EditorProps) {
             title="Outline view: fold gutter and drag handles (Alt+↑/↓ moves, Tab indents)"
             onClick={toggleOutline}
           >
-            <ListTree size={15} />
+            <ListTree size={16} />
           </button>
           <button
             className="editor-tool"
@@ -763,7 +763,7 @@ export function Editor({ path }: EditorProps) {
             title="Ask AI about this note (Ctrl+J)"
             onClick={openAskAi}
           >
-            <AiIcon size={15} />
+            <AiIcon size={16} />
           </button>
           <button
             className="editor-tool"
@@ -772,7 +772,7 @@ export function Editor({ path }: EditorProps) {
             onMouseDown={(e) => e.preventDefault()}
             onClick={() => openFixText()}
           >
-            <WandSparkles size={15} />
+            <WandSparkles size={16} />
           </button>
           <TimerButton path={path} />
         </div>

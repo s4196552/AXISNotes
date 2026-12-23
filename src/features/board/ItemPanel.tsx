@@ -77,7 +77,7 @@ export function ItemPanel(props: Props) {
       <div className="board-panel-row board-panel-actions">
         {props.onRun && (
           <button type="button" onClick={props.onRun}>
-            <Play size={13} /> Run
+            <Play size={14} /> Run
           </button>
         )}
         <button
@@ -86,7 +86,7 @@ export function ItemPanel(props: Props) {
           aria-label="Bring to front"
           onClick={() => props.onFront(true)}
         >
-          <ArrowUpToLine size={13} />
+          <ArrowUpToLine size={14} />
         </button>
         <button
           type="button"
@@ -94,11 +94,11 @@ export function ItemPanel(props: Props) {
           aria-label="Send to back"
           onClick={() => props.onFront(false)}
         >
-          <ArrowDownToLine size={13} />
+          <ArrowDownToLine size={14} />
         </button>
         <span className="board-panel-gap" />
         <button type="button" className="danger" onClick={props.onDelete}>
-          <Trash2 size={13} /> Delete
+          <Trash2 size={14} /> Delete
         </button>
       </div>
     </div>

@@ -101,7 +101,7 @@ export function TextColorSettings(p: { value: TextColors; onChange(next: TextCol
               disabled={!custom}
               onClick={() => setKind(k.id, { light: "", dark: "" })}
             >
-              <RotateCcw size={13} aria-hidden />
+              <RotateCcw size={14} aria-hidden />
             </button>
           </div>
         );

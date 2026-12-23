@@ -124,7 +124,7 @@ export function FavoritesList() {
               title="Remove from favorites"
               onClick={() => void removeFavorite(path)}
             >
-              <X size={13} aria-hidden="true" />
+              <X size={14} aria-hidden="true" />
             </button>
           </li>
         );

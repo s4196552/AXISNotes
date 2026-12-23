@@ -156,9 +156,9 @@ export function SuggestDialog({ path, onClose }: { path: string; onClose(): void
         onKeyDown={(e) => e.key === "Escape" && !running && onClose()}
       >
         <header className="ask-ai-header">
-          <Tags size={15} /> <strong>Suggest tags, title and links</strong>
+          <Tags size={16} /> <strong>Suggest tags, title and links</strong>
           <button className="ai-icon" aria-label="Close" onClick={onClose} disabled={running}>
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
         <div className="ask-ai-body">

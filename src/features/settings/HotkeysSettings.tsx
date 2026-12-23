@@ -94,7 +94,7 @@ export function HotkeysSettings({ config, set }: Props) {
                   aria-label={`Remove shortcut for ${c.label}`}
                   onClick={() => bind(c.id, "")}
                 >
-                  <X size={13} />
+                  <X size={14} />
                 </button>
               )}
               {changed && (
@@ -104,7 +104,7 @@ export function HotkeysSettings({ config, set }: Props) {
                   title="Back to the default"
                   onClick={() => bind(c.id, null)}
                 >
-                  <RotateCcw size={13} />
+                  <RotateCcw size={14} />
                 </button>
               )}
             </li>

@@ -68,10 +68,10 @@ export function GridToolbar(p: GridToolbarProps) {
   return (
     <div className="grid-toolbar" role="toolbar" aria-label="Grid tools">
       <ToolButton label="Undo (Ctrl+Z)" onClick={p.undo} disabled={!p.canUndo}>
-        <Undo2 size={15} />
+        <Undo2 size={16} />
       </ToolButton>
       <ToolButton label="Redo (Ctrl+Y)" onClick={p.redo} disabled={!p.canRedo}>
-        <Redo2 size={15} />
+        <Redo2 size={16} />
       </ToolButton>
       <ToolButton
         label="Format painter: copy this cell's look to the next cells you select"
@@ -79,7 +79,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={p.painting}
         disabled={off}
       >
-        <Paintbrush size={15} />
+        <Paintbrush size={16} />
       </ToolButton>
       <span className="grid-sep" />
       <select
@@ -109,7 +109,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={!!fmt.bold}
         disabled={off}
       >
-        <Bold size={15} />
+        <Bold size={16} />
       </ToolButton>
       <ToolButton
         label="Italic (Ctrl+I)"
@@ -117,7 +117,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={!!fmt.italic}
         disabled={off}
       >
-        <Italic size={15} />
+        <Italic size={16} />
       </ToolButton>
       <ToolButton
         label="Underline (Ctrl+U)"
@@ -125,7 +125,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={!!fmt.underline}
         disabled={off}
       >
-        <Underline size={15} />
+        <Underline size={16} />
       </ToolButton>
       <ToolButton
         label="Strikethrough (Ctrl+5)"
@@ -133,11 +133,11 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={!!fmt.strike}
         disabled={off}
       >
-        <Strikethrough size={15} />
+        <Strikethrough size={16} />
       </ToolButton>
       <ColorPicker
         label="Text colour"
-        icon={<Baseline size={15} />}
+        icon={<Baseline size={16} />}
         none="Automatic"
         value={safeColor(fmt.color)}
         disabled={off}
@@ -146,7 +146,7 @@ export function GridToolbar(p: GridToolbarProps) {
       />
       <ColorPicker
         label="Fill colour"
-        icon={<PaintBucket size={15} />}
+        icon={<PaintBucket size={16} />}
         none="No fill"
         value={safeColor(fmt.fill)}
         disabled={off}
@@ -161,7 +161,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={fmt.align === "left"}
         disabled={off}
       >
-        <TextAlignStart size={15} />
+        <TextAlignStart size={16} />
       </ToolButton>
       <ToolButton
         label="Align center"
@@ -169,7 +169,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={fmt.align === "center"}
         disabled={off}
       >
-        <TextAlignCenter size={15} />
+        <TextAlignCenter size={16} />
       </ToolButton>
       <ToolButton
         label="Align right"
@@ -177,7 +177,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={fmt.align === "right"}
         disabled={off}
       >
-        <TextAlignEnd size={15} />
+        <TextAlignEnd size={16} />
       </ToolButton>
       <ToolButton
         label="Align top"
@@ -185,7 +185,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={fmt.valign === "top"}
         disabled={off}
       >
-        <AlignVerticalJustifyStart size={15} />
+        <AlignVerticalJustifyStart size={16} />
       </ToolButton>
       <ToolButton
         label="Align middle"
@@ -193,7 +193,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={fmt.valign === "middle"}
         disabled={off}
       >
-        <AlignVerticalJustifyCenter size={15} />
+        <AlignVerticalJustifyCenter size={16} />
       </ToolButton>
       <ToolButton
         label="Align bottom"
@@ -201,7 +201,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={fmt.valign === "bottom"}
         disabled={off}
       >
-        <AlignVerticalJustifyEnd size={15} />
+        <AlignVerticalJustifyEnd size={16} />
       </ToolButton>
       <ToolButton
         label="Wrap text"
@@ -209,7 +209,7 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={!!fmt.wrap}
         disabled={off}
       >
-        <WrapText size={15} />
+        <WrapText size={16} />
       </ToolButton>
       <ToolButton
         label={p.merge === "unmerge" ? "Unmerge cells" : "Merge and center"}
@@ -217,29 +217,29 @@ export function GridToolbar(p: GridToolbarProps) {
         pressed={p.merge === "unmerge"}
         disabled={off || p.merge === null}
       >
-        {p.merge === "unmerge" ? <TableCellsSplit size={15} /> : <TableCellsMerge size={15} />}
+        {p.merge === "unmerge" ? <TableCellsSplit size={16} /> : <TableCellsMerge size={16} />}
       </ToolButton>
       <ToolButton label="Clear formatting" onClick={p.clearFormat} disabled={off}>
-        <RemoveFormatting size={15} />
+        <RemoveFormatting size={16} />
       </ToolButton>
       <span className="grid-sep" />
       <ToolButton label="Insert row above" onClick={() => p.insert("row", false)} disabled={off}>
-        <BetweenHorizontalStart size={15} />
+        <BetweenHorizontalStart size={16} />
       </ToolButton>
       <ToolButton label="Insert row below" onClick={() => p.insert("row", true)} disabled={off}>
-        <BetweenHorizontalEnd size={15} />
+        <BetweenHorizontalEnd size={16} />
       </ToolButton>
       <ToolButton label="Delete rows" onClick={() => p.remove("row")} disabled={off}>
-        <Rows3 size={15} />
+        <Rows3 size={16} />
       </ToolButton>
       <ToolButton label="Insert column left" onClick={() => p.insert("col", false)} disabled={off}>
-        <BetweenVerticalStart size={15} />
+        <BetweenVerticalStart size={16} />
       </ToolButton>
       <ToolButton label="Insert column right" onClick={() => p.insert("col", true)} disabled={off}>
-        <BetweenVerticalEnd size={15} />
+        <BetweenVerticalEnd size={16} />
       </ToolButton>
       <ToolButton label="Delete columns" onClick={() => p.remove("col")} disabled={off}>
-        <Columns3 size={15} />
+        <Columns3 size={16} />
       </ToolButton>
     </div>
   );
@@ -328,7 +328,7 @@ function Popover(props: {
             />
           )}
         </span>
-        <ChevronDown size={11} aria-hidden />
+        <ChevronDown size={12} aria-hidden />
       </button>
       {open && (
         <div ref={popRef} className="grid-pop" role="dialog" aria-label={props.label}>
@@ -427,7 +427,7 @@ function BordersMenu(props: {
   return (
     <Popover
       label="Borders"
-      icon={<Grid2x2 size={15} />}
+      icon={<Grid2x2 size={16} />}
       disabled={props.disabled}
       refocus={props.refocus}
     >

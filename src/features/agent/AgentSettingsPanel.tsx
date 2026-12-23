@@ -180,7 +180,7 @@ function AgentImageSlots() {
                     input.current?.click();
                   }}
                 >
-                  <ImagePlus size={13} /> {img ? "Change" : "Choose"}
+                  <ImagePlus size={14} /> {img ? "Change" : "Choose"}
                 </button>
                 {img && (
                   <button
@@ -188,7 +188,7 @@ function AgentImageSlots() {
                     aria-label={`Remove the ${STATE_LABELS[state]} image`}
                     onClick={() => void deleteImage(state)}
                   >
-                    <Trash2 size={13} />
+                    <Trash2 size={14} />
                   </button>
                 )}
               </div>

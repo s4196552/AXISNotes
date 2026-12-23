@@ -99,7 +99,7 @@ export function NoteAiAccess({ path }: { path: string }) {
         title={`${RULES[a.effective].short}${why}. Click to change.`}
         onClick={() => setOpen((o) => !o)}
       >
-        <Icon size={15} aria-hidden="true" />
+        <Icon size={16} aria-hidden="true" />
       </button>
       {open && (
         <div
@@ -120,7 +120,7 @@ export function NoteAiAccess({ path }: { path: string }) {
                 tabIndex={checked ? 0 : -1}
                 onClick={() => set(r)}
               >
-                <Check size={13} aria-hidden="true" className={checked ? "" : "unchecked"} />
+                <Check size={14} aria-hidden="true" className={checked ? "" : "unchecked"} />
                 {label}
               </button>
             );

@@ -171,9 +171,9 @@ function TopicPanel({ topic }: { topic: Topic }) {
           {topic.sources.map((s) => (
             <li key={s} title={s}>
               {s.toLowerCase().endsWith(".md") ? (
-                <FileText size={13} aria-hidden />
+                <FileText size={14} aria-hidden />
               ) : (
-                <Folder size={13} aria-hidden />
+                <Folder size={14} aria-hidden />
               )}
               <span>{baseName(s) || "Vault"}</span>
               <button

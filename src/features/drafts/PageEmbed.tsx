@@ -48,7 +48,7 @@ export function PageEmbed(p: PageEmbedProps) {
             title="Reload page"
             onClick={() => setReloads((n) => n + 1)}
           >
-            <RotateCw size={13} />
+            <RotateCw size={14} />
           </button>
         )}
         {path && (
@@ -57,7 +57,7 @@ export function PageEmbed(p: PageEmbedProps) {
             title="Open the page in a tab"
             onClick={() => useAppStore.getState().openFile(path)}
           >
-            <PanelTop size={13} /> Open
+            <PanelTop size={14} /> Open
           </button>
         )}
         <button type="button" title="Edit the embed's link" onClick={p.onEditLink}>
@@ -80,7 +80,7 @@ export function PageEmbed(p: PageEmbedProps) {
         <div className="page-embed-note">
           Web pages show here in the desktop app.{" "}
           <button type="button" onClick={() => void backend.openInBrowser(path).catch(report)}>
-            <ExternalLink size={13} /> Open in browser
+            <ExternalLink size={14} /> Open in browser
           </button>
         </div>
       )}

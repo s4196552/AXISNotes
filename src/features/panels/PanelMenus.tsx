@@ -5,7 +5,7 @@ import {
   type LucideIcon,
   PanelLeft,
   PanelRight,
-  PanelsTopLeft,
+  SquarePlus,
   Plus,
   RotateCcw,
   X,
@@ -56,7 +56,7 @@ function Item({
         onClick();
       }}
     >
-      <Icon size={15} className="menu-icon" aria-hidden="true" />
+      <Icon size={16} className="menu-icon" aria-hidden="true" />
       {label}
     </button>
   );
@@ -210,7 +210,7 @@ export function AddPanelButton({ side, className }: { side: SidebarSide; classNa
       onMouseDown={(e) => open && e.stopPropagation()}
       onClick={(e) => (open ? closeMenu() : openAddMenu(e, side))}
     >
-      <PanelsTopLeft size={15} aria-hidden="true" />
+      <SquarePlus size={16} aria-hidden="true" />
     </button>
   );
 }

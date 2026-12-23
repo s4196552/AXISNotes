@@ -368,7 +368,7 @@ function LibraryCard({ item, onEdit }: { item: LibraryItem; onEdit(): void }) {
         title="Edit details"
         onClick={onEdit}
       >
-        <Pencil size={13} />
+        <Pencil size={14} />
       </button>
     </li>
   );
@@ -480,7 +480,7 @@ function ItemDialog(props: { item: LibraryItem | null; kind: Kind; onClose(): vo
             aria-label="Close"
             onClick={onClose}
           >
-            <X size={15} />
+            <X size={16} />
           </button>
         </div>
         <div className="library-dialog-body">

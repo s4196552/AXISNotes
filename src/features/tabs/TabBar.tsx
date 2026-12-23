@@ -300,7 +300,7 @@ export function TabBar(props: {
         title="Home (Ctrl+Shift+H)"
         onClick={() => store().openDashboard("")}
       >
-        <House size={15} aria-hidden />
+        <House size={16} aria-hidden />
       </button>
       <button
         className="tab-new"
@@ -308,7 +308,7 @@ export function TabBar(props: {
         title="New tab (Ctrl+T)"
         onClick={() => store().newTab()}
       >
-        <Plus size={15} aria-hidden />
+        <Plus size={16} aria-hidden />
       </button>
 
       {menu && (
@@ -443,7 +443,7 @@ function TabItem({
             close();
           }}
         >
-          <X size={13} aria-hidden />
+          <X size={14} aria-hidden />
         </button>
       )}
     </div>
@@ -526,7 +526,7 @@ function TabMenu(props: {
         run();
       }}
     >
-      <Icon size={15} className="menu-icon" aria-hidden />
+      <Icon size={16} className="menu-icon" aria-hidden />
       {label}
     </button>
   );
@@ -638,15 +638,15 @@ function GroupEditor(props: { id: string; x: number; y: number; close(): void })
       </div>
       <div className="tab-menu-sep" role="separator" />
       <button onClick={act(() => store().newTabInGroup(group.id))}>
-        <FilePlus size={15} className="menu-icon" aria-hidden />
+        <FilePlus size={16} className="menu-icon" aria-hidden />
         New tab in group
       </button>
       <button onClick={act(() => store().ungroupTabs(group.id))}>
-        <Ungroup size={15} className="menu-icon" aria-hidden />
+        <Ungroup size={16} className="menu-icon" aria-hidden />
         Ungroup
       </button>
       <button className="danger" onClick={act(() => store().closeTabGroup(group.id))}>
-        <X size={15} className="menu-icon" aria-hidden />
+        <X size={16} className="menu-icon" aria-hidden />
         Close group
       </button>
     </div>

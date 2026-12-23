@@ -575,7 +575,7 @@ export function Canvas({ path }: { path: string }) {
           disabled={!lib || readOnly}
           title="Add a note card (or drag a note from the file tree)"
         >
-          <StickyNote size={15} /> Add note card
+          <StickyNote size={16} /> Add note card
         </button>
         <button
           className="editor-tool canvas-add-card"
@@ -583,7 +583,7 @@ export function Canvas({ path }: { path: string }) {
           disabled={!lib || readOnly}
           title="Turn pen strokes (the selection, or all of them) into text with AI"
         >
-          <PenLine size={15} /> Convert to text
+          <PenLine size={16} /> Convert to text
         </button>
         <button
           className="editor-tool canvas-add-card"
@@ -591,7 +591,7 @@ export function Canvas({ path }: { path: string }) {
           disabled={!lib || readOnly}
           title="Make a diagram with AI, or from a note's outline or links"
         >
-          <Network size={15} /> Diagram
+          <Network size={16} /> Diagram
         </button>
         <span className={`editor-status status-${file.status}`} role="status" aria-live="polite">
           {STATUS_TEXT[file.status]}

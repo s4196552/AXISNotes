@@ -21,7 +21,7 @@ export function ZenToggle() {
       title={key ? `${label} (${formatHotkey(key)})` : label}
       onClick={toggleZen}
     >
-      <Icon size={15} />
+      <Icon size={16} />
     </button>
   );
 }

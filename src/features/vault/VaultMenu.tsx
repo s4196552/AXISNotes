@@ -59,7 +59,7 @@ export function VaultMenu() {
         }}
       >
         <span className="vault-name">{vault?.name}</span>
-        <ChevronDown size={13} aria-hidden="true" />
+        <ChevronDown size={14} aria-hidden="true" />
       </button>
       {pos && (
         <div

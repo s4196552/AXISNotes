@@ -46,7 +46,7 @@ export function ImageChooser({
   return (
     <div className="image-chooser">
       <button className="image-upload" onClick={() => void upload()} disabled={busy}>
-        <ImagePlus size={15} aria-hidden /> {busy ? "Adding…" : "Upload image…"}
+        <ImagePlus size={16} aria-hidden /> {busy ? "Adding…" : "Upload image…"}
       </button>
       {error && (
         <p className="icon-note" role="alert">

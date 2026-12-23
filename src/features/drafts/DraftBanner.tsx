@@ -71,7 +71,7 @@ export function DraftBanner({ path, flush }: { path: string; flush?: () => Promi
           })
         }
       >
-        <FilePlus2 size={13} /> Save
+        <FilePlus2 size={14} /> Save
       </button>
       <button
         type="button"
@@ -83,7 +83,7 @@ export function DraftBanner({ path, flush }: { path: string; flush?: () => Promi
           })
         }
       >
-        <Trash2 size={13} /> Discard
+        <Trash2 size={14} /> Discard
       </button>
       {error && (
         <span className="ai-error" role="alert">

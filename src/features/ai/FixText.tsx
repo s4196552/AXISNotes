@@ -143,7 +143,7 @@ export function FixText({
         onKeyDown={(e) => e.key === "Escape" && !running && onClose()}
       >
         <header className="ask-ai-header">
-          <WandSparkles size={15} />{" "}
+          <WandSparkles size={16} />{" "}
           <strong>
             {proposed !== undefined
               ? "Review AI changes"
@@ -153,7 +153,7 @@ export function FixText({
             · {scope === "selection" ? "selection" : "whole note"}
           </strong>
           <button className="ai-icon" aria-label="Close" onClick={onClose} disabled={running}>
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
 
@@ -242,7 +242,7 @@ export function FixText({
           {phase.kind === "review" &&
             (total === 0 ? (
               <p className="ai-ok" role="status">
-                <Check size={13} /> No changes suggested.
+                <Check size={14} /> No changes suggested.
               </p>
             ) : (
               <>
@@ -305,7 +305,7 @@ export function FixText({
                 void navigator.clipboard?.writeText(applySegments(phase.segments, rejected))
               }
             >
-              <Copy size={13} /> Copy
+              <Copy size={14} /> Copy
             </button>
           )}
           <span className="ask-ai-spacer" />
@@ -315,7 +315,7 @@ export function FixText({
             </button>
           ) : phase.kind === "review" && total > 0 ? (
             <button className="primary" onClick={() => void apply()} disabled={accepted === 0}>
-              <Check size={13} /> Apply {accepted} change{accepted === 1 ? "" : "s"}
+              <Check size={14} /> Apply {accepted} change{accepted === 1 ? "" : "s"}
             </button>
           ) : (
             proposed === undefined && (
@@ -324,7 +324,7 @@ export function FixText({
                 onClick={() => void start()}
                 disabled={!original.trim() || needsInstruction}
               >
-                <WandSparkles size={13} />{" "}
+                <WandSparkles size={14} />{" "}
                 {phase.kind === "review" ? "Try again" : mode === "custom" ? "Edit" : "Fix"}
               </button>
             )

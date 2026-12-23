@@ -64,7 +64,7 @@ export function ClaudeSettings() {
         Allow changes: create notes, edit them and add to daily notes (never delete)
       </label>
       <p className="muted claude-kept">
-        <EyeOff size={13} />{" "}
+        <EyeOff size={14} />{" "}
         {kept.length === 0
           ? "Folders set to “AI: local models only” or “AI: never” are kept from Claude. None are set in this vault."
           : `Kept from Claude by their AI rule: ${kept.join(", ")}.`}
@@ -125,7 +125,7 @@ function Snippet({ label, text }: { label: string; text: string }) {
           )
         }
       >
-        {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? "Copied" : "Copy"}
+        {copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}
       </button>
     </div>
   );

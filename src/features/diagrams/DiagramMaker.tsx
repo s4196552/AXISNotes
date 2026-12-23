@@ -228,9 +228,9 @@ export function DiagramMaker({
         onKeyDown={(e) => e.key === "Escape" && !running && onClose()}
       >
         <header className="ask-ai-header">
-          <Network size={15} /> <strong>Make a diagram</strong>
+          <Network size={16} /> <strong>Make a diagram</strong>
           <button className="ai-icon" aria-label="Close" onClick={onClose} disabled={running}>
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
         <div className="dg-tabs" role="tablist">
@@ -396,7 +396,7 @@ export function DiagramMaker({
                   disabled={!prompt.trim()}
                   title="Ctrl+Enter"
                 >
-                  <AiIcon size={13} /> {code ? "Regenerate" : "Generate"}
+                  <AiIcon size={14} /> {code ? "Regenerate" : "Generate"}
                 </button>
               )}
               <button

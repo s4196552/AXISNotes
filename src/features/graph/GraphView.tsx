@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { Crosshair, Maximize, Network, Settings2, Workflow } from "lucide-react";
+import { Crosshair, Maximize, Settings2, Waypoints, Workflow } from "lucide-react";
 import { ViewHeader } from "../tabs/ViewHeader";
 import { backend, type GraphData } from "../../ipc";
 import { useAppStore } from "../../app/store";
@@ -56,8 +56,8 @@ function openNode(id: string, newTab = false) {
   else store.openFile(id, undefined, { newTab });
 }
 
-const MODES: { mode: GraphMode; label: string; Icon: typeof Network }[] = [
-  { mode: "graph", label: "Graph", Icon: Network },
+const MODES: { mode: GraphMode; label: string; Icon: typeof Waypoints }[] = [
+  { mode: "graph", label: "Graph", Icon: Waypoints },
   { mode: "tree", label: "Tree", Icon: Workflow },
 ];
 
@@ -134,7 +134,7 @@ export function GraphView() {
   return (
     <div className="graph-view">
       <ViewHeader
-        icon={Network}
+        icon={Waypoints}
         title="Graph"
         actions={
           isGraph ? (

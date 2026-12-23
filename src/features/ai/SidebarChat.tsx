@@ -729,7 +729,7 @@ export function SidebarChat() {
 
   const fileChip = (path: string, remove: () => void) => (
     <span className="sidebar-chat-chip" key={path} title={path}>
-      <FileText size={13} aria-hidden />
+      <FileText size={14} aria-hidden />
       <span className="sidebar-chat-chip-name">{noteName(path)}</span>
       <button
         type="button"
@@ -892,7 +892,7 @@ export function SidebarChat() {
           title="New chat"
           onClick={reset}
         >
-          <SquarePen size={15} aria-hidden />
+          <SquarePen size={16} aria-hidden />
         </button>
         <div className="sidebar-chat-options-wrap" ref={options}>
           <button
@@ -903,7 +903,7 @@ export function SidebarChat() {
             aria-expanded={optionsOpen}
             onClick={() => setOptionsOpen((o) => !o)}
           >
-            <Ellipsis size={15} aria-hidden />
+            <Ellipsis size={16} aria-hidden />
           </button>
           {optionsOpen && (
             <div className="sidebar-chat-options" role="group" aria-label="Answer options">
@@ -1091,7 +1091,7 @@ export function SidebarChat() {
           <div className="sidebar-chat-context" aria-label="AI context">
             {session.skill && (
               <span className="sidebar-chat-chip skill">
-                <SkillGlyph id={session.skill.id} size={13} />
+                <SkillGlyph id={session.skill.id} size={14} />
                 <span className="sidebar-chat-chip-name">{session.skill.title}</span>
                 <button
                   type="button"
@@ -1107,7 +1107,7 @@ export function SidebarChat() {
             )}
             {canvas && (
               <span className="sidebar-chat-chip" title={canvas.path}>
-                <Shapes size={13} aria-hidden />
+                <Shapes size={14} aria-hidden />
                 <span className="sidebar-chat-chip-name">{canvasName(canvas.path)}</span>
                 <button
                   type="button"
@@ -1128,7 +1128,7 @@ export function SidebarChat() {
               <span className="sidebar-chat-chip">
                 <details>
                   <summary title={`Selected text in ${context.path}`}>
-                    <TextSelect size={13} aria-hidden />
+                    <TextSelect size={14} aria-hidden />
                     <span className="sidebar-chat-chip-name">
                       Selected text · {noteName(context.path)}
                     </span>

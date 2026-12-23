@@ -91,7 +91,7 @@ export function GettingStarted({ onClose }: { onClose(): void }) {
         <header className="ask-ai-header">
           <Logo size={18} decorative /> <strong>Getting started</strong>
           <button className="ai-icon" aria-label="Close" onClick={onClose}>
-            <X size={15} />
+            <X size={16} />
           </button>
         </header>
         <div className="gs-body">

@@ -513,7 +513,7 @@ export function AiBlock({ id, path, view }: AiBlockProps) {
                 })
               }
             >
-              <X size={11} />
+              <X size={12} />
             </button>
           </span>
         )}
@@ -610,7 +610,7 @@ export function AiBlock({ id, path, view }: AiBlockProps) {
         <span className="ai-block-plan muted" aria-live="polite" aria-label="Destination">
           {plan && (
             <>
-              {plan.local && <HardDrive size={11} aria-label="On this device" />}~
+              {plan.local && <HardDrive size={12} aria-label="On this device" />}~
               {plan.estimatedInputTokens.toLocaleString()} tokens
               {plan.estimatedCost !== null && ` · ~$${plan.estimatedCost.toFixed(4)}`}
             </>
@@ -633,7 +633,7 @@ export function AiBlock({ id, path, view }: AiBlockProps) {
             className="ai-chip"
             onClick={() => void backend.aiCancel(phase.runId)}
           >
-            <Square size={11} /> Stop
+            <Square size={12} /> Stop
           </button>
         ) : (
           <button
@@ -644,7 +644,7 @@ export function AiBlock({ id, path, view }: AiBlockProps) {
             title="Enter"
           >
             {skill?.output === "chat" && state.turns?.length ? "Reply" : "Run"}{" "}
-            <CornerDownLeft size={11} aria-hidden />
+            <CornerDownLeft size={12} aria-hidden />
           </button>
         )}
       </div>

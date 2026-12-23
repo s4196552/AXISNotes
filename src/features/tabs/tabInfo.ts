@@ -10,7 +10,7 @@ import {
   LayoutDashboard,
   ListChecks,
   type LucideIcon,
-  Network,
+  Waypoints,
   PenTool,
   Table,
   LayoutGrid,
@@ -38,7 +38,7 @@ export function tabTitle(loc: Loc): string {
 
 /** The icon for what a tab shows (a file kind or a view), or null for an empty tab. */
 export function kindIcon(loc: Loc): LucideIcon | null {
-  if (loc.view === "graph") return Network;
+  if (loc.view === "graph") return Waypoints;
   if (loc.view === "tasks") return ListChecks;
   if (loc.view === "time") return Clock;
   if (loc.view === "dashboard") return loc.path ? LayoutDashboard : House;

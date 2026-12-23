@@ -69,7 +69,7 @@ function ReadingBar() {
         {reading.paused ? <Play size={14} /> : <Pause size={14} />}
       </button>
       <button type="button" aria-label="Stop reading" title="Stop" onClick={stopReading}>
-        <Square size={13} />
+        <Square size={14} />
       </button>
     </div>
   );
