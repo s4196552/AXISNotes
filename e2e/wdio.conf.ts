@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { noteFailure, reportFailures, startFailureLog } from "./helpers/ci-report";
+import { noteFailure, noteTestFailure, reportFailures, startFailureLog } from "./helpers/ci-report";
 import { fitLinuxDriver } from "./helpers/linux-driver";
 
 // End-to-end tests drive the real AXISNotes desktop build through tauri-driver (WebDriver),
@@ -439,12 +439,12 @@ export const config: WebdriverIO.Config = {
     fitLinuxDriver();
   },
 
-  afterTest(test, _context, { error, passed }) {
-    if (!passed) noteFailure(`${test.parent} › ${test.title}`, error);
+  async afterTest(test, _context, { error, passed }) {
+    if (!passed) await noteTestFailure(`${test.parent} › ${test.title}`, error);
   },
 
-  afterHook(test, _context, { error, passed }) {
-    if (!passed) noteFailure(`${test.parent} › ${test.title}`, error);
+  async afterHook(test, _context, { error, passed }) {
+    if (!passed) await noteTestFailure(`${test.parent} › ${test.title}`, error);
   },
 
   afterSession() {

@@ -1,9 +1,13 @@
 import { browser } from "@wdio/globals";
 import { Key } from "webdriverio";
 
-// WebKitWebDriver (Linux) differs from msedgedriver in two ways the specs can't see (found
-// in T-061 with WebKit 2.52): it returns no text for some elements whose text is painted,
-// and it drops repeated letters when a word's keys all go down before any comes up.
+// WebKitWebDriver (Linux) differs from msedgedriver in ways the specs shouldn't have to know
+// (found with WebKit 2.52, T-061 and T-357):
+// - it returns no text for some elements whose text is painted;
+// - it drops repeated letters when a word's keys all go down before any comes up;
+// - after a right or middle press it lets go of the left button, so that click never ends
+//   and the button stays held for everything after it;
+// - its wheel doesn't know that Ctrl is held.
 
 const MODIFIERS = new Set<string>([Key.Ctrl, Key.Shift, Key.Alt, Key.Command, Key.Control]);
 
@@ -17,8 +21,79 @@ async function visibleText(element: WebdriverIO.Element) {
   }, element);
 }
 
+/** A right or middle click as the page would get it, on what is on top at the middle. */
+async function clickOther(element: WebdriverIO.Element, button: 1 | 2) {
+  await element.waitForDisplayed();
+  await element.scrollIntoView({ block: "nearest", inline: "nearest" });
+  const covered = await browser.execute(
+    (node: HTMLElement, which: number) => {
+      const box = node.getBoundingClientRect();
+      const x = box.left + box.width / 2;
+      const y = box.top + box.height / 2;
+      const top = document.elementFromPoint(x, y);
+      if (!top || !(node.contains(top) || top.contains(node)))
+        return top ? `${top.tagName}.${top.className}` : "nothing";
+      const at = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y };
+      const held = { ...at, button: which, buttons: which === 1 ? 4 : 2 };
+      const free = { ...at, button: which, buttons: 0 };
+      top.dispatchEvent(new PointerEvent("pointerdown", { ...held, pointerType: "mouse" }));
+      top.dispatchEvent(new MouseEvent("mousedown", held));
+      if (which === 2) top.dispatchEvent(new MouseEvent("contextmenu", held));
+      top.dispatchEvent(new PointerEvent("pointerup", { ...free, pointerType: "mouse" }));
+      top.dispatchEvent(new MouseEvent("mouseup", free));
+      top.dispatchEvent(new MouseEvent("auxclick", free));
+      return "";
+    },
+    element,
+    button,
+  );
+  if (covered) throw new Error(`click intercepted by ${covered}`);
+}
+
+/** Ctrl + wheel on what is at a point of the window. */
+export async function ctrlWheelAt(at: { x: number; y: number }, deltaY: number) {
+  if (process.platform === "linux") {
+    await browser.execute(
+      (x, y, dy) => {
+        const init = { bubbles: true, cancelable: true, composed: true, clientX: x, clientY: y };
+        document
+          .elementFromPoint(x, y)!
+          .dispatchEvent(new WheelEvent("wheel", { ...init, deltaY: dy, ctrlKey: true }));
+      },
+      at.x,
+      at.y,
+      deltaY,
+    );
+    return;
+  }
+  await browser.performActions([
+    { type: "key", id: "zoom-key", actions: [{ type: "keyDown", value: Key.Ctrl }] },
+  ]);
+  try {
+    await browser.performActions([
+      {
+        type: "wheel",
+        id: "zoom-wheel",
+        actions: [{ type: "scroll", x: at.x, y: at.y, deltaX: 0, deltaY, duration: 100 }],
+      },
+    ]);
+  } finally {
+    await browser.releaseActions();
+  }
+}
+
 export function fitLinuxDriver() {
   if (process.platform !== "linux") return;
+  browser.overwriteCommand(
+    "click",
+    async function (this: WebdriverIO.Element, original, options) {
+      const button = options?.button;
+      if (button === "right" || button === 2) return clickOther(this, 2);
+      if (button === "middle" || button === 1) return clickOther(this, 1);
+      return original(options);
+    },
+    true,
+  );
   browser.overwriteCommand(
     "getText",
     async function (this: WebdriverIO.Element, original) {

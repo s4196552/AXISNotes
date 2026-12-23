@@ -63,6 +63,11 @@ jobs:
     # with msedgedriver; see docs/DECISIONS.md.
     # A fixed version, as the driver's package name differs between them.
     runs-on: ubuntu-26.04
+    # In four parts at once: together they take about 25 minutes.
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -82,4 +87,4 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm e2e:build
       # As big as the app's own window, so nothing is cut off.
-      - run: xvfb-run --server-args="-screen 0 1600x1000x24" pnpm e2e
+      - run: xvfb-run --server-args="-screen 0 1600x1000x24" pnpm e2e --shard ${{ matrix.part }}/4
