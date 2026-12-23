@@ -371,6 +371,8 @@ export function installFileDrops(): () => void {
       const target = document.elementFromPoint(cx, cy);
       // Views that take dropped files themselves (the comprehension heatmap).
       if (target?.closest("[data-own-file-drops]")) return;
+      // A freeform's cells are parts of its file, not notes to add lines to.
+      if (target?.closest(".board-view")) return;
       const content = target?.closest(".content");
       const view = editorAt(cx, cy) ?? (content ? (getActiveEditor()?.view ?? null) : null);
       if (!view) return;

@@ -5,7 +5,7 @@ import { backend, isBackendError } from "../../ipc";
 import { currentVault, trackPending } from "../files/unsavedWork";
 import { ICONS, iconWords, loadAllIcons, matchesIcon } from "../icons/iconSet";
 import { matchesPackFile, packFileLabel, usePacks } from "../packs/packs";
-import { getActiveEditor } from "./activeEditor";
+import { getInsertEditor } from "./activeEditor";
 import { iconGraphic, ICON_PACK_ROOT, inlineIconMarkdown, inlineIconTarget } from "./inlineIcons";
 
 const ADD_SECTION = { name: "Add to your icons", rank: 1 };
@@ -57,7 +57,7 @@ async function addIcon(view: EditorView, cursor: number) {
   const stillHere = () =>
     currentVault() === vault &&
     view.dom.isConnected &&
-    getActiveEditor()?.view === view &&
+    getInsertEditor()?.view === view &&
     view.state.doc === doc &&
     view.state.selection.main.head === cursor;
   try {

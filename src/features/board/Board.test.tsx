@@ -1,10 +1,16 @@
 import { act, createEvent, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { completionStatus, currentCompletions } from "@codemirror/autocomplete";
+import { EditorView } from "@codemirror/view";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
+import { loadKatex } from "../editor/math";
 import { useAppStore } from "../../app/store";
 import type { Board as BoardData } from "../../lib/board";
 import { PATH_MIME, PATHS_MIME } from "../../lib/fileKinds";
 import { AUTOSAVE_DELAY_MS } from "../files/useFileDocument";
+import { commandForEvent } from "../commands/registry";
+import { insertTemplate } from "../commands/actions";
+import { getActiveEditor, getInsertEditor } from "../editor/activeEditor";
 import { Board } from "./Board";
 
 const h = vi.hoisted(() => ({ b: null as unknown as MemoryBackend }));
@@ -61,13 +67,29 @@ async function flushSave() {
   await act(async () => {
     vi.advanceTimersByTime(AUTOSAVE_DELAY_MS + 10);
   });
-  await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("Saved"));
+  await waitFor(() => expect(document.querySelector(".editor-status")).toHaveTextContent("Saved"));
+}
+
+/** The editor of the cell being typed in. */
+function editing(label: RegExp | string) {
+  const input = screen.getByLabelText(label);
+  return { input, view: EditorView.findFromDOM(input)! };
+}
+
+function write(view: EditorView, text: string) {
+  act(() =>
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: text },
+      selection: { anchor: text.length },
+    }),
+  );
 }
 
 function typeHere(text: string, label: RegExp | string) {
   fireEvent.keyDown(body(), { key: text[0] });
-  const input = screen.getByLabelText(label);
-  fireEvent.change(input, { target: { value: text } });
+  const { input, view } = editing(label);
+  expect(view.state.doc.toString()).toBe(text[0]);
+  write(view, text);
   fireEvent.keyDown(input, { key: "Enter" });
 }
 
@@ -322,6 +344,198 @@ describe("Freeform", () => {
     await flushSave();
     expect(saved().items.find((i) => i.kind === "table")).toMatchObject({ c: 8, r: 8, h: 4 });
     expect(saved().cells["8,12"]).toBe("Below");
+  });
+
+  // ---- Its own background, and a note's commands in its cells (T-356) ----
+
+  it("keeps a background color of its own, with text that can be read on it", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: "Background color" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Navy" }));
+    expect(body().style.backgroundColor).toBe("rgb(15, 28, 51)");
+    expect(body().style.getPropertyValue("--fg")).toBe("#f2f2f2");
+    await flushSave();
+    expect(saved()).toMatchObject({ background: "#0f1c33", cells: { "2,-3": "up here" } });
+
+    // Any color, dragged through in the system's picker: one step to undo.
+    for (const value of ["#ff0000", "#ffee00"])
+      fireEvent.change(screen.getByLabelText("Any background color"), { target: { value } });
+    expect(body().style.getPropertyValue("--fg")).toBe("#1a1a1a");
+    fireEvent.click(screen.getByRole("radio", { name: "Theme color" }));
+    expect(body().style.backgroundColor).toBe("");
+    await flushSave();
+    expect(saved()).not.toHaveProperty("background");
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    expect(body().style.backgroundColor).not.toBe("");
+  });
+
+  /** Ctrl+/ as the app's shortcuts run it. */
+  const commandMenu = (at: Element) =>
+    act(() => {
+      const e = new KeyboardEvent("keydown", { key: "/", ctrlKey: true });
+      Object.defineProperty(e, "target", { value: at });
+      const command = commandForEvent(e);
+      expect(command?.id).toBe("command-menu");
+      command!.run(at);
+    });
+  const menuOpen = async (view: EditorView) => {
+    await act(async () => void (await vi.advanceTimersByTimeAsync(300)));
+    await waitFor(() => expect(completionStatus(view.state)).toBe("active"));
+  };
+  const pick = (view: EditorView, label: string) =>
+    act(() => {
+      const c = currentCompletions(view.state).find((x) => x.label === label)!;
+      expect(c, label).toBeDefined();
+      const pos = view.state.selection.main.head;
+      if (typeof c.apply === "function") c.apply(view, c, pos, pos);
+    });
+
+  it("opens the note's command menu in the selected cell with Ctrl+/", async () => {
+    await open();
+    fireEvent.keyDown(body(), { key: "ArrowDown" });
+    commandMenu(body());
+    const { input, view } = editing("Edit A2");
+    await menuOpen(view);
+    const labels = currentCompletions(view.state).map((c) => c.label);
+    expect(labels).toContain("Heading 1");
+    expect(labels).not.toContain("Cornell notes");
+    // The menu is on the page, where the board can't clip it, and goes with the editor.
+    expect(document.querySelector(".board-edit-menus .cm-tooltip-autocomplete")).not.toBeNull();
+    pick(view, "Heading 1");
+    write(view, "# Cells");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(document.querySelector(".board-edit-menus")).toBeNull();
+    await flushSave();
+    expect(saved().cells["0,1"]).toBe("# Cells");
+  });
+
+  it("puts the freeform's own table beside the text for the table command", async () => {
+    await open();
+    press(body(), place(6, 5));
+    commandMenu(body());
+    const { view } = editing("Edit G6");
+    await menuOpen(view);
+    pick(view, "Table");
+    await act(async () => void (await vi.advanceTimersByTimeAsync(10)));
+    expect(address()).toBe("Table 1:1");
+    await flushSave();
+    expect(saved().items.find((i) => i.kind === "table")).toMatchObject({ c: 6, r: 5 });
+    expect(saved().cells["6,5"]).toBeUndefined();
+  });
+
+  it("offers a table's cell only what fits in one line", async () => {
+    await open();
+    press(body(), place(6, 5));
+    fireEvent.click(screen.getByRole("button", { name: "Add a table" }));
+    commandMenu(body());
+    const { view } = editing("Edit table cell 1, 1");
+    await menuOpen(view);
+    const labels = currentCompletions(view.state).map((c) => c.label);
+    expect(labels).toContain("Bold");
+    expect(labels).not.toContain("Table");
+    expect(labels).not.toContain("Flashcards");
+  });
+
+  it("starts a new line with Shift+Enter, going on with a list", async () => {
+    await open();
+    fireEvent.keyDown(body(), { key: "ArrowDown" });
+    fireEvent.keyDown(body(), { key: "F2" });
+    const { input, view } = editing("Edit A2");
+    write(view, "- one");
+    fireEvent.keyDown(input, { key: "Enter", shiftKey: true });
+    expect(view.state.doc.toString()).toBe("- one\n- ");
+    fireEvent.keyDown(input, { key: "Escape" });
+    await flushSave().catch(() => {});
+    expect(document.querySelector(".board-edit")).toBeNull();
+    expect(document.querySelector('[data-cell="0,1"]')).toBeNull();
+  });
+
+  it("lets Enter write lines of code inside a code block", async () => {
+    await open();
+    fireEvent.keyDown(body(), { key: "ArrowDown" });
+    fireEvent.keyDown(body(), { key: "F2" });
+    const { input, view } = editing("Edit A2");
+    write(view, "```js\nlet a;\n```");
+    act(() => view.dispatch({ selection: { anchor: 12 } }));
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(view.state.doc.toString()).toBe("```js\nlet a;\n\n```");
+    act(() => view.dispatch({ selection: { anchor: view.state.doc.length } }));
+    fireEvent.keyDown(input, { key: "Enter" });
+    await flushSave();
+    expect(saved().cells["0,1"]).toBe("```js\nlet a;\n\n```");
+  });
+
+  it("is where templates go while a cell is edited, but is never taken for a note", async () => {
+    h.b = createMemoryBackend({
+      "Study.axboard": BOARD,
+      "Templates/Plan.md": "---\nstatus: new\n---\n**Goal:** ",
+    });
+    await open();
+    fireEvent.keyDown(body(), { key: "ArrowDown" });
+    expect(getInsertEditor()).toBeNull();
+    fireEvent.keyDown(body(), { key: "F2" });
+    const { input, view } = editing("Edit A2");
+    expect(getInsertEditor()?.view).toBe(view);
+    expect(getActiveEditor()).toBeNull();
+    await act(() => insertTemplate({ name: "Plan", path: "Templates/Plan.md" } as never));
+    expect(view.state.doc.toString()).toContain("**Goal:**");
+    expect(view.state.doc.toString()).not.toContain("status");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(getInsertEditor()).toBeNull();
+  });
+
+  it("follows the text bar and the toolbar while a cell is edited", async () => {
+    await open();
+    fireEvent.keyDown(body(), { key: "F2" });
+    const { view } = editing("Edit A1");
+    fireEvent.click(screen.getByRole("button", { name: /heading/i }));
+    expect(view.state.doc.toString()).toBe("# **Bold** and *soft*");
+    write(view, "# Typed");
+    expect(screen.getByLabelText("Cell text")).toHaveValue("# Typed");
+  });
+
+  it("shows several lines in the text bar without letting it join them", async () => {
+    await open();
+    fireEvent.keyDown(body(), { key: "ArrowDown" });
+    fireEvent.keyDown(body(), { key: "F2" });
+    const { input, view } = editing("Edit A2");
+    write(view, "> [!tip] One\n> two");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(address()).toBe("A2"); // the callout reaches over A3
+    const bar = screen.getByLabelText("Cell text");
+    expect(bar).toHaveValue("> [!tip] One ↵ > two");
+    expect(bar).toHaveAttribute("readonly");
+    fireEvent.focus(bar);
+    expect(document.querySelector(".board-edit")).toBeNull();
+  });
+
+  it("draws diagrams, cards and callouts as a note does", async () => {
+    await loadKatex(); // waiting for it below would use up the test's fake clock
+    const cards = "```flashcards\nQ: Cell?\nA: Unit of life\n```";
+    h.b = createMemoryBackend({
+      "Study.axboard": JSON.stringify({
+        version: 1,
+        cells: {
+          "0,0": "Plain",
+          "0,2": "> [!tip] Remember\n> this",
+          "0,8": cards,
+          "0,20": "$x^2$",
+        },
+        items: [],
+      }),
+    });
+    await open();
+    expect(document.querySelector('[data-cell="0,0"] .board-rich')).toBeNull();
+    expect(cell("0,20").querySelector(".board-rich")).toBeNull();
+    await waitFor(() => expect(cell("0,20").querySelector(".katex")).not.toBeNull());
+    await waitFor(() =>
+      expect(document.querySelectorAll(".board-rich .cm-editor")).toHaveLength(2),
+    );
+    for (const k of ["0,2", "0,8"])
+      expect(
+        document.querySelector(`[data-cell="${k}"].block .board-rich .cm-editor`),
+      ).not.toBeNull();
+    expect(cell("0,8").textContent).not.toContain("```");
   });
 
   it("opens a newer board read-only without saving it", async () => {

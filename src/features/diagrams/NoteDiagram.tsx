@@ -1,5 +1,6 @@
 import { useAppStore } from "../../app/store";
-import { getActiveEditor } from "../editor/activeEditor";
+import { isNotePath } from "../../lib/markdown";
+import { getInsertEditor } from "../editor/activeEditor";
 import { editNote } from "../files/editNote";
 import { DiagramMaker, type DiagramResult } from "./DiagramMaker";
 
@@ -11,7 +12,7 @@ export function NoteDiagram(props: { path: string; selection?: string; onClose()
   const insert = async (result: DiagramResult) => {
     if (!("mermaid" in result)) return;
     const block = "```mermaid\n" + result.mermaid + "\n```";
-    const active = getActiveEditor();
+    const active = getInsertEditor();
     if (active?.path === path) {
       const { view } = active;
       const line = view.state.doc.lineAt(view.state.selection.main.to);
@@ -25,6 +26,8 @@ export function NoteDiagram(props: { path: string; selection?: string; onClose()
       view.focus();
       return;
     }
+    // A freeform's cell that was closed meanwhile: its file isn't a note to add lines to.
+    if (!isNotePath(path)) throw new Error("The cell was closed. Open it again, then insert.");
     await editNote(path, (doc) => `${doc.replace(/\s*$/, "")}\n\n${block}\n`);
     useAppStore.getState().notify("Diagram added to the note.");
   };

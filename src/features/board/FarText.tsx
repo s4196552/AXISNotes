@@ -9,6 +9,7 @@ import {
   shownCells,
   tableColLeft,
 } from "../../lib/board";
+import { isBlock } from "./richText";
 import { headingLevel, plainLabel } from "./textFormat";
 
 // Zoomed far out, a freeform shows thousands of cells whose text is only a few pixels high.
@@ -27,8 +28,12 @@ export function FarText(props: {
   /** "c,r" of a cell being edited. */
   skip: string | null;
   lifted: Rect | null;
+  /** Its colour decides the text's. */
+  background: string | undefined;
+  /** Diagrams, cards and embeds are drawn over this, not painted. */
+  skipBlocks: boolean;
 }) {
-  const { index, items, visible, view, size, skip, lifted } = props;
+  const { index, items, visible, view, size, skip, lifted, background, skipBlocks } = props;
   const ref = useRef<HTMLCanvasElement>(null);
   const theme = useConfig((s) => s.config.theme);
   const cells = useMemo(() => shownCells(index, items, visible), [index, items, visible]);
@@ -60,6 +65,7 @@ export function FarText(props: {
     let last = "";
     for (const cell of cells) {
       if (`${cell.c},${cell.r}` === skip || (lifted && inRect(cell, lifted))) continue;
+      if (skipBlocks && isBlock(cell.text)) continue;
       write(cell.text, cell.c, cell.r, cell.span, Math.min(3, headingLevel(cell.text)));
     }
     for (const t of items) {
@@ -75,7 +81,7 @@ export function FarText(props: {
           if (text && c <= visible.c1 && c + span > visible.c0) write(text, c, t.r + r, span);
         });
     }
-  }, [cells, items, visible, view, size, skip, lifted, theme]);
+  }, [cells, items, visible, view, size, skip, lifted, theme, background, skipBlocks]);
 
   return <canvas ref={ref} className="board-far" aria-hidden />;
 }

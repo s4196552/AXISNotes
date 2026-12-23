@@ -9,14 +9,17 @@ import {
   ImagePlus,
   Italic,
   ListChecks,
+  PaintBucket,
   PencilLine,
   RectangleHorizontal,
   Scissors,
+  SquareSlash,
   Table2,
   Trash2,
 } from "lucide-react";
 import { useFitToViewport } from "../../app/menuPosition";
 import { ContextMenu, MenuGroup, MenuItem } from "../filetree/ContextMenu";
+import { shortcutLabel } from "../commands/registry";
 import "../filetree/filetree.css";
 
 // A freeform's right-click menu, on empty space, text or a selected area (T-354). Items
@@ -35,6 +38,9 @@ export interface BoardMenuActions {
   button(): void;
   image(): void;
   table(): void;
+  background(): void;
+  /** Open the command menu in the cell; null when more than one is selected. */
+  commands: (() => void) | null;
 }
 
 export function BoardMenu(props: {
@@ -70,6 +76,14 @@ export function BoardMenu(props: {
                 onClick={a.edit}
               />
             )}
+            {a.commands && (
+              <MenuItem
+                label="Insert…"
+                icon={SquareSlash}
+                shortcut={shortcutLabel("command-menu")}
+                onClick={a.commands}
+              />
+            )}
             {!filled && (
               <>
                 <MenuItem label="Button here" icon={RectangleHorizontal} onClick={a.button} />
@@ -97,6 +111,11 @@ export function BoardMenu(props: {
             <MenuItem label="Bold" icon={Bold} onClick={a.bold} />
             <MenuItem label="Italic" icon={Italic} onClick={a.italic} />
             <MenuItem label="Checkbox" icon={ListChecks} onClick={a.checkbox} />
+          </MenuGroup>
+        )}
+        {!filled && !readOnly && (
+          <MenuGroup>
+            <MenuItem label="Background color…" icon={PaintBucket} onClick={a.background} />
           </MenuGroup>
         )}
         {filled && !readOnly && (

@@ -67,6 +67,8 @@ export const aiBlockSpec = (state: EditorState, id: string) =>
   state.field(aiBlockField, false)?.find((b) => b.id === id);
 
 const pathFacet = StateField.define<string>({ create: () => "", update: (v) => v });
+/** What its blocks are parked under: the note's path, or one cell of a freeform. */
+const parkField = StateField.define<string>({ create: () => "", update: (v) => v });
 
 const roots = new WeakMap<HTMLElement, Root>();
 
@@ -144,7 +146,7 @@ export function queueAiBlock(path: string, spec: Omit<AiBlockSpec, "id">): strin
 
 /** Park the blocks when the editor closes; they come back with the note. */
 const keep = ViewPlugin.define((view) => {
-  const path = view.state.field(pathFacet);
+  const path = view.state.field(parkField);
   let blocks = view.state.field(aiBlockField, false) ?? [];
   return {
     update(u) {
@@ -195,11 +197,13 @@ useAppStore.subscribe((s, prev) => {
   if (s.vault?.root !== prev.vault?.root) discardParkedBlocks();
 });
 
-/** AI blocks for the note at `path`, with any it had when it was last open. */
-export function aiBlocks(path: string): Extension {
+/** AI blocks for the note at `path`, with any it had when it was last open. In a freeform's
+ *  cell, `parkAs` names the cell, so they come back in that one. */
+export function aiBlocks(path: string, parkAs = path): Extension {
   return [
     pathFacet.init(() => path),
-    aiBlockField.init((state) => unpark(path, state)),
+    parkField.init(() => parkAs),
+    aiBlockField.init((state) => unpark(parkAs, state)),
     aiBlockDecorations,
     keep,
   ];

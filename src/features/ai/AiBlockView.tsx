@@ -61,6 +61,7 @@ import {
   type SkillDestination,
 } from "../skills/skillDestination";
 import { skillIcon } from "../skills/skillIcons";
+import { isNotePath } from "../../lib/markdown";
 import { useUi } from "../commands/ui";
 import { cleanReply } from "./fixPrompt";
 import { recordTeach, STUDY_SKILLS, withStudySources } from "../comprehension/studyResults";
@@ -101,7 +102,8 @@ function initialState(hasSelection: boolean, skill: string | null, path: string)
     html: null,
     files: null,
     prompt: "",
-    useNote: !hasSelection,
+    // A cell of a freeform is asked about by itself: its file is not text to read.
+    useNote: !hasSelection && isNotePath(path),
     useSelection: hasSelection,
     keepPrompt: false,
     choice: loadChoice(vault) ?? { effort: "balanced" },
@@ -188,7 +190,8 @@ export function AiBlock({ id, path, view }: AiBlockProps) {
       attach: cur.useNote ? [path] : [],
       // Follow-ups re-send earlier answers: hold them to those answers' rule.
       ...(cur.turns?.length && cur.convRule ? { atLeast: cur.convRule } : {}),
-      sources: sel ? [path] : [],
+      // Asked from a freeform's cell, the freeform's AI rule always holds.
+      sources: sel || !isNotePath(path) ? [path] : [],
     };
   };
   const request = useMemo(
@@ -577,25 +580,27 @@ export function AiBlock({ id, path, view }: AiBlockProps) {
             </select>
           </label>
         )}
-        <button
-          type="button"
-          className="ai-chip ai-scope"
-          aria-pressed={state.useNote}
-          disabled={running || chatting}
-          onClick={() => patch({ useNote: !state.useNote })}
-          title={
-            state.useNote
-              ? "The AI reads this note. Click to leave it out."
-              : "Click to let the AI read this note."
-          }
-        >
-          {state.useNote ? "Reads: " : "Not reading: "}
-          {spec?.sources?.length
-            ? `${spec.sources.length} ${spec.sources.length === 1 ? "note" : "notes"}`
-            : skill?.reads === "folder"
-              ? `notes in ${homeFolder(path) || "the vault"}`
-              : noteName(path)}
-        </button>
+        {isNotePath(path) && (
+          <button
+            type="button"
+            className="ai-chip ai-scope"
+            aria-pressed={state.useNote}
+            disabled={running || chatting}
+            onClick={() => patch({ useNote: !state.useNote })}
+            title={
+              state.useNote
+                ? "The AI reads this note. Click to leave it out."
+                : "Click to let the AI read this note."
+            }
+          >
+            {state.useNote ? "Reads: " : "Not reading: "}
+            {spec?.sources?.length
+              ? `${spec.sources.length} ${spec.sources.length === 1 ? "note" : "notes"}`
+              : skill?.reads === "folder"
+                ? `notes in ${homeFolder(path) || "the vault"}`
+                : noteName(path)}
+          </button>
+        )}
         {selection?.text && (
           <button
             type="button"

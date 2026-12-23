@@ -29,6 +29,13 @@ export function isDarkTheme(): boolean {
 }
 
 /** The diagram as an SVG string (throws on invalid code). */
+/** Whether `el` is on something dark: a surface with colours of its own (Settings → Colours,
+ *  a freeform's background) says so itself, the rest follows the theme. */
+export function isDarkAt(el: Element): boolean {
+  const own = getComputedStyle(el).colorScheme;
+  return own === "dark" || own === "light" ? own === "dark" : isDarkTheme();
+}
+
 export async function renderMermaid(code: string, dark = isDarkTheme()): Promise<string> {
   const mermaid = await loadMermaid();
   const want = dark ? "dark" : "default";

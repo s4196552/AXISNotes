@@ -8,6 +8,7 @@ import { Key } from "webdriverio";
 
 const vault = process.env.AXIS_E2E_VAULT!;
 interface Saved {
+  background?: string;
   cells: Record<string, string>;
   items: { id: string; kind: string; c: number; r: number }[];
 }
@@ -103,6 +104,48 @@ describe("Freeforms", () => {
     await browser.keys([Key.Ctrl, "v"]);
     await onDisk((b) => b.items.length === 2, "the button was not pasted");
     expect(saved().items[1]).toMatchObject({ kind: "button", c: 8, r: 13 });
+  });
+
+  it("runs a note's commands in a cell, and draws what they make (T-356)", async () => {
+    await press(1, 14);
+    await browser.keys([Key.Ctrl, "/"]);
+    await $(".board-edit-menus .cm-tooltip-autocomplete").waitForDisplayed();
+    await browser.keys("callout");
+    await expect($(".board-edit-menus li[aria-selected]")).toHaveText(
+      expect.stringContaining("Callout"),
+    );
+    await browser.pause(150); // the menu ignores an Enter right after it changes
+    await browser.keys(Key.Enter);
+    await browser.keys("Mitosis");
+    await browser.keys(Key.Enter);
+    await onDisk((b) => /^> \[!\w+\].*\n> Mitosis$/.test(b.cells["1,14"] ?? ""), "no callout");
+    await $('[data-cell="1,14"] .cm-callout').waitForDisplayed();
+    // Escape leaves a cell as it was.
+    await press(10, 1);
+    expect(await address()).toBe("K2");
+    await browser.keys("Not kept");
+    await expect($(".board-edit")).toHaveText("Not kept");
+    await browser.keys(Key.Escape);
+    await press(10, 6);
+    expect(await address()).toBe("K7");
+    await browser.keys("Kept");
+    await browser.keys(Key.Enter);
+    await onDisk((b) => b.cells["10,6"] === "Kept", "typed text was not saved");
+    expect(saved().cells["10,1"]).toBeUndefined();
+  });
+
+  it("gives the freeform a background color of its own (T-356)", async () => {
+    await $('button[aria-label="Background color"]').click();
+    await $('[role="radio"][aria-label="Navy"]').click();
+    await onDisk((b) => b.background === "#0f1c33", "the background was not saved");
+    const look = await browser.execute(() => {
+      const s = getComputedStyle(document.querySelector(".board-body")!);
+      return [s.backgroundColor, s.color];
+    });
+    expect(look).toEqual(["rgb(15, 28, 51)", "rgb(242, 242, 242)"]);
+    await $('[role="radio"][aria-label="Theme color"]').click();
+    await onDisk((b) => b.background === undefined, "the background was not taken away");
+    await browser.keys(Key.Escape);
   });
 
   it("zooms the content with Ctrl + wheel, and presses still land", async () => {

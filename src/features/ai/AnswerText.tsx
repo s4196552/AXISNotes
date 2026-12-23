@@ -1,17 +1,33 @@
 import { createElement, Fragment, memo, useMemo, type ReactNode } from "react";
 import { markdown, markdownLanguage } from "@codemirror/lang-markdown";
+import { parseMarkdownEmbed } from "../../lib/attachments";
 import { parseTable } from "../../lib/markdownTables";
 import { calloutKind } from "../editor/obsidianSyntax";
 import { codeColor } from "../editor/codeColors";
+import { inlineIconTarget } from "../editor/inlineIcons";
+import { closeInline } from "../editor/math";
 import { InlineText } from "../tasks/InlineText";
+import { InlineIcon, InlineMath } from "./InlineExtras";
 
 // Reuse the note editor's parser without mounting editable notes, loading embeds,
 // registering commands or starting autosave. HTML/media remain inert React text.
 const parser = markdown({
   base: markdownLanguage,
   extensions: {
-    defineNodes: ["AnswerWikiLink", "AnswerHighlight"],
+    defineNodes: ["AnswerWikiLink", "AnswerHighlight", "AnswerMath"],
     parseInline: [
+      {
+        name: "AnswerMath",
+        before: "Escape",
+        parse(cx, next, pos) {
+          if (next !== 36) return -1;
+          const line = cx.slice(pos, cx.end).split("\n", 1)[0]!;
+          const delim = line[1] === "$" ? 2 : 1;
+          const end = delim === 2 ? line.indexOf("$$", 3) : closeInline(line, 1);
+          if (end < 0) return -1;
+          return cx.addElement(cx.elt("AnswerMath", pos, pos + end + delim));
+        },
+      },
       {
         name: "AnswerWikiLink",
         before: "Link",
@@ -118,6 +134,8 @@ function renderMarkdown(text: string, props: AnswerProps, depth = 0, inline = fa
         return <code>{text.slice(n.firstChild!.to, n.lastChild!.from).replace(/\n/g, " ")}</code>;
       case "AnswerWikiLink":
         return <InlineText text={source} from={props.from} isKnown={props.isKnown} />;
+      case "AnswerMath":
+        return <InlineMath tex={source.replace(/^\$+|\$+$/g, "")} />;
       case "AnswerHighlight":
         return <mark>{again(source.slice(2, -2), true)}</mark>;
       case "BulletList":
@@ -219,7 +237,11 @@ function renderMarkdown(text: string, props: AnswerProps, depth = 0, inline = fa
           </span>
         );
       }
-      case "Image":
+      case "Image": {
+        const image = parseMarkdownEmbed(source);
+        const icon = image && inlineIconTarget(image.src);
+        return icon ? <InlineIcon target={icon} label={image.alt || "Icon"} /> : source;
+      }
       case "HTMLBlock":
       case "HTMLTag":
         return source;

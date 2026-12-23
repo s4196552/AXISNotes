@@ -79,6 +79,8 @@ export interface Board {
   cells: Record<string, string>;
   /** Drawn in order: later items are on top. */
   items: BoardItem[];
+  /** Its own background colour, `#rrggbb`; absent for the theme's (T-356). */
+  background?: string;
 }
 
 export class NewerBoardError extends Error {
@@ -203,7 +205,8 @@ export function parseBoard(text: string): Board {
   const items = (Array.isArray(o.items) ? o.items : [])
     .map((i) => parseItem(i, seen))
     .filter((i): i is BoardItem => i !== null);
-  return { cells, items };
+  const background = /^#[0-9a-f]{6}$/i.test(str(o.background)) ? str(o.background) : "";
+  return { cells, items, ...(background && { background: background.toLowerCase() }) };
 }
 
 /** The file text: stable key order (cells by row, then column), so diffs stay small. */
@@ -216,7 +219,9 @@ export function serializeBoard(board: Board): string {
   const cells: Record<string, string> = {};
   for (const k of keys) cells[k] = board.cells[k]!;
   const items = board.items.map(ordered);
-  return JSON.stringify({ type: "axboard", version: BOARD_VERSION, cells, items }, null, 2) + "\n";
+  const { background } = board;
+  const file = { type: "axboard", version: BOARD_VERSION, ...(background && { background }) };
+  return JSON.stringify({ ...file, cells, items }, null, 2) + "\n";
 }
 
 /** An item's keys in one fixed order, however it was built. */
@@ -241,6 +246,14 @@ export function setCell(board: Board, p: Pos, text: string): Board {
   if (text === "") delete cells[k];
   else cells[k] = text;
   return { ...board, cells };
+}
+
+/** Give the freeform its own background colour, or the theme's again. */
+export function setBackground(board: Board, background: string | undefined): Board {
+  if (board.background === background) return board;
+  const next = { ...board, background };
+  if (!background) delete next.background;
+  return next;
 }
 
 export interface Rect {
@@ -409,7 +422,7 @@ export function moveRect(board: Board, x: Rect, dc: number, dr: number, copy = f
   const items = copy
     ? [...board.items, ...[...picked].map((i) => ({ ...shift(i), id: newId() }))]
     : board.items.map((i) => (picked.has(i) ? shift(i) : i));
-  return { cells, items };
+  return { ...board, cells, items };
 }
 
 /** How far down to move the text and items in `x` by about (`dc`, `dr`) so that no text lands
@@ -440,7 +453,12 @@ const textWidth = (text: string) =>
 
 /** Everything on the board, or null when it is empty. `drawn` counts text at about its drawn
  *  size, else as the one cell that holds it. */
-export function contentBounds(board: Board, drawn = false): Rect | null {
+export function contentBounds(
+  board: Board,
+  drawn = false,
+  /** The cells a text takes when drawn, where that isn't plain from the text. */
+  sizeOf?: (text: string) => { w: number; h: number } | null,
+): Rect | null {
   let out: Rect | null = null;
   const add = (c: number, r: number, w: number, h: number) => {
     out = out
@@ -454,7 +472,9 @@ export function contentBounds(board: Board, drawn = false): Rect | null {
   };
   for (const [k, text] of Object.entries(board.cells)) {
     const p = parseKey(k)!;
-    if (drawn) add(p.c, p.r, Math.min(40, textWidth(text)), text.split("\n").length);
+    const size = drawn && sizeOf?.(text);
+    if (size) add(p.c, p.r, size.w, size.h);
+    else if (drawn) add(p.c, p.r, Math.min(40, textWidth(text)), text.split("\n").length);
     else add(p.c, p.r, 1, 1);
   }
   for (const i of board.items) add(i.c, i.r, i.w, i.h);
@@ -525,6 +545,7 @@ export function clipAt(clip: Clip, at: Pos): Board {
 }
 
 export const addAll = (board: Board, more: Board): Board => ({
+  ...board,
   cells: { ...board.cells, ...more.cells },
   items: [...board.items, ...more.items],
 });
@@ -538,7 +559,8 @@ export interface CellIndex {
   tall: { c: number; r: number; lines: number; text: string }[];
 }
 
-export function indexCells(cells: Board["cells"]): CellIndex {
+/** `linesOf` says how many lines a text takes, where that is more than it has. */
+export function indexCells(cells: Board["cells"], linesOf?: (text: string) => number): CellIndex {
   const rows: CellIndex["rows"] = new Map();
   const tall: CellIndex["tall"] = [];
   for (const k in cells) {
@@ -549,7 +571,8 @@ export function indexCells(cells: Board["cells"]): CellIndex {
     const row = rows.get(r);
     if (row) row.push({ c, text });
     else rows.set(r, [{ c, text }]);
-    if (text.includes("\n")) tall.push({ c, r, lines: text.split("\n").length, text });
+    const lines = Math.max(text.includes("\n") ? text.split("\n").length : 1, linesOf?.(text) ?? 1);
+    if (lines > 1) tall.push({ c, r, lines, text });
   }
   for (const row of rows.values()) row.sort((a, b) => a.c - b.c);
   return { rows, tall };
@@ -579,7 +602,7 @@ export function textOver(index: CellIndex, p: Pos): Pos | null {
 export function shownCells(index: CellIndex, items: BoardItem[], v: Rect): ShownCell[] {
   const out: ShownCell[] = [];
   const near = items.filter((i) => i.r <= v.r1 && i.r + i.h > v.r0 && i.c + i.w > v.c0 - MAX_SPAN);
-  const spanOf = (row: { c: number }[], i: number, r: number) => {
+  const spanOf = (row: { c: number }[], i: number, r: number, near: BoardItem[]) => {
     const { c } = row[i]!;
     let end = c + MAX_SPAN;
     const next = row[i + 1];
@@ -591,12 +614,15 @@ export function shownCells(index: CellIndex, items: BoardItem[], v: Rect): Shown
   for (let r = v.r0; r <= v.r1; r++) {
     const row = index.rows.get(r);
     row?.forEach(({ c, text }, i) => {
-      if (c <= v.c1 && c > v.c0 - MAX_SPAN) out.push({ c, r, text, span: spanOf(row, i, r) });
+      if (c <= v.c1 && c > v.c0 - MAX_SPAN) out.push({ c, r, text, span: spanOf(row, i, r, near) });
     });
   }
   for (const t of index.tall)
-    if (t.r < v.r0 && t.r + t.lines > v.r0 && t.c <= v.c1 && t.c > v.c0 - MAX_SPAN)
-      out.push({ c: t.c, r: t.r, text: t.text, span: MAX_SPAN });
+    if (t.r < v.r0 && t.r + t.lines > v.r0 && t.c <= v.c1 && t.c > v.c0 - MAX_SPAN) {
+      const row = index.rows.get(t.r)!;
+      const i = row.findIndex((x) => x.c === t.c);
+      out.push({ c: t.c, r: t.r, text: t.text, span: spanOf(row, i, t.r, items) });
+    }
   return out;
 }
 

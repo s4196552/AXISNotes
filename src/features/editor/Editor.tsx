@@ -25,7 +25,6 @@ import { backend, isBackendError, type VaultChange } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
 import { type Props, splitFrontmatter, withFrontmatter } from "../../lib/markdown";
-import { useUi } from "../commands/ui";
 import {
   currentVault,
   registerDocument,
@@ -89,7 +88,6 @@ import {
   commandMenuAnchor,
   commandMenuRender,
   emojiCompletions,
-  type QuickCommandConfig,
   quickCommandConfig,
   slashCompletions,
 } from "./quickCommands";
@@ -115,21 +113,8 @@ function blankLineHint(): string {
   return key ? `Type here, or ${key} for commands` : "Type here";
 }
 
-function quickConfig(): QuickCommandConfig {
-  const config = useConfig.getState().config;
-  return {
-    ...config.quickCommands,
-    dailyFormat: config.dailyNotes.format,
-    dailyFolder: config.dailyNotes.folder,
-    templatesFolder: config.templatesFolder,
-    insertTemplate: () => useUi.getState().open({ kind: "templates", mode: "insert" }),
-    runCommand: (id) =>
-      allCommands()
-        .find((c) => c.id === id)
-        ?.run(),
-  };
-}
 import { codeLanguageCompletions } from "./code";
+import { quickConfig } from "./quickConfig";
 import { axisTheme } from "./theme";
 import "./editor.css";
 
