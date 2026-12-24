@@ -69,10 +69,24 @@ pub(crate) fn temp_beside(abs: &Path) -> PathBuf {
     ))
 }
 
+/// Whether flushing failed only because this drive can't do it: some network and cloud
+/// drives refuse. Their files are saved without it, as before T-361.
+fn flush_unsupported(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
+    )
+        // ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_CALL_NOT_IMPLEMENTED
+        || (cfg!(windows) && matches!(e.raw_os_error(), Some(1 | 50 | 120)))
+}
+
 /// Write `bytes` to `file` and wait until they are on the disk, not only in its cache.
 fn write_synced(mut file: fs::File, bytes: &[u8]) -> io::Result<()> {
     file.write_all(bytes)?;
-    file.sync_all()
+    match file.sync_all() {
+        Err(e) if flush_unsupported(&e) => Ok(()),
+        result => result,
+    }
 }
 
 /// Replace `abs` in one step. The new content is on the disk before it takes the old one's
@@ -1032,6 +1046,22 @@ pub(crate) mod tests {
             .filter(|n| n.ends_with(".axisnotes-tmp"))
             .collect();
         assert!(names.is_empty(), "left behind: {names:?}");
+    }
+
+    #[test]
+    fn only_a_drive_that_cannot_flush_is_excused() {
+        assert!(flush_unsupported(&io::ErrorKind::Unsupported.into()));
+        for kind in [io::ErrorKind::StorageFull, io::ErrorKind::PermissionDenied] {
+            assert!(!flush_unsupported(&kind.into()));
+        }
+        #[cfg(windows)]
+        {
+            assert!(flush_unsupported(&io::Error::from_raw_os_error(1)));
+            // A disk that is full or broken is a failed save.
+            for code in [112, 1117] {
+                assert!(!flush_unsupported(&io::Error::from_raw_os_error(code)));
+            }
+        }
     }
 
     #[test]
