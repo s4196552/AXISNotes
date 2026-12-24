@@ -1,4 +1,4 @@
-import { type CSSProperties, useId, useMemo, useState } from "react";
+import { type CSSProperties, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
@@ -52,22 +52,36 @@ interface Props {
   onFront(front: boolean): void;
   onRun?(): void;
   onClose(): void;
+  /** Changes, to something other than 0, when the keyboard is to go to the first field. */
+  focus: number;
   onSelectCell(row: number, col: number): void;
 }
 
 export function ItemPanel(props: Props) {
-  const { item } = props;
+  const { item, focus } = props;
   const title = panelTitle(item);
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!focus) return;
+    const field = ref.current?.querySelector<HTMLElement>("input, textarea, select");
+    field?.focus();
+    if (field instanceof HTMLInputElement) field.select();
+  }, [focus]);
   return (
     <div
       className="board-panel"
       role="dialog"
       aria-label={`${title} settings`}
+      ref={ref}
       style={props.style}
       onPointerDown={(e) => e.stopPropagation()}
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Escape") props.onClose();
+        // On a colour, checkbox or button there is no text to erase.
+        const types = "input:not([type=checkbox]), textarea, select";
+        if (e.key !== "Backspace" && e.key !== "Delete") return;
+        if (!e.repeat && !(e.target as Element).matches(types)) props.onDelete();
       }}
     >
       <div className="board-panel-head">
@@ -170,11 +184,7 @@ function LabelField(props: { label: string; onChange(patch: { label: string }): 
   return (
     <label className="board-panel-row">
       <span>Label</span>
-      <input
-        autoFocus
-        value={props.label}
-        onChange={(e) => props.onChange({ label: e.target.value })}
-      />
+      <input value={props.label} onChange={(e) => props.onChange({ label: e.target.value })} />
     </label>
   );
 }
@@ -327,7 +337,6 @@ function ButtonFields({ item, onChange }: Props & { item: ButtonItem }) {
       <label className="board-panel-row">
         <span>Label</span>
         <input
-          autoFocus
           value={item.label}
           onChange={(e) =>
             onChange({ label: e.target.value, w: Math.max(item.w, buttonWidth(e.target.value)) })
@@ -413,7 +422,6 @@ function ImageFields({ item, onChange }: Props & { item: ImageItem }) {
       <label className="board-panel-row">
         <span>Description</span>
         <input
-          autoFocus
           value={item.alt}
           placeholder="What the picture shows"
           onChange={(e) => onChange({ alt: e.target.value })}

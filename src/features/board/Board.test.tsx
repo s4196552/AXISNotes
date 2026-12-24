@@ -272,6 +272,11 @@ describe("Freeform", () => {
   };
   const cell = (k: string) => document.querySelector(`[data-cell="${k}"]`)!;
 
+  const add = (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /^Add a section, slider/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+  };
+
   it("picks the cell that is pressed, and the text that runs over it (T-354)", async () => {
     await open();
     press(body(), place(6, 5));
@@ -293,6 +298,108 @@ describe("Freeform", () => {
     expect(address()).toMatch(/^A.*:/);
     press(document.querySelector('[data-table-cell="1,2"]')!, place(17, 9));
     expect(address()).toBe("Table 2:3");
+  });
+
+  it("drags a table by any of its cells, and leaves text it was dropped on (T-360)", async () => {
+    await open();
+    press(body(), place(8, 14));
+    typeHere("Under", "Edit I15");
+    press(body(), place(8, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Add a table" }));
+    const middle = () => document.querySelector('[data-table-cell="1,1"]')!;
+    const at = () => saved().items.find((i) => i.kind === "table");
+    // A press without a drag still picks the cell.
+    press(middle(), place(13, 9));
+    expect(address()).toBe("Table 2:2");
+    press(middle(), place(13, 9), place(13, 14));
+    expect(address()).toBe("Table");
+    await flushSave();
+    expect(at()).toMatchObject({ c: 8, r: 13 });
+    press(middle(), place(13, 14), place(15, 9));
+    await flushSave();
+    expect(at()).toMatchObject({ c: 10, r: 8 });
+    expect(saved().cells["8,14"]).toBe("Under");
+    press(middle(), place(15, 9), place(15, 19), { ctrlKey: true });
+    await flushSave();
+    expect(saved().items.filter((i) => i.kind === "table")).toHaveLength(2);
+  });
+
+  it("deletes the element just added or pressed with Backspace (T-360)", async () => {
+    await open();
+    press(body(), place(8, 8));
+    const kinds = () => saved().items.map((i) => (i.kind === "control" ? i.control : i.kind));
+    for (const name of ["Slider", "Section", "Sticky note", "Date"]) {
+      add(name);
+      if (screen.queryByLabelText(/^Edit/))
+        fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+      expect(body()).toHaveFocus();
+      fireEvent.keyDown(body(), { key: "Backspace" });
+      expect(screen.queryByRole("dialog")).toBeNull();
+    }
+    add("Slider");
+    const slider = document.querySelector<HTMLElement>(".board-slider")!;
+    fireEvent.pointerDown(slider, { button: 0 });
+    slider.focus();
+    fireEvent.keyDown(slider, { key: "Backspace" });
+    // Held down, it leaves the text behind the element alone.
+    fireEvent.keyDown(body(), { key: "Backspace", repeat: true });
+    fireEvent.click(screen.getByRole("button", { name: "Add a button" }));
+    fireEvent.keyDown(body(), { key: "Backspace" });
+    press(body(), place(1, 6));
+    typeHere("done", "Edit B7");
+    await flushSave();
+    expect(kinds()).toEqual(["button"]); // the one that was there
+    expect(saved().cells["0,0"]).toBe("**Bold** and *soft*");
+  });
+
+  it("keeps Backspace for text in the settings, and names an element by typing (T-360)", async () => {
+    await open();
+    press(body(), place(8, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Add a button" }));
+    fireEvent.keyDown(body(), { key: "G" });
+    const label = screen.getByLabelText("Label");
+    expect(label).toHaveFocus();
+    fireEvent.keyDown(label, { key: "Backspace" });
+    await flushSave();
+    expect(saved().items).toHaveLength(2);
+    const color = screen
+      .getByRole("dialog")
+      .querySelector<HTMLElement>(".board-panel button[aria-pressed], .board-panel [role=radio]")!;
+    fireEvent.keyDown(color, { key: "Backspace" });
+    await flushSave();
+    expect(saved().items).toHaveLength(1);
+  });
+
+  it("empties a table's cell with Backspace, then deletes the table (T-360)", async () => {
+    await open();
+    const tables = () => saved().items.filter((i) => i.kind === "table");
+    press(body(), place(8, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Add a table" }));
+    fireEvent.keyDown(body(), { key: "Backspace" });
+    press(body(), place(8, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Add a table" }));
+    typeHere("One", "Edit table cell 1, 1");
+    typeHere("Two", "Edit table cell 2, 1");
+    await flushSave();
+    expect(tables()).toHaveLength(1); // the empty one went at once
+    fireEvent.keyDown(body(), { key: "ArrowUp" });
+    fireEvent.keyDown(body(), { key: "Backspace" });
+    expect(address()).toBe("Table 2:1");
+    fireEvent.keyDown(body(), { key: "Backspace", repeat: true });
+    expect(address()).toBe("Table 2:1");
+    fireEvent.keyDown(body(), { key: "Backspace" });
+    expect(address()).toBe("Table");
+    await flushSave();
+    expect(tables()[0]).toMatchObject({
+      cells: [
+        ["One", "", ""],
+        ["", "", ""],
+        ["", "", ""],
+      ],
+    });
+    fireEvent.keyDown(body(), { key: "Backspace" });
+    await flushSave();
+    expect(tables()).toHaveLength(0);
   });
 
   it("drags text to another cell, and copies it with Ctrl (T-354)", async () => {
@@ -370,11 +477,6 @@ describe("Freeform", () => {
   });
 
   // ---- Elements besides buttons, and ready-made backgrounds (T-359) ----
-
-  const add = (name: string) => {
-    fireEvent.click(screen.getByRole("button", { name: /^Add a section, slider/ }));
-    fireEvent.click(screen.getByRole("menuitem", { name }));
-  };
 
   it("applies a ready-made background as one step", async () => {
     await open();
