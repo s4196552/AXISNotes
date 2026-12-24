@@ -597,3 +597,74 @@ fn claude_draws_on_canvases_it_may_see() {
     assert!(e.contains("No note"), "{e}");
     assert!(!v.file("School/Mitosis.axcanvas").contains("Medical"));
 }
+
+/// The kept versions of a file, newest first.
+fn versions(v: &Vault, path: &str) -> Vec<String> {
+    crate::history::list(v.dir.path(), path)
+        .unwrap()
+        .iter()
+        .map(|kept| crate::history::read(v.dir.path(), path, &kept.id).unwrap())
+        .collect()
+}
+
+/// Write as the user would in the app or another editor, with an mtime of its own.
+fn user_writes(v: &Vault, path: &str, text: &str) {
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    fs::write(v.dir.path().join(path), text).unwrap();
+}
+
+#[test]
+fn the_users_text_is_kept_before_claude_changes_a_note() {
+    let mut v = Vault::new(ON_RW);
+    let path = "School/Mine.md";
+    let edit = |v: &mut Vault, text: &str| {
+        let stamp = v.ok("read_note", json!({ "path": path }))["modifiedMs"].clone();
+        v.ok(
+            "edit_note",
+            json!({ "path": path, "content": text, "expectedModifiedMs": stamp }),
+        );
+    };
+    user_writes(&v, path, "mine");
+    edit(&mut v, "claude 1");
+    assert_eq!(versions(&v, path), ["mine"]);
+
+    // Claude's next steps, moments later, change its own text: not worth a version each.
+    edit(&mut v, "claude 2");
+    v.ok("append_to_note", json!({ "path": path, "text": "more" }));
+    assert_eq!(versions(&v, path), ["mine"]);
+
+    // The user's changes in between are always kept, however soon.
+    user_writes(&v, path, "mine again");
+    v.ok(
+        "replace_in_note",
+        json!({ "path": path, "oldText": "again", "newText": "gone" }),
+    );
+    assert_eq!(versions(&v, path), ["mine again", "mine"]);
+    user_writes(&v, path, "third");
+    v.ok("append_to_note", json!({ "path": path, "text": "x" }));
+    assert_eq!(versions(&v, path), ["third", "mine again", "mine"]);
+}
+
+#[test]
+fn a_drawing_in_many_steps_keeps_the_users_canvas() {
+    let mut v = Vault::new(ON_RW);
+    v.ok(
+        "create_canvas",
+        json!({ "path": "School/Map", "shapes": [{ "id": "u", "text": "Mine" }] }),
+    );
+    let path = "School/Map.axcanvas";
+    let mine = v.file(path).replace("Mine", "Drawn by the user");
+    user_writes(&v, path, &mine);
+    for i in 0..6 {
+        v.ok(
+            "add_to_canvas",
+            json!({ "path": "School/Map", "shapes": [{ "text": format!("Step {i}") }] }),
+        );
+    }
+    v.ok(
+        "change_canvas",
+        json!({ "path": "School/Map", "delete": ["u"] }),
+    );
+    assert!(!v.file(path).contains("Drawn by the user"));
+    assert_eq!(versions(&v, path), [mine]);
+}

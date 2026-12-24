@@ -5,7 +5,9 @@ pub mod watcher;
 
 use std::collections::HashSet;
 use std::fs;
+use std::io::{self, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::UNIX_EPOCH;
 
 use serde::Serialize;
@@ -53,6 +55,55 @@ pub struct FileContent {
 #[serde(rename_all = "camelCase")]
 pub struct WriteResult {
     pub modified_ms: u64,
+}
+
+/// A name for a temporary file next to `abs`, different on every call: the app and Claude's
+/// connector (a process of its own) may be writing the same file at the same moment.
+pub(crate) fn temp_beside(abs: &Path) -> PathBuf {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let name = abs.file_name().unwrap_or_default().to_string_lossy();
+    abs.with_file_name(format!(
+        ".{name}.{}-{}.axisnotes-tmp",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ))
+}
+
+/// Whether flushing failed only because this drive can't do it: some network and cloud
+/// drives refuse. Their files are saved without it, as before T-361.
+fn flush_unsupported(e: &io::Error) -> bool {
+    matches!(
+        e.kind(),
+        io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
+    )
+        // ERROR_INVALID_FUNCTION, ERROR_NOT_SUPPORTED, ERROR_CALL_NOT_IMPLEMENTED
+        || (cfg!(windows) && matches!(e.raw_os_error(), Some(1 | 50 | 120)))
+}
+
+/// Write `bytes` to `file` and wait until they are on the disk, not only in its cache.
+fn write_synced(mut file: fs::File, bytes: &[u8]) -> io::Result<()> {
+    file.write_all(bytes)?;
+    match file.sync_all() {
+        Err(e) if flush_unsupported(&e) => Ok(()),
+        result => result,
+    }
+}
+
+/// Replace `abs` in one step. The new content is on the disk before it takes the old one's
+/// place, so a crash or power cut leaves the old file or the new one, never an empty or
+/// half-written one.
+fn replace_file(abs: &Path, bytes: &[u8]) -> io::Result<()> {
+    let tmp = temp_beside(abs);
+    let written = fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&tmp)
+        .and_then(|file| write_synced(file, bytes))
+        .and_then(|()| fs::rename(&tmp, abs));
+    if written.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    written
 }
 
 /// Hidden from the tree and from watcher events: dot-entries (`.axisnotes`, `.git`, ...)
@@ -337,17 +388,10 @@ impl Vault {
         if let Some(parent) = abs.parent() {
             fs::create_dir_all(parent)?;
         }
-        let file_name = abs
-            .file_name()
-            .ok_or_else(|| AppError::InvalidName(rel.to_string()))?
-            .to_string_lossy()
-            .into_owned();
-        let tmp = abs.with_file_name(format!(".{file_name}.axisnotes-tmp"));
-        fs::write(&tmp, content)?;
-        if let Err(e) = fs::rename(&tmp, &abs) {
-            let _ = fs::remove_file(&tmp);
-            return Err(e.into());
+        if abs.file_name().is_none() {
+            return Err(AppError::InvalidName(rel.to_string()));
         }
+        replace_file(&abs, content.as_bytes())?;
         let meta = fs::metadata(&abs)?;
         Ok(WriteResult {
             modified_ms: modified_ms(&meta),
@@ -361,17 +405,7 @@ impl Vault {
         if let Some(parent) = abs.parent() {
             fs::create_dir_all(parent)?;
         }
-        let file_name = abs
-            .file_name()
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
-        let tmp = abs.with_file_name(format!(".{file_name}.axisnotes-tmp"));
-        fs::write(&tmp, bytes)?;
-        if let Err(e) = fs::rename(&tmp, &abs) {
-            let _ = fs::remove_file(&tmp);
-            return Err(e.into());
-        }
+        replace_file(&abs, bytes)?;
         Ok(())
     }
 
@@ -384,7 +418,19 @@ impl Vault {
         if let Some(parent) = abs.parent() {
             fs::create_dir_all(parent)?;
         }
-        fs::write(&abs, content)?;
+        // `create_new`: never write over a file someone else made since the check above.
+        let file = fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&abs)
+            .map_err(|e| match e.kind() {
+                io::ErrorKind::AlreadyExists => AppError::AlreadyExists(rel.to_string()),
+                _ => e.into(),
+            })?;
+        if let Err(e) = write_synced(file, content.as_bytes()) {
+            let _ = fs::remove_file(&abs);
+            return Err(e.into());
+        }
         self.entry_for(&abs, false)
     }
 
@@ -957,6 +1003,82 @@ pub(crate) mod tests {
         let tree = v.list_tree().unwrap();
         let names: Vec<_> = tree.children.unwrap().into_iter().map(|e| e.name).collect();
         assert_eq!(names, vec!["zeta", "A.md", "b.md"]);
+    }
+
+    #[test]
+    fn writers_of_the_same_file_never_share_a_temporary_file() {
+        let (_d, v) = vault();
+        v.create_file("a.md", "start").unwrap();
+        let abs = v.resolve("a.md").unwrap();
+        assert_ne!(temp_beside(&abs), temp_beside(&abs));
+        // Hidden, so neither the tree nor the watcher shows them.
+        let name = temp_beside(&abs);
+        assert!(is_hidden_name(&name.file_name().unwrap().to_string_lossy()));
+        // Another writer's unfinished file is left alone, under the name used before too.
+        let theirs = abs.with_file_name(".a.md.axisnotes-tmp");
+        fs::write(&theirs, "theirs").unwrap();
+        v.write_file("a.md", "ours", None).unwrap();
+        v.write_bytes("a.md", b"bytes").unwrap();
+        assert_eq!(fs::read_to_string(&abs).unwrap(), "bytes");
+        assert_eq!(fs::read_to_string(&theirs).unwrap(), "theirs");
+    }
+
+    #[test]
+    fn many_writers_at_once_leave_one_whole_file() {
+        let (_d, v) = vault();
+        let text = |i: usize| i.to_string().repeat(50_000);
+        std::thread::scope(|s| {
+            for i in 1..=8 {
+                let (v, text) = (&v, text(i));
+                s.spawn(move || {
+                    for _ in 0..5 {
+                        // Windows may refuse a rename while another is replacing the file.
+                        let _ = v.write_file("a.md", &text, None);
+                    }
+                });
+            }
+        });
+        let left = v.read_file("a.md").unwrap().content;
+        assert!((1..=8).any(|i| left == text(i)), "mixed content");
+        let names: Vec<_> = fs::read_dir(v.root())
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|n| n.ends_with(".axisnotes-tmp"))
+            .collect();
+        assert!(names.is_empty(), "left behind: {names:?}");
+    }
+
+    #[test]
+    fn only_a_drive_that_cannot_flush_is_excused() {
+        assert!(flush_unsupported(&io::ErrorKind::Unsupported.into()));
+        for kind in [io::ErrorKind::StorageFull, io::ErrorKind::PermissionDenied] {
+            assert!(!flush_unsupported(&kind.into()));
+        }
+        #[cfg(windows)]
+        {
+            assert!(flush_unsupported(&io::Error::from_raw_os_error(1)));
+            // A disk that is full or broken is a failed save.
+            for code in [112, 1117] {
+                assert!(!flush_unsupported(&io::Error::from_raw_os_error(code)));
+            }
+        }
+    }
+
+    #[test]
+    fn a_failed_write_keeps_the_old_file_and_cleans_up() {
+        let (_d, v) = vault();
+        // A folder with something in it can't be replaced by a file.
+        v.create_file("Dir.md/inside.md", "keep").unwrap();
+        assert!(v.write_file("Dir.md", "x", None).is_err());
+        assert_eq!(v.read_file("Dir.md/inside.md").unwrap().content, "keep");
+        let left = fs::read_dir(v.root())
+            .unwrap()
+            .filter(|e| {
+                let name = e.as_ref().unwrap().file_name();
+                name.to_string_lossy().ends_with(".axisnotes-tmp")
+            })
+            .count();
+        assert_eq!(left, 0);
     }
 
     #[test]

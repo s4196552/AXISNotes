@@ -1628,3 +1628,9 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **It only shows the banner.** Installing closes the app, so mid-work that stays the user's click; automatic install still happens only at launch.
 - **"Later" holds for that version** until the next start. A newer one is offered again.
 - **One setting covers both checks,** "Check for updates when AXISNotes starts and while it is open". Problems such as a network folder that is away stay quiet.
+
+## 2026-12-24 — Versions before Claude's changes, and safer saves (T-361)
+
+- **The connector keeps a version before it changes a note or canvas,** in the same `.axisnotes/history` as the app. Text that Claude didn't write is always kept. Claude's own text is kept at most every 5 minutes, or a drawing made in many small steps would push out the user's versions (100 are kept).
+- **A save is on the disk before it replaces the old file** (`sync_all`, 1 to 2 ms here), so a power cut leaves the old text or the new, never an empty file. A drive that can't flush is still saved to; any other error is a failed save.
+- **Every write has a temporary file of its own.** The app and the connector are separate processes and used to share one name per note.
