@@ -412,6 +412,53 @@ export interface AvailableUpdate {
   unverifiedReason: string | null;
 }
 
+// ---- Vault backups (T-363); see src-tauri/src/backup.rs ----
+
+/** How the open vault is backed up on this device, and how that is going. */
+export interface BackupStatus {
+  /** The vault this is about. */
+  root: string;
+  enabled: boolean;
+  /** Where backups go; "" until one is chosen. */
+  folder: string;
+  everyHours: number;
+  keepDays: number;
+  /** When everything in the vault was last known to be backed up. */
+  lastOkMs: number | null;
+  /** Why the last attempt failed; null when it worked. */
+  lastError: string | null;
+  /** Files the last backup had to leave out: the first few by name, and how many. */
+  skipped: string[];
+  skippedCount: number;
+  /** The backup folder is on the vault's own drive. */
+  sameDrive: boolean;
+  /** Backups keep failing and the last good one is old: worth interrupting for. */
+  needsAttention: boolean;
+  running: boolean;
+  /** Steps done of all steps, while running. */
+  done: number;
+  total: number;
+}
+
+export interface BackupFile {
+  path: string;
+  name: string;
+  createdMs: number;
+  /** In bytes. */
+  size: number;
+  files: number;
+  /** How many files it had to leave out. */
+  skipped: number;
+}
+
+export interface RestoredBackup {
+  /** The new folder, ready to open as a vault. */
+  root: string;
+  files: number;
+  failed: string[];
+  failedCount: number;
+}
+
 // ---- Import from other apps (Phase 6, T-103); see src-tauri/src/import ----
 
 /** The app an import comes from. */
@@ -725,6 +772,21 @@ export interface Backend {
   /** Verifies and starts the installer, which closes the app, updates it and reopens it.
    *  An update that isn't verified installs only with `allowUnverified`. */
   updatesInstall(version: string, allowUnverified?: boolean): Promise<void>;
+
+  backupStatus(): Promise<BackupStatus>;
+  /** `vaultRoot` as for `writeFile`. */
+  backupSaveSettings(
+    vaultRoot: string,
+    settings: Pick<BackupStatus, "enabled" | "folder" | "everyHours" | "keepDays">,
+  ): Promise<BackupStatus>;
+  /** Make a backup now; resolves when it has been made and checked. */
+  backupNow(vaultRoot: string): Promise<BackupStatus>;
+  /** The open vault's backups, newest first. */
+  backupList(): Promise<BackupFile[]>;
+  /** Unpack a backup into a new folder in `parent`. Works without an open vault. */
+  backupRestore(file: string, parent: string): Promise<RestoredBackup>;
+  /** Something in `backupStatus` changed. */
+  onBackupChanged(cb: () => void): Promise<() => void>;
 
   inspectImport(kind: ImportKind, source: string): Promise<ImportPreview>;
   /**

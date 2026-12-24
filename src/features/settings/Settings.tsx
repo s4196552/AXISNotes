@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 import {
+  Archive,
   Bot,
   Cable,
   CalendarDays,
@@ -51,6 +52,7 @@ import { AgentSettingsPanel } from "../agent/AgentSettingsPanel";
 import { ClipperSettings } from "../clipper/ClipperSettings";
 import { ClaudeSettings } from "../claude/ClaudeSettings";
 import { UpdatesSettings } from "../updates/UpdatesSettings";
+import { BackupSettings } from "../backup/BackupSettings";
 import { HotkeysSettings } from "./HotkeysSettings";
 import { PluginsSettings } from "./PluginsSettings";
 import { ThemePicker } from "./ThemePicker";
@@ -81,6 +83,7 @@ export type Section =
   | "daily"
   | "templates"
   | "files"
+  | "backups"
   | "commands"
   | "hotkeys"
   | "ai"
@@ -103,6 +106,7 @@ const SECTIONS: { id: Section; label: string; icon: LucideIcon }[] = [
   { id: "daily", label: "Home & daily notes", icon: CalendarDays },
   { id: "templates", label: "Templates", icon: LayoutTemplate },
   { id: "files", label: "Files & links", icon: Paperclip },
+  { id: "backups", label: "Backups", icon: Archive },
   { id: "commands", label: "Quick commands", icon: SquareSlash },
   { id: "hotkeys", label: "Keyboard shortcuts", icon: Keyboard },
   { id: "ai", label: "AI", icon: AiIcon },
@@ -130,6 +134,7 @@ const PAGES: { label: string; icon: LucideIcon; parts: Section[] }[] = [
   { label: "Home & daily notes", icon: CalendarDays, parts: ["daily"] },
   { label: "Templates", icon: LayoutTemplate, parts: ["templates"] },
   { label: "Files & links", icon: Paperclip, parts: ["files"] },
+  { label: "Backups", icon: Archive, parts: ["backups"] },
   { label: "Commands & shortcuts", icon: SquareSlash, parts: ["commands", "hotkeys"] },
   { label: "AI", icon: AiIcon, parts: ["ai", "skills", "agent", "claude"] },
   { label: "Web clipper", icon: Scissors, parts: ["clipper"] },
@@ -204,6 +209,8 @@ export function Settings({ onClose, section: initial }: { onClose(): void; secti
         return <ClipperSettings />;
       case "plugins":
         return <PluginsSettings />;
+      case "backups":
+        return <BackupSettings />;
       case "updates":
         return <UpdatesSettings />;
       case "hotkeys":
@@ -376,6 +383,9 @@ const LIVE_KEYWORDS: Partial<Record<Section, string>> = {
   clipper:
     "browser extension chrome firefox paired browsers pairing code clippings folder " +
     "enable the web clipper install the extension",
+  backups:
+    "back up automatically backup folder how often keep daily backups back up now restore a " +
+    "backup zip copy of the vault recover",
   updates:
     "check for updates when axisnotes starts install updates automatically updates folder version",
   packs: "icon packs image packs emoji add pack icons images",

@@ -515,6 +515,11 @@ registerCommands([
     },
   },
   {
+    id: "backups",
+    label: "Back up or restore this vault",
+    run: () => useUi.getState().open({ kind: "settings", section: "backups" }),
+  },
+  {
     id: "zoom-in",
     label: "Zoom in",
     shortcut: { key: "=", mod: true },

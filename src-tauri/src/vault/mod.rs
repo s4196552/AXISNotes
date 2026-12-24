@@ -71,7 +71,7 @@ pub(crate) fn temp_beside(abs: &Path) -> PathBuf {
 
 /// Whether flushing failed only because this drive can't do it: some network and cloud
 /// drives refuse. Their files are saved without it, as before T-361.
-fn flush_unsupported(e: &io::Error) -> bool {
+pub(crate) fn flush_unsupported(e: &io::Error) -> bool {
     matches!(
         e.kind(),
         io::ErrorKind::Unsupported | io::ErrorKind::InvalidInput
@@ -92,7 +92,7 @@ fn write_synced(mut file: fs::File, bytes: &[u8]) -> io::Result<()> {
 /// Replace `abs` in one step. The new content is on the disk before it takes the old one's
 /// place, so a crash or power cut leaves the old file or the new one, never an empty or
 /// half-written one.
-fn replace_file(abs: &Path, bytes: &[u8]) -> io::Result<()> {
+pub(crate) fn replace_file(abs: &Path, bytes: &[u8]) -> io::Result<()> {
     let tmp = temp_beside(abs);
     let written = fs::OpenOptions::new()
         .write(true)

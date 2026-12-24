@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Logo } from "../../app/Logo";
-import { FolderOpen, FolderPlus, X } from "lucide-react";
-import { backend } from "../../ipc";
+import { ArchiveRestore, FolderOpen, FolderPlus, X } from "lucide-react";
+import { backend, isBackendError } from "../../ipc";
 import { useAppStore } from "../../app/store";
 import { forgetVault, recentVaults, reopenLast, setReopenLast } from "../../app/recentVaults";
+import { pickAndRestore } from "../backup/backups";
 import { STARTER_NOTES } from "./starterNotes";
 import { AsciiBackdrop } from "./AsciiBackdrop";
 
@@ -19,6 +20,7 @@ export function WelcomeScreen() {
   const [creating, setCreating] = useState(false);
   const [recent, setRecent] = useState(recentVaults);
   const [reopen, setReopen] = useState(reopenLast);
+  const [restoring, setRestoring] = useState(false);
 
   async function handleOpen() {
     const folder = await backend.pickFolder();
@@ -29,6 +31,26 @@ export function WelcomeScreen() {
     e.preventDefault();
     const parent = await backend.pickFolder();
     if (parent) await createVault(parent, name.trim(), examples ? STARTER_NOTES : {});
+  }
+
+  async function handleRestore() {
+    setRestoring(true);
+    useAppStore.getState().setError(null);
+    try {
+      const restored = await pickAndRestore();
+      if (!restored) return;
+      await openVault(restored.root);
+      if (restored.failedCount > 0)
+        useAppStore
+          .getState()
+          .setError(
+            `${restored.failedCount} file(s) in the backup couldn’t be restored: ${restored.failed.join(", ")}`,
+          );
+    } catch (e) {
+      useAppStore.getState().setError(isBackendError(e) ? e.message : String(e));
+    } finally {
+      setRestoring(false);
+    }
   }
 
   return (
@@ -84,6 +106,9 @@ export function WelcomeScreen() {
         </button>
         <button onClick={() => setCreating((c) => !c)} aria-expanded={creating}>
           <FolderPlus size={16} /> Create new vault
+        </button>
+        <button onClick={() => void handleRestore()} disabled={restoring}>
+          <ArchiveRestore size={16} /> {restoring ? "Restoring…" : "Restore a backup"}
         </button>
       </div>
       <p className="muted welcome-hint">

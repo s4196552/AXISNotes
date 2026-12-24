@@ -39,6 +39,7 @@ export const CLIPPED_EVENT = "clipper://clipped";
 export const QUICK_CAPTURE_EVENT = "quick-capture";
 export const FILES_DROPPED_EVENT = "attachments://dropped";
 export const IMPORT_PROGRESS_EVENT = "import://progress";
+export const BACKUP_CHANGED_EVENT = "backup://changed";
 export const AGENT_WINDOW = "agent";
 export const AGENT_VIEW_EVENT = "agent://view";
 export const AGENT_MESSAGE_EVENT = "agent://message";
@@ -198,6 +199,15 @@ export function createTauriBackend(): Backend {
     updatesCheck: () => invoke("updates_check"),
     updatesInstall: (version, allowUnverified = false) =>
       invoke("updates_install", { version, allowUnverified }),
+    backupStatus: () => invoke("backup_status"),
+    backupSaveSettings: (vaultRoot, { enabled, folder, everyHours, keepDays }) =>
+      invoke("backup_save_settings", { vaultRoot, enabled, folder, everyHours, keepDays }),
+    backupNow: (vaultRoot) => invoke("backup_now", { vaultRoot }),
+    backupList: () => invoke("backup_list"),
+    backupRestore: (file, parent) => invoke("backup_restore", { file, parent }),
+    async onBackupChanged(cb) {
+      return listen(BACKUP_CHANGED_EVENT, () => cb());
+    },
     async onClipped(cb) {
       return listen<Clipped>(CLIPPED_EVENT, (e) => cb(e.payload));
     },
