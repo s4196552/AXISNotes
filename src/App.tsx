@@ -23,6 +23,8 @@ import { WelcomeScreen } from "./features/vault/WelcomeScreen";
 import { setStatusSlot } from "./features/editor/statusSlot";
 import { useClipNotices } from "./features/clipper/useClipNotices";
 import { UpdateBanner } from "./features/updates/UpdateBanner";
+import { BackupBanner } from "./features/backup/BackupBanner";
+import { watchBackups } from "./features/backup/backups";
 import { ConfigProblemBanner } from "./features/settings/ConfigProblemBanner";
 import { checkOnLaunch, watchForUpdates } from "./features/updates/updates";
 import { guardWindowClose } from "./features/files/closeGuard";
@@ -209,6 +211,13 @@ export default function App() {
     return watchForUpdates();
   }, []);
 
+  // Backups run in the background (src-tauri/src/backup_commands.rs); a banner says when
+  // they keep failing.
+  useEffect(() => {
+    if (!vault || noteWindow !== null) return;
+    return watchBackups();
+  }, [vault]);
+
   // Closing the window saves every open document first, and stays open if one can't be.
   useEffect(() => guardWindowClose(), []);
 
@@ -317,6 +326,7 @@ export default function App() {
       <WindowControls />
       <Modals />
       <UpdateBanner />
+      {noteWindow === null && <BackupBanner />}
       <ConfigProblemBanner />
       {noteWindow === null && <AgentBridge />}
       {noteWindow === null && <PluginHosts />}

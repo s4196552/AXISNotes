@@ -1634,3 +1634,16 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **The connector keeps a version before it changes a note or canvas,** in the same `.axisnotes/history` as the app. Text that Claude didn't write is always kept. Claude's own text is kept at most every 5 minutes, or a drawing made in many small steps would push out the user's versions (100 are kept).
 - **A save is on the disk before it replaces the old file** (`sync_all`, 1 to 2 ms here), so a power cut leaves the old text or the new, never an empty file. A drive that can't flush is still saved to; any other error is a failed save.
 - **Every write has a temporary file of its own.** The app and the connector are separate processes and used to share one name per note.
+
+## 2026-12-24 — Vault backups (T-363)
+
+- **A backup is an ordinary zip of the whole vault,** hidden files included, in a folder the user chooses. Settings, themes and version history come back with it. Only the search index, the search-by-meaning index and unfinished temporary files are left out: the app makes them again. Any zip program can open a backup without AXISNotes.
+- **Off until a folder is chosen.** Choosing one turns automatic backups on: every 4 hours, day (default) or week, while the app is open. The settings are for one vault on one computer (`backups.json` in the app's settings folder), because the folder means nothing on another computer.
+- **A backup counts only after it was read back.** It is written under a temporary name, flushed, every file is compared with its checksum, and then it gets its name.
+- **Nothing fails quietly.** Unreadable files are left out and named. A failed attempt is shown in Settings and tried again every 15 minutes; a banner comes up once the last good backup is two days overdue, or when there is none. A USB drive that is away for a day is no reason for one.
+- **No new file when nothing changed** since the last complete backup.
+- **What is kept:** everything from today and yesterday, the newest of each of the last 14 days that have one (7, 30 and 90 can be chosen), one a month for 6 months, and always the last complete one. Days without a backup don't count, so a long break deletes nothing.
+- **Only this vault's backups are ever deleted.** The zip's comment holds a mark made from the vault's folder and the computer; files without it are never touched, whatever they are called.
+- **Restoring always makes a new folder,** so it can't overwrite notes. It works from the welcome screen too, for a new computer. Names that lead outside that folder, or that Windows would store somewhere else, are refused.
+- **Not encrypted.** The settings page says so. A password that is lost would take the notes with it; this can be added later as a choice.
+- **The schedule is a thread in the backend,** not a timer in the window, and it sleeps while no backup is set up. No new dependency: `zip`, `ring`, `fs2` and `chrono` were already there.

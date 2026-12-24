@@ -139,7 +139,7 @@ impl AppState {
 
     /// The open vault, provided it is the one at `expected_root` (when given). A write
     /// sent for one vault must never land in another that was opened meanwhile (T-073).
-    fn vault_at(&self, expected_root: Option<&str>) -> AppResult<Vault> {
+    pub(crate) fn vault_at(&self, expected_root: Option<&str>) -> AppResult<Vault> {
         let v = self.vault()?;
         ensure_vault(&v, expected_root)?;
         Ok(v)
@@ -353,6 +353,7 @@ impl AppState {
         let info = vault.info();
         *self.watcher.lock().unwrap() = Some(w);
         *self.vault.lock().unwrap() = Some(vault);
+        crate::backup_commands::vault_opened(app);
         Ok(info)
     }
 }

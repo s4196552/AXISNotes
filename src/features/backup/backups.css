@@ -1,0 +1,71 @@
+/* Vault backups (T-363): Settings → Backups, and the banner for failing backups. */
+.backup-settings {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.backup-settings > p,
+.backup-restored > p {
+  margin: 0;
+}
+.backup-settings > button,
+.backup-restored > button {
+  align-self: flex-start;
+}
+.backup-row,
+.backup-now {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.backup-now {
+  margin-top: 8px;
+}
+.backup-row button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.backup-folder,
+.backup-restored code {
+  overflow-wrap: anywhere;
+}
+.backup-warning {
+  border-left: 3px solid var(--danger);
+  padding-left: 8px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.backup-warning-icon {
+  flex: none;
+  color: var(--danger);
+}
+.backup-list {
+  max-height: 260px;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  list-style: none;
+}
+.backup-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding: 6px 10px;
+}
+.backup-list li + li {
+  border-top: 1px solid var(--border);
+}
+.backup-list li button {
+  margin-left: auto;
+}
+.backup-restored {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}

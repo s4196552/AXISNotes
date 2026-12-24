@@ -21,6 +21,8 @@ import type {
   Backend,
   BackendError,
   Backlink,
+  BackupFile,
+  BackupStatus,
   ClipperStatus,
   ErrorCode,
   GraphData,
@@ -389,6 +391,28 @@ export function createMemoryBackend(
     currentVersion: "0.0.0",
   };
 
+  // Backups are only pretended: nothing is on a disk here.
+  const backups: BackupFile[] = [];
+  let backup: Omit<BackupStatus, "root"> = {
+    enabled: false,
+    folder: "",
+    everyHours: 24,
+    keepDays: 14,
+    lastOkMs: null,
+    lastError: null,
+    skipped: [],
+    skippedCount: 0,
+    sameDrive: false,
+    needsAttention: false,
+    running: false,
+    done: 0,
+    total: 0,
+  };
+  const backupStatus = (): BackupStatus => {
+    requireVault();
+    return { ...backup, root: vault!.root };
+  };
+
   /** A copied-in file (image or font) at a free name in `folder`, creating the folder. */
   const copyIn = (name: string, folder: string): VaultEntry => {
     const dir = normalize(folder);
@@ -524,6 +548,31 @@ export function createMemoryBackend(
     },
     updatesCheck: async () => null,
     updatesInstall: async () => fail("Io", "Updates install in the desktop app."),
+    backupStatus: async () => backupStatus(),
+    backupSaveSettings: async (_root, settings) => {
+      backup = { ...backup, ...settings };
+      return backupStatus();
+    },
+    backupNow: async () => {
+      const { folder } = backupStatus();
+      if (!folder) fail("Io", "Choose a backup folder first.");
+      const createdMs = Date.now();
+      const name = `${vault!.name} ${new Date(createdMs).toISOString().slice(0, 10)}.zip`;
+      const files = [...nodes.values()].filter((n) => n.kind === "file");
+      const size = files.reduce((sum, n) => sum + n.content.length, 0);
+      const path = `${folder}/${name}`;
+      backups.unshift({ path, name, createdMs, size, files: files.length, skipped: 0 });
+      backup = { ...backup, lastOkMs: createdMs, lastError: null };
+      return backupStatus();
+    },
+    backupList: async () => [...backups],
+    backupRestore: async (_file, parent) => ({
+      root: `${parent}/Vault (restored)`,
+      files: backups[0]?.files ?? 0,
+      failed: [],
+      failedCount: 0,
+    }),
+    onBackupChanged: async () => () => {},
     onClipped: async () => () => {},
     // Pasted media lives in memory as blobs, shown through object URLs. SVG files are
     // text, so the browser preview can show them too; other images need the app.

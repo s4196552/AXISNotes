@@ -1,6 +1,8 @@
 mod ai;
 mod ai_commands;
 mod attachments;
+mod backup;
+mod backup_commands;
 mod capture;
 mod clipboard;
 mod clipper;
@@ -46,6 +48,7 @@ pub fn run() {
         .manage(commands::DroppedFiles::default())
         .manage(taskbar_icon::TaskbarIconState::default())
         .manage(voice::VoiceState::default())
+        .manage(backup_commands::BackupState::default())
         // Vault web pages, shown in a sandboxed frame (see pages.rs).
         .register_uri_scheme_protocol(pages::SCHEME, |ctx, request| {
             let vault = ctx
@@ -66,6 +69,7 @@ pub fn run() {
                     eprintln!("{OPEN_VAULT_ENV}={path}: {e}");
                 }
             }
+            backup_commands::start(app.handle());
             Ok(())
         })
         // Files dropped from outside: remember them (only these may be imported), then tell
@@ -170,6 +174,11 @@ pub fn run() {
             updates_commands::updates_save_settings,
             updates_commands::updates_check,
             updates_commands::updates_install,
+            backup_commands::backup_status,
+            backup_commands::backup_save_settings,
+            backup_commands::backup_now,
+            backup_commands::backup_list,
+            backup_commands::backup_restore,
             hub::hub_load,
             hub::hub_save,
             hub::hub_launch,

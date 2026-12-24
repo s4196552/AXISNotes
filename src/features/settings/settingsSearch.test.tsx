@@ -80,7 +80,7 @@ describe("search settings", () => {
     const open = await screen.findByRole("button", { name: /Open AI/ });
     expect(isShown(open)).toBe(true);
     expect(isShown(screen.getByRole("button", { name: /Open Updates/ }))).toBe(false);
-    expect(h.calls.filter((c) => /^(ai|clipper|updates)/.test(c))).toEqual([]);
+    expect(h.calls.filter((c) => /^(ai|backup|clipper|updates)/.test(c))).toEqual([]);
     fireEvent.click(open);
     expect(search()).toHaveValue("");
     expect(screen.getByRole("heading", { level: 2 })).toHaveTextContent("AI");
