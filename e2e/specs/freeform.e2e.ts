@@ -75,6 +75,15 @@ describe("Freeforms", () => {
   it("picks what is pressed and types there", async () => {
     await row("Plan.axboard").click();
     await $('[data-cell="1,4"]').waitForDisplayed();
+    // On a first start the page may still be settling: press once it stands still.
+    let last = "";
+    await browser.waitUntil(
+      async () => {
+        const before = last;
+        return (last = JSON.stringify(await cellPoint(6, 4))) === before;
+      },
+      { timeout: 10_000, interval: 300, timeoutMsg: "the page kept moving" },
+    );
     await press(6, 4); // the long line, five cells past where it starts
     expect(await address()).toBe("B5");
     await press(3, 7);
