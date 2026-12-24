@@ -5,7 +5,7 @@ import { Unverified } from "./UpdateBanner";
 import { useUpdates } from "./updates";
 import "./updates.css";
 
-// Settings → Updates: where new versions come from, checking on launch, and checking now.
+// Settings → Updates: where new versions come from, checking on its own, and checking now.
 
 const message = (e: unknown) => (isBackendError(e) ? e.message : String(e));
 
@@ -41,11 +41,11 @@ export function UpdatesSettings() {
       <label className="updates-row">
         <input
           type="checkbox"
-          aria-label="Check for updates when AXISNotes starts"
+          aria-label="Check for updates when AXISNotes starts and while it is open"
           checked={settings.checkOnLaunch}
           onChange={(e) => void save(custom ? settings.folder : "", e.target.checked)}
         />
-        Check for updates when AXISNotes starts
+        Check for updates when AXISNotes starts and while it is open
       </label>
       <label className="updates-row">
         <input
