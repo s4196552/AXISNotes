@@ -502,6 +502,15 @@ impl Server {
         }
     }
 
+    /// Before Claude changes a file: keep the text on disk in the version history (T-361),
+    /// always when someone else wrote it. Claude's own text is kept every few minutes, as
+    /// in the app, so a drawing made in a hundred small steps doesn't push out every
+    /// earlier version. As in the app, failing to keep a version doesn't stop the change.
+    fn keep_version(&self, path: &str, modified_ms: u64) {
+        let by_claude = self.own_writes.get(path) == Some(&modified_ms);
+        let _ = crate::history::before_write(&self.vault, path, !by_claude);
+    }
+
     fn after_write(&mut self, path: &str) {
         let vault = self.vault.clone();
         if let Ok(index) = self.index() {
@@ -534,6 +543,7 @@ impl Server {
     }
 
     fn save(&mut self, path: &str, content: &str, expected: u64) -> Result<u64, String> {
+        self.keep_version(path, expected);
         let written = self
             .vault
             .write_file(path, content, Some(expected))
@@ -543,6 +553,8 @@ impl Server {
                 ),
                 e => app(e),
             })?;
+        self.own_writes
+            .insert(path.to_string(), written.modified_ms);
         self.after_write(path);
         Ok(written.modified_ms)
     }
@@ -748,11 +760,19 @@ impl Server {
             let mut report = edit(&mut scene, &rng)?;
             let text = canvas::serialize(&scene);
             let written = match expected {
-                None => self.vault.create_file(path, &text).map(|_| ()),
-                Some(m) => self.vault.write_file(path, &text, Some(m)).map(|_| ()),
+                None => self.vault.create_file(path, &text).map(|_| None),
+                Some(m) => {
+                    self.keep_version(path, m);
+                    self.vault
+                        .write_file(path, &text, Some(m))
+                        .map(|w| Some(w.modified_ms))
+                }
             };
             match written {
-                Ok(()) => {
+                Ok(ours) => {
+                    if let Some(ms) = ours {
+                        self.own_writes.insert(path.to_string(), ms);
+                    }
                     self.after_write(path);
                     let modified = self.vault.read_file(path).map_err(app)?.modified_ms;
                     report["path"] = json!(path);

@@ -4,10 +4,9 @@
 use std::fs;
 use std::io;
 use std::path::Path;
-use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::error::{AppError, AppResult};
-use crate::vault::{validate_name, Vault};
+use crate::vault::{temp_beside, validate_name, Vault};
 
 /// The file types the picker offers (the ones notes show inline). Keep in step with
 /// `src/lib/attachments.ts`.
@@ -63,14 +62,8 @@ pub fn fill(
     rel: &str,
     write: impl FnOnce(&Path) -> io::Result<()>,
 ) -> AppResult<()> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
     let abs = vault.resolve(rel)?;
-    let name = abs.file_name().unwrap_or_default().to_string_lossy();
-    let tmp = abs.with_file_name(format!(
-        ".{name}.{}-{}.axisnotes-tmp",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
+    let tmp = temp_beside(&abs);
     if let Err(e) = write(&tmp).and_then(|()| fs::rename(&tmp, &abs)) {
         let _ = fs::remove_file(&tmp);
         let _ = fs::remove_file(&abs);

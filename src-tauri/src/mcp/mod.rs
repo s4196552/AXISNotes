@@ -14,6 +14,7 @@ mod tools;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, Write};
 use std::path::Path;
@@ -64,6 +65,9 @@ pub struct Server {
     vault: Vault,
     index: Option<Index>,
     synced: Option<Instant>,
+    /// The files Claude changed and the mtime its last write gave each: while a file still
+    /// has it, the text on disk is Claude's own (see `keep_version`).
+    own_writes: HashMap<String, u64>,
 }
 
 impl Server {
@@ -72,6 +76,7 @@ impl Server {
             vault: Vault::open(path)?,
             index: None,
             synced: None,
+            own_writes: HashMap::new(),
         })
     }
 
