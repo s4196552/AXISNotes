@@ -1,10 +1,19 @@
 // The `.axboard` file format (T-345), shown as "Freeform" since T-354: an endless sheet of square cells with no visible
-// lines. Any cell holds Markdown text, like a spreadsheet cell; buttons, images and tables
-// sit on top, snapped to the cells. Cells and items use whole-cell coordinates that may be
-// negative: the board goes on in every direction.
+// lines. Any cell holds Markdown text, like a spreadsheet cell; buttons, images, tables,
+// sticky notes, sections and controls sit on top, snapped to the cells. Cells and items use
+// whole-cell coordinates that may be negative: the board goes on in every direction.
 
-/** The newest `.axboard` version this build can edit. */
-export const BOARD_VERSION = 1;
+import {
+  controlFields,
+  type ControlItem,
+  controlText,
+  parseControl,
+  rectOfItem,
+} from "./boardControls";
+
+/** The newest `.axboard` version this build can edit. Version 2 (T-359) has items and page
+ *  patterns that version 1 would drop, so files are only marked 2 when they hold any. */
+export const BOARD_VERSION = 2;
 /** One cell's side, in pixels at 100% zoom. Cells are square. */
 export const CELL = 32;
 
@@ -33,10 +42,11 @@ export const BUTTON_COLORS = [
   "green",
   "blue",
   "purple",
+  "yellow",
 ] as const;
 export type ButtonColor = (typeof BUTTON_COLORS)[number];
 
-interface ItemBase {
+export interface ItemBase {
   id: string;
   /** Top-left cell. */
   c: number;
@@ -72,7 +82,33 @@ export interface TableItem extends ItemBase {
   header: boolean;
 }
 
-export type BoardItem = ButtonItem | ImageItem | TableItem;
+/** A coloured card of Markdown text that wraps. */
+export interface StickyItem extends ItemBase {
+  kind: "sticky";
+  text: string;
+  color: ButtonColor;
+}
+
+/** A titled frame drawn behind what is in it, which moves along with it. */
+export interface SectionItem extends ItemBase {
+  kind: "section";
+  label: string;
+  color: ButtonColor;
+}
+
+/** A line across (or down, when it is taller than wide). */
+export interface LineItem extends ItemBase {
+  kind: "line";
+  color: ButtonColor;
+  dashed: boolean;
+}
+
+export type BoardItem =
+  ButtonItem | ImageItem | TableItem | StickyItem | SectionItem | LineItem | ControlItem;
+
+/** What can be drawn over the background, like printed paper. */
+export const PATTERNS = ["lines", "grid", "dots", "chalk"] as const;
+export type Pattern = (typeof PATTERNS)[number];
 
 export interface Board {
   /** Cell text by key `"c,r"`; empty cells are absent. */
@@ -81,6 +117,8 @@ export interface Board {
   items: BoardItem[];
   /** Its own background colour, `#rrggbb`; absent for the theme's (T-356). */
   background?: string;
+  /** Lines, squares, dots or chalk dust on the background (T-359). */
+  pattern?: Pattern;
 }
 
 export class NewerBoardError extends Error {
@@ -140,14 +178,25 @@ function parseItem(v: unknown, seen: Set<string>): BoardItem | null {
   if (seen.has(id)) id = newId();
   seen.add(id);
   const base = { id, c: int(o.c, 0), r: int(o.r, 0), w: size(o.w), h: size(o.h) };
+  const color = BUTTON_COLORS.includes(o.color as ButtonColor)
+    ? (o.color as ButtonColor)
+    : "accent";
   switch (o.kind) {
+    case "sticky":
+      return { ...base, kind: "sticky", text: str(o.text), color };
+    case "section":
+      return { ...base, kind: "section", label: str(o.label), color };
+    case "line":
+      return { ...base, kind: "line", color, dashed: o.dashed === true };
+    case "control":
+      return parseControl(o, base, color);
     case "button":
       return {
         ...base,
         kind: "button",
         label: str(o.label),
         action: parseAction(o.action),
-        color: BUTTON_COLORS.includes(o.color as ButtonColor) ? (o.color as ButtonColor) : "accent",
+        color,
       };
     case "image":
       return { ...base, kind: "image", src: str(o.src), alt: str(o.alt) };
@@ -206,8 +255,16 @@ export function parseBoard(text: string): Board {
     .map((i) => parseItem(i, seen))
     .filter((i): i is BoardItem => i !== null);
   const background = /^#[0-9a-f]{6}$/i.test(str(o.background)) ? str(o.background) : "";
-  return { cells, items, ...(background && { background: background.toLowerCase() }) };
+  const pattern = PATTERNS.find((p) => p === o.pattern);
+  return {
+    cells,
+    items,
+    ...(background && { background: background.toLowerCase() }),
+    ...(pattern && { pattern }),
+  };
 }
+
+const V1_ITEMS = ["button", "image", "table"];
 
 /** The file text: stable key order (cells by row, then column), so diffs stay small. */
 export function serializeBoard(board: Board): string {
@@ -219,8 +276,14 @@ export function serializeBoard(board: Board): string {
   const cells: Record<string, string> = {};
   for (const k of keys) cells[k] = board.cells[k]!;
   const items = board.items.map(ordered);
-  const { background } = board;
-  const file = { type: "axboard", version: BOARD_VERSION, ...(background && { background }) };
+  const { background, pattern } = board;
+  const old = !pattern && items.every((i) => V1_ITEMS.includes(i.kind as string));
+  const file = {
+    type: "axboard",
+    version: old ? 1 : BOARD_VERSION,
+    ...(background && { background }),
+    ...(pattern && { pattern }),
+  };
   return JSON.stringify({ ...file, cells, items }, null, 2) + "\n";
 }
 
@@ -234,6 +297,14 @@ function ordered(i: BoardItem): Record<string, unknown> {
       return { ...base, src: i.src, alt: i.alt };
     case "table":
       return { ...base, lines: i.lines, header: i.header, widths: i.widths, cells: i.cells };
+    case "sticky":
+      return { ...base, color: i.color, text: i.text };
+    case "section":
+      return { ...base, label: i.label, color: i.color };
+    case "line":
+      return { ...base, color: i.color, dashed: i.dashed };
+    case "control":
+      return { ...base, ...controlFields(i) };
   }
 }
 
@@ -253,6 +324,14 @@ export function setBackground(board: Board, background: string | undefined): Boa
   if (board.background === background) return board;
   const next = { ...board, background };
   if (!background) delete next.background;
+  return next;
+}
+
+/** Draw a pattern over the background, or none. */
+export function setPattern(board: Board, pattern: Pattern | undefined): Board {
+  if (board.pattern === pattern) return board;
+  const next = { ...board, pattern };
+  if (!pattern) delete next.pattern;
   return next;
 }
 
@@ -403,6 +482,9 @@ export function itemsIn(board: Board, x: Rect): BoardItem[] {
 export const isInside = (i: BoardItem, x: Rect) =>
   i.c >= x.c0 && i.r >= x.r0 && i.c + i.w - 1 <= x.c1 && i.r + i.h - 1 <= x.r1;
 
+/** Whether text and other items can't go where `i` is. A section is behind what is in it. */
+const blocks = (i: BoardItem) => i.kind !== "section";
+
 /** Move (or copy) the text and items in `x` by whole cells. Text already at the new place is
  *  replaced where text lands on it. */
 export function moveRect(board: Board, x: Rect, dc: number, dr: number, copy = false): Board {
@@ -432,7 +514,7 @@ export function clearDrop(board: Board, x: Rect, dc: number, dr: number, copy = 
     .map((k) => parseKey(k)!)
     .filter((p) => inRect(p, x));
   const moved = copy ? [] : itemsIn(board, x);
-  const items = board.items.filter((i) => !moved.includes(i));
+  const items = board.items.filter((i) => blocks(i) && !moved.includes(i));
   const blocked = (c: number, r: number) =>
     (board.cells[key(c, r)] !== undefined && (copy || !inRect({ c, r }, x))) ||
     items.some((i) => c >= i.c && c < i.c + i.w && r >= i.r && r < i.r + i.h);
@@ -483,9 +565,10 @@ export function contentBounds(
 
 /** The nearest place at or below `at` where `w`×`h` cells hold nothing. */
 export function freeSpot(board: Board, at: Pos, w: number, h: number): Pos {
+  const items = board.items.filter(blocks);
   const taken = (r: number) => {
     const x = { c0: at.c, r0: r, c1: at.c + w - 1, r1: r + h - 1 };
-    if (board.items.some((i) => i.c <= x.c1 && i.c + i.w > x.c0 && i.r <= x.r1 && i.r + i.h > x.r0))
+    if (items.some((i) => i.c <= x.c1 && i.c + i.w > x.c0 && i.r <= x.r1 && i.r + i.h > x.r0))
       return true;
     for (let y = x.r0; y <= x.r1; y++)
       for (let c = x.c0; c <= x.c1; c++) if (board.cells[key(c, y)] !== undefined) return true;
@@ -513,8 +596,9 @@ const placed = (board: Board, dc: number, dr: number): Board => ({
   items: board.items.map((i) => ({ ...i, c: i.c + dc, r: i.r + dr })),
 });
 
-/** What is in `x`, or one item. */
+/** What is in `x`, or one item; a section with what is in it. */
 export function copyClip(board: Board, from: Rect | BoardItem): Clip {
+  if ("kind" in from && from.kind === "section") return copyClip(board, rectOfItem(from));
   if ("kind" in from)
     return { ...placed({ cells: {}, items: [from] }, -from.c, -from.r), w: from.w, h: from.h };
   const cells = Object.fromEntries(
@@ -599,8 +683,9 @@ export function textOver(index: CellIndex, p: Pos): Pos | null {
 }
 
 /** The cells whose text can be seen in `v`. */
-export function shownCells(index: CellIndex, items: BoardItem[], v: Rect): ShownCell[] {
+export function shownCells(index: CellIndex, all: BoardItem[], v: Rect): ShownCell[] {
   const out: ShownCell[] = [];
+  const items = all.filter(blocks);
   const near = items.filter((i) => i.r <= v.r1 && i.r + i.h > v.r0 && i.c + i.w > v.c0 - MAX_SPAN);
   const spanOf = (row: { c: number }[], i: number, r: number, near: BoardItem[]) => {
     const { c } = row[i]!;
@@ -733,6 +818,7 @@ function makeRoom(board: Board, t: TableItem, axis: "r" | "c", n: number): Board
     board.items.some((i) => itemPast(i) && i[axis] < edge + n);
   if (!taken) return board;
   return {
+    ...board,
     cells: Object.fromEntries(
       cells.map(({ k, p, text }) => [
         cellPast(p) ? key(p.c + (down ? 0 : n), p.r + (down ? n : 0)) : k,
@@ -757,12 +843,32 @@ export function tableColAt(t: TableItem, dc: number): number {
 export const tableColLeft = (t: TableItem, col: number) =>
   t.widths.slice(0, col).reduce((a, b) => a + b, 0);
 
+/** What an item says, as plain text for the clipboard. */
+export function itemText(i: BoardItem, board: Board): string {
+  switch (i.kind) {
+    case "table":
+      return rowsToTsv(i.cells);
+    case "button":
+    case "section":
+      return i.label;
+    case "image":
+      return i.src;
+    case "sticky":
+      return i.text;
+    case "line":
+      return "";
+    case "control":
+      return controlText(i, board);
+  }
+}
+
 /** All the text on a board (cells, button labels, table cells), one piece per line. */
 export function boardText(board: Board): string {
   const out = Object.values(board.cells);
   for (const it of board.items) {
-    if (it.kind === "button" && it.label) out.push(it.label);
+    if ("label" in it && it.label) out.push(it.label);
     if (it.kind === "image" && it.alt) out.push(it.alt);
+    if ("text" in it && it.text) out.push(it.text);
     if (it.kind === "table") for (const row of it.cells) out.push(...row.filter(Boolean));
   }
   return out.join("\n");

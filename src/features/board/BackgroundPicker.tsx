@@ -1,15 +1,27 @@
-import { useEffect, useRef } from "react";
-import { BACKGROUNDS } from "./background";
+import { type CSSProperties, useEffect, useRef } from "react";
+import { autoText } from "../../app/appColors";
+import { type Pattern, PATTERNS } from "../../lib/board";
+import { backdrop, BACKGROUNDS, PAGES, PATTERN_NAMES } from "./background";
 import "../icons/icons.css";
 
-/** Pick the freeform's background: the theme's, one of the presets, or any colour. */
+/** A small picture of a background; without a colour of its own it has the theme's. */
+const preview = (color?: string, pattern?: Pattern): CSSProperties => ({
+  ...(color && ({ "--fg": autoText(color), backgroundColor: color } as CSSProperties)),
+  // Chalk's tile is big: smaller, so its patches show.
+  ...backdrop(pattern, false, { x: 0, y: 0, zoom: pattern === "chalk" ? 0.09 : 0.4 }),
+});
+
+/** Pick the freeform's background: a ready-made page, or any colour with any pattern. */
 export function BackgroundPicker(props: {
   value: string | undefined;
+  pattern: Pattern | undefined;
   /** `live` while a color is being dragged through: one change to undo. */
   onChange(color: string | undefined, live?: boolean): void;
+  onPattern(pattern: Pattern | undefined): void;
+  onPage(color: string | undefined, pattern: Pattern | undefined): void;
   onClose(): void;
 }) {
-  const { value, onChange, onClose } = props;
+  const { value, pattern, onChange, onPattern, onPage, onClose } = props;
   const ref = useRef<HTMLDivElement>(null);
   const custom = value && !BACKGROUNDS.some((b) => b.color === value) ? value : null;
   useEffect(() => {
@@ -28,15 +40,32 @@ export function BackgroundPicker(props: {
       ref={ref}
       className="board-panel board-background"
       role="dialog"
-      aria-label="Background color"
+      aria-label="Background"
       onKeyDown={(e) => {
         e.stopPropagation();
         if (e.key === "Escape") onClose();
       }}
     >
       <div className="board-panel-head">
-        <strong>Background color</strong>
+        <strong>Background</strong>
       </div>
+      <div className="board-pages" role="radiogroup" aria-label="Ready-made backgrounds">
+        {PAGES.map((p) => (
+          <button
+            key={p.label}
+            type="button"
+            role="radio"
+            aria-checked={value === p.color && pattern === p.pattern}
+            onClick={() => onPage(p.color, p.pattern)}
+          >
+            <span className="board-page-preview" style={preview(p.color, p.pattern)}>
+              Aa
+            </span>
+            {p.label}
+          </button>
+        ))}
+      </div>
+      <div className="board-panel-label">Color</div>
       <div className="icon-colors" role="radiogroup" aria-label="Background color">
         <button
           type="button"
@@ -72,6 +101,20 @@ export function BackgroundPicker(props: {
             onChange={(e) => onChange(e.target.value, true)}
           />
         </label>
+      </div>
+      <div className="board-panel-label">Pattern</div>
+      <div className="board-patterns" role="radiogroup" aria-label="Pattern">
+        {([undefined, ...PATTERNS] as const).map((p) => (
+          <button
+            key={p ?? "none"}
+            type="button"
+            role="radio"
+            aria-checked={pattern === p}
+            onClick={() => onPattern(p)}
+          >
+            {p ? PATTERN_NAMES[p] : "None"}
+          </button>
+        ))}
       </div>
     </div>
   );

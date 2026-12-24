@@ -365,7 +365,9 @@ fn boards_are_searchable_by_cells_buttons_and_tables() {
            "color":"accent","action":{"type":"open","target":"Lecture"}},
           {"id":"b","kind":"image","c":0,"r":2,"w":3,"h":3,"src":"leaf.png","alt":"Stomata diagram"},
           {"id":"c","kind":"table","c":5,"r":5,"w":8,"h":2,"lines":true,"header":true,
-           "widths":[4,4],"cells":[["Stage","Where"],["Calvin cycle","stroma"]]}
+           "widths":[4,4],"cells":[["Stage","Where"],["Calvin cycle","stroma"]]},
+          {"id":"d","kind":"sticky","c":0,"r":9,"w":6,"h":5,"text":"ask about guard cells",
+           "color":"yellow"}
         ]}"#;
     let (_d, _vault, idx) = vault_with(&[("Biology.axboard", board), ("Note.md", "plain")]);
     for word in [
@@ -374,6 +376,7 @@ fn boards_are_searchable_by_cells_buttons_and_tables() {
         "lecture",
         "stomata",
         "stroma",
+        "guard",
     ] {
         let hits = idx.search(word, 10).unwrap();
         assert_eq!(hits.len(), 1, "{word}");

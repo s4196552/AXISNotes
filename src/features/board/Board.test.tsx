@@ -350,7 +350,7 @@ describe("Freeform", () => {
 
   it("keeps a background color of its own, with text that can be read on it", async () => {
     await open();
-    fireEvent.click(screen.getByRole("button", { name: "Background color" }));
+    fireEvent.click(screen.getByRole("button", { name: /^Background:/ }));
     fireEvent.click(screen.getByRole("radio", { name: "Navy" }));
     expect(body().style.backgroundColor).toBe("rgb(15, 28, 51)");
     expect(body().style.getPropertyValue("--fg")).toBe("#f2f2f2");
@@ -367,6 +367,123 @@ describe("Freeform", () => {
     expect(saved()).not.toHaveProperty("background");
     fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
     expect(body().style.backgroundColor).not.toBe("");
+  });
+
+  // ---- Elements besides buttons, and ready-made backgrounds (T-359) ----
+
+  const add = (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name: /^Add a section, slider/ }));
+    fireEvent.click(screen.getByRole("menuitem", { name }));
+  };
+
+  it("applies a ready-made background as one step", async () => {
+    await open();
+    fireEvent.click(screen.getByRole("button", { name: /^Background:/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /Green chalkboard/ }));
+    expect(body().style.backgroundColor).toBe("rgb(42, 90, 67)");
+    expect(screen.getByRole("radio", { name: "Chalk" })).toBeChecked();
+    await flushSave();
+    expect(saved()).toMatchObject({ version: 2, background: "#2a5a43", pattern: "chalk" });
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    await flushSave();
+    expect(saved()).toMatchObject({ version: 1 });
+    expect(saved()).not.toHaveProperty("background");
+    expect(saved()).not.toHaveProperty("pattern");
+    // A pattern goes with the theme's own colour too.
+    fireEvent.click(screen.getByRole("radio", { name: "Dots" }));
+    await flushSave();
+    expect(saved()).toMatchObject({ pattern: "dots" });
+  });
+
+  it("adds a switch, a slider and a progress bar that counts what is done", async () => {
+    await open();
+    press(body(), place(8, 8));
+    add("Switch");
+    press(body(), place(8, 10));
+    add("Progress bar");
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "0");
+    const toggle = screen.getByRole("switch");
+    fireEvent.click(toggle);
+    expect(toggle).toBeChecked();
+    expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "100");
+    press(body(), place(8, 12));
+    add("Slider");
+    // Dragged through several values: one step to undo.
+    for (const value of ["60", "70"])
+      fireEvent.change(screen.getByRole("slider"), { target: { value } });
+    await flushSave();
+    const value = (control: string) =>
+      saved().items.find((i) => i.kind === "control" && i.control === control);
+    expect(value("slider")).toMatchObject({ value: 70 });
+    expect(value("switch")).toMatchObject({ value: 1 });
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    expect(screen.getByRole("slider")).not.toHaveValue("60");
+    expect(screen.getByRole("slider")).not.toHaveValue("70");
+  });
+
+  it("types in a sticky note, where Enter is a new line and Escape keeps the text", async () => {
+    await open();
+    press(body(), place(8, 8));
+    fireEvent.click(screen.getByRole("button", { name: "Add a sticky note" }));
+    const { input, view } = editing("Edit sticky note");
+    write(view, "Remember");
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(view.state.doc.lines).toBe(2);
+    write(view, "Remember\n- [ ] milk");
+    fireEvent.keyDown(input, { key: "Escape" });
+    await flushSave();
+    const note = () => saved().items.find((i) => i.kind === "sticky");
+    expect(note()).toMatchObject({ c: 8, r: 8, text: "Remember\n- [ ] milk" });
+    expect(address()).toBe("Sticky note");
+  });
+
+  it("starts, pauses and resets a timer, which stops when its length changes", async () => {
+    await open();
+    press(body(), place(8, 8));
+    add("Timer");
+    const time = () => document.querySelector(".board-timer output")!.textContent;
+    const whole = time();
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    fireEvent.click(screen.getByRole("button", { name: "Pause" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start" }));
+    const minutes = screen.getByLabelText("Minutes");
+    fireEvent.change(minutes, { target: { value: "3" } });
+    fireEvent.keyDown(minutes, { key: "Enter" });
+    expect(time()).toBe("03:00");
+    expect(time()).not.toBe(whole);
+    expect(screen.queryByRole("button", { name: "Start over" })).toBeNull();
+  });
+
+  it("keeps a section's contents with it", async () => {
+    await open();
+    press(body(), place(8, 8));
+    add("Section");
+    press(body(), place(9, 10));
+    typeHere("Inside", "Edit J11");
+    fireEvent.pointerDown(screen.getByText("Section", { selector: ".board-section-title" }), {
+      button: 0,
+    });
+    fireEvent.pointerUp(window);
+    expect(address()).toBe("Section");
+    fireEvent.keyDown(body(), { key: "ArrowRight" });
+    await flushSave();
+    expect(saved().items.find((i) => i.kind === "section")).toMatchObject({ c: 9, r: 8 });
+    expect(saved().cells["10,10"]).toBe("Inside");
+    // Cut takes both, as both are pasted again; Delete takes only the frame.
+    fireEvent.keyDown(body(), { key: "Delete" });
+    await flushSave();
+    expect(saved().cells["10,10"]).toBe("Inside");
+    fireEvent.click(screen.getByRole("button", { name: /Undo/ }));
+    fireEvent.pointerDown(screen.getByText("Section", { selector: ".board-section-title" }), {
+      button: 0,
+    });
+    fireEvent.pointerUp(window);
+    const cut = createEvent.cut(body());
+    const clip = { setData: vi.fn(), getData: () => "", files: [] };
+    Object.defineProperty(cut, "clipboardData", { value: clip });
+    fireEvent(body(), cut);
+    await flushSave();
+    expect(saved().cells).not.toHaveProperty("10,10");
   });
 
   /** Ctrl+/ as the app's shortcuts run it. */

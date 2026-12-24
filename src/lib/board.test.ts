@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { type ControlItem, type ControlType, newControl, taskProgress } from "./boardControls";
 import {
   addAll,
   addItem,
+  type BoardItem,
   boardText,
   cellName,
   changeTable,
@@ -32,6 +34,7 @@ import {
   serializeBoard,
   setBackground,
   setCell,
+  setPattern,
   setTableCell,
   setTableColWidth,
   shownCells,
@@ -67,6 +70,17 @@ describe("background (T-356)", () => {
       expect(parseBoard(JSON.stringify({ version: 1, background: bad }))).not.toHaveProperty(
         "background",
       );
+  });
+
+  it("stays when a growing table moves what is below it", () => {
+    const table = newTable({ c: 0, r: 0 });
+    const b = setCell(
+      setPattern(setBackground(addItem(emptyBoard(), table), "#2a5a43"), "chalk"),
+      { c: 0, r: 4 },
+      "below",
+    );
+    const grown = changeTable(b, table.id, (t) => insertTableRow(insertTableRow(t, 1), 1));
+    expect(grown).toMatchObject({ background: "#2a5a43", pattern: "chalk" });
   });
 
   it("stays when the content changes, and isn't copied with it", () => {
@@ -324,5 +338,78 @@ describe("cells that reach down (T-356)", () => {
     const v = { c0: 0, c1: 20, r0: 10, r1: 30 };
     expect(shownCells(index, [], v)).toEqual([{ c: 0, r: 0, text: "![[Plan]]", span: 4 }]);
     expect(shownCells(index, [], { ...v, r0: 20 })).toEqual([]);
+  });
+});
+
+describe("elements (T-359)", () => {
+  const at = { c: 0, r: 0, w: 8, h: 1 };
+  const sw = (id: string, r: number, value: number): BoardItem => ({
+    ...newControl("switch", { id, ...at, r }),
+    value,
+  });
+  const section = (id: string, r: number, h: number): BoardItem => ({
+    id,
+    kind: "section",
+    c: 0,
+    r,
+    w: 12,
+    h,
+    label: id,
+    color: "blue",
+  });
+
+  it("round-trips them, and only a file that has them needs the new version", () => {
+    const plain = setCell(emptyBoard(), { c: 0, r: 0 }, "x");
+    expect(JSON.parse(serializeBoard(plain))).toMatchObject({ version: 1 });
+    let b = plain;
+    for (const id of [
+      "switch",
+      "slider",
+      "progress",
+      "choice",
+      "rating",
+      "counter",
+      "date",
+      "timer",
+    ])
+      b = addItem(b, newControl(id as ControlType, { id, ...at, r: 2 }));
+    b = addItem(b, { id: "n", kind: "sticky", ...at, h: 4, text: "a\nb", color: "yellow" });
+    b = addItem(b, { id: "l", kind: "line", ...at, color: "red", dashed: true });
+    b = setPattern(addItem(b, section("s", 0, 5)), "grid");
+    const text = serializeBoard(b);
+    expect(JSON.parse(text)).toMatchObject({ version: 2, pattern: "grid" });
+    expect(parseBoard(text)).toEqual(b);
+  });
+
+  it("brings values back within their limits", () => {
+    const item = { id: "r", kind: "control", control: "rating", ...at, max: 5, value: 99 };
+    const b = parseBoard(JSON.stringify({ type: "axboard", version: 2, cells: {}, items: [item] }));
+    expect(b.items[0]).toMatchObject({ value: 5, max: 5 });
+  });
+
+  it("counts the checkboxes and switches in the bar's own section, or on the page", () => {
+    const bar = (id: string, r: number) => ({
+      ...newControl("progress", { id, ...at, r }),
+      auto: true,
+    });
+    const b = {
+      ...emptyBoard(),
+      cells: { "0,2": "- [x] a\n- [ ] b", "0,22": "- [x] elsewhere" },
+      items: [section("s", 0, 10), bar("in", 1), sw("w", 4, 1), sw("far", 24, 0), bar("out", 30)],
+    };
+    const [, inside, , , outside] = b.items;
+    expect(taskProgress(b, inside as ControlItem)).toEqual({ done: 2, total: 3 });
+    expect(taskProgress(b, outside as ControlItem)).toEqual({ done: 3, total: 5 });
+  });
+
+  it("copies a section with what is in it", () => {
+    const b = {
+      ...emptyBoard(),
+      cells: { "1,2": "in", "1,20": "out" },
+      items: [section("s", 0, 6), sw("w", 3, 1)],
+    };
+    const clip = copyClip(b, b.items[0]!);
+    expect(clip.items).toHaveLength(2);
+    expect(Object.values(clip.cells)).toEqual(["in"]);
   });
 });

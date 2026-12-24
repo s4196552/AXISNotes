@@ -1,4 +1,4 @@
-import { type CSSProperties, useId, useMemo } from "react";
+import { type CSSProperties, useId, useMemo, useState } from "react";
 import {
   ArrowDownToLine,
   ArrowUpToLine,
@@ -20,6 +20,7 @@ import {
   BUTTON_COLORS,
   buttonWidth,
   type ButtonAction,
+  type ButtonColor,
   type ButtonItem,
   type ImageItem,
   insertTableCol,
@@ -29,11 +30,13 @@ import {
   setTableColWidth,
   type TableItem,
 } from "../../lib/board";
+import { type ControlItem, controlValue, MAX_MINUTES, MAX_STARS } from "../../lib/boardControls";
 import { allCommands } from "../commands/registry";
+import { elementLabel } from "./elements";
 
 // The settings of the board item the user right-clicked (or pressed Enter on): a
 // button's label, colour and what it does; an image's description; a table's rows,
-// columns and lines.
+// columns and lines; a control's limits and options.
 
 interface Props {
   item: BoardItem;
@@ -54,7 +57,7 @@ interface Props {
 
 export function ItemPanel(props: Props) {
   const { item } = props;
-  const title = item.kind === "button" ? "Button" : item.kind === "image" ? "Image" : "Table";
+  const title = panelTitle(item);
   return (
     <div
       className="board-panel"
@@ -76,6 +79,21 @@ export function ItemPanel(props: Props) {
       {item.kind === "button" && <ButtonFields {...props} item={item} />}
       {item.kind === "image" && <ImageFields {...props} item={item} />}
       {item.kind === "table" && <TableFields {...props} item={item} />}
+      {item.kind === "section" && <LabelField {...props} label={item.label} />}
+      {item.kind === "control" && <ControlFields {...props} item={item} />}
+      {item.kind === "line" && (
+        <label className="board-panel-check">
+          <input
+            type="checkbox"
+            checked={item.dashed}
+            onChange={(e) => props.onChange({ dashed: e.target.checked })}
+          />
+          Dashed
+        </label>
+      )}
+      {"color" in item && (
+        <Colors value={item.color} onChange={(color) => props.onChange({ color })} />
+      )}
       <div className="board-panel-row board-panel-actions">
         {props.onRun && (
           <button type="button" onClick={props.onRun}>
@@ -112,6 +130,180 @@ export function ItemPanel(props: Props) {
         </button>
       </div>
     </div>
+  );
+}
+
+const NAMES = {
+  button: "Button",
+  image: "Image",
+  table: "Table",
+  sticky: "Sticky note",
+  section: "Section",
+  line: "Divider",
+};
+const panelTitle = (i: BoardItem) =>
+  i.kind === "control" ? elementLabel(i.control) : NAMES[i.kind];
+
+function Colors(props: { value: ButtonColor; onChange(color: ButtonColor): void }) {
+  return (
+    <div className="board-panel-row" role="radiogroup" aria-label="Colour">
+      <span>Colour</span>
+      <div className="board-swatches">
+        {BUTTON_COLORS.map((c) => (
+          <button
+            key={c}
+            type="button"
+            role="radio"
+            aria-checked={props.value === c}
+            aria-label={c}
+            title={c}
+            className={`board-swatch color-${c}`}
+            onClick={() => props.onChange(c)}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function LabelField(props: { label: string; onChange(patch: { label: string }): void }) {
+  return (
+    <label className="board-panel-row">
+      <span>Label</span>
+      <input
+        autoFocus
+        value={props.label}
+        onChange={(e) => props.onChange({ label: e.target.value })}
+      />
+    </label>
+  );
+}
+
+/** A number that takes effect when it is finished (Enter, or leaving the field). */
+function NumberField(props: {
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  onChange(value: number): void;
+}) {
+  const { value, min = -Infinity, max = Infinity } = props;
+  const done = (el: HTMLInputElement) => {
+    const n = el.valueAsNumber;
+    if (Number.isFinite(n) && n !== value) props.onChange(Math.max(min, Math.min(max, n)));
+    else el.value = String(value);
+  };
+  return (
+    <label className="board-panel-row">
+      <span>{props.label}</span>
+      <input
+        key={value}
+        type="number"
+        step="any"
+        className="board-number"
+        defaultValue={value}
+        onBlur={(e) => done(e.target)}
+        onKeyDown={(e) => e.key === "Enter" && done(e.currentTarget)}
+      />
+    </label>
+  );
+}
+
+function ControlFields({ item, onChange }: Props & { item: ControlItem }) {
+  /** With the value still within its limits. */
+  const set = (patch: Partial<ControlItem>) => {
+    const next = { ...item, ...patch };
+    onChange({ ...patch, value: controlValue(next, next.value) });
+  };
+  return (
+    <>
+      <LabelField label={item.label} onChange={onChange} />
+      {item.control === "slider" && (
+        <>
+          <NumberField
+            label="From"
+            value={item.min}
+            onChange={(min) => set({ min, max: Math.max(min + item.step, item.max) })}
+          />
+          <NumberField
+            label="To"
+            value={item.max}
+            onChange={(max) => set({ max, min: Math.min(max - item.step, item.min) })}
+          />
+        </>
+      )}
+      {(item.control === "slider" || item.control === "counter") && (
+        <NumberField
+          label="Step"
+          value={item.step}
+          onChange={(n) => n && set({ step: Math.abs(n) })}
+        />
+      )}
+      {item.control === "progress" && (
+        <>
+          <label className="board-panel-check">
+            <input
+              type="checkbox"
+              checked={item.auto}
+              onChange={(e) => onChange({ auto: e.target.checked })}
+            />
+            Count ticked checkboxes and switches
+          </label>
+          {item.auto ? (
+            <p className="board-panel-hint">
+              Counts the ones in the same section, or on the whole page outside a section.
+            </p>
+          ) : (
+            <NumberField
+              label="Percent"
+              value={item.value}
+              min={0}
+              max={100}
+              onChange={(value) => set({ value })}
+            />
+          )}
+        </>
+      )}
+      {item.control === "rating" && (
+        <NumberField
+          label="Stars"
+          value={item.max}
+          min={1}
+          max={MAX_STARS}
+          onChange={(max) => set({ max: Math.round(max) })}
+        />
+      )}
+      {item.control === "timer" && (
+        <NumberField
+          label="Minutes"
+          value={item.value}
+          min={1}
+          max={MAX_MINUTES}
+          onChange={(value) => set({ value })}
+        />
+      )}
+      {item.control === "choice" && <OptionsField item={item} onChange={onChange} />}
+    </>
+  );
+}
+
+function OptionsField(props: { item: ControlItem; onChange(patch: Partial<ControlItem>): void }) {
+  // As typed: an empty line at the end is one about to be filled in.
+  const [text, setText] = useState(props.item.options.join("\n"));
+  return (
+    <label className="board-panel-row">
+      <span>Options</span>
+      <textarea
+        rows={4}
+        value={text}
+        placeholder="One on each line"
+        onChange={(e) => {
+          setText(e.target.value);
+          const lines = e.target.value.split("\n").map((l) => l.trim());
+          props.onChange({ options: [...new Set(lines.filter(Boolean))] });
+        }}
+      />
+    </label>
   );
 }
 
@@ -205,23 +397,6 @@ function ButtonFields({ item, onChange }: Props & { item: ButtonItem }) {
           </select>
         </label>
       )}
-      <div className="board-panel-row" role="radiogroup" aria-label="Colour">
-        <span>Colour</span>
-        <div className="board-swatches">
-          {BUTTON_COLORS.map((c) => (
-            <button
-              key={c}
-              type="button"
-              role="radio"
-              aria-checked={item.color === c}
-              aria-label={c}
-              title={c}
-              className={`board-swatch color-${c}`}
-              onClick={() => onChange({ color: c })}
-            />
-          ))}
-        </div>
-      </div>
     </>
   );
 }

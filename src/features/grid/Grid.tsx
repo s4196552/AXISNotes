@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import { ConvertButton } from "../convert/ConvertMenu";
 import { useAppStore } from "../../app/store";
 import { readClipboardText } from "../../ipc/clipboard";
 import { formatNumber, isErr } from "../../lib/formula/evaluate";
@@ -775,6 +776,7 @@ export function Grid({ path }: { path: string }) {
     <div className="grid-view">
       <header className="editor-header grid-header">
         <h1 className="editor-title">{titleOf(path)}</h1>
+        <ConvertButton path={path} />
         <span className={`editor-status status-${file.status}`} role="status" aria-live="polite">
           {STATUS_TEXT[file.status]}
         </span>

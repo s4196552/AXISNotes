@@ -42,6 +42,7 @@ import {
   propertyCompletions,
   templateCompletions,
 } from "../editor/triggers";
+import { ELEMENTS } from "./elements";
 import { FREEFORM_COMMANDS, NOT_IN_CELLS } from "./richText";
 
 // Typing in a freeform's cell (T-356): a small note editor, so the command menu (Ctrl+/),
@@ -62,7 +63,10 @@ export interface CellEditorProps {
   menu?: boolean;
   /** A table's cell: one line, so only the commands that fit in it. */
   inTable?: boolean;
-  /** A command the freeform does itself (`FREEFORM_COMMANDS`), with the text without it. */
+  /** A sticky note: text that wraps, where Enter starts a new line. */
+  wraps?: boolean;
+  /** A command the freeform does itself (`FREEFORM_COMMANDS`, or one of its elements), with
+   *  the text without it. */
   onCommand(id: string, text: string): void;
   /** `settled`: more than plain typing, so the arrow keys belong to the text now. */
   onChange(value: string, settled: boolean): void;
@@ -86,7 +90,9 @@ export default function CellEditor(props: CellEditorProps) {
   const editor = useRef<EditorView | null>(null);
   const quick = useRef(new Compartment());
 
-  const onCommand = useEffectEvent(props.onCommand);
+  const command = useEffectEvent((id: string) =>
+    props.onCommand(id, editor.current?.state.doc.toString() ?? ""),
+  );
   const configured = useEffectEvent(() => {
     const c = quickConfig();
     const leaveOut = props.inTable ? notInTableCells() : NOT_IN_CELLS;
@@ -94,12 +100,8 @@ export default function CellEditor(props: CellEditorProps) {
       ...c,
       disabled: [...c.disabled, ...leaveOut],
       noSkills: true,
-      replace: Object.fromEntries(
-        FREEFORM_COMMANDS.map((id) => [
-          id,
-          () => onCommand(id, editor.current?.state.doc.toString() ?? ""),
-        ]),
-      ),
+      replace: Object.fromEntries(FREEFORM_COMMANDS.map((id) => [id, () => command(id)])),
+      extra: props.inTable ? [] : ELEMENTS.map((e) => ({ ...e, run: () => command(e.id) })),
     });
   });
   const onChange = useEffectEvent(props.onChange);
@@ -116,7 +118,8 @@ export default function CellEditor(props: CellEditorProps) {
       if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
         // In a code block Enter is a new line, as its text takes several.
         const { head } = view.state.selection.main;
-        const more = e.shiftKey || e.altKey || (!props.inTable && inFence(view.state, head));
+        const more =
+          e.shiftKey || e.altKey || props.wraps || (!props.inTable && inFence(view.state, head));
         if (more) {
           newLine(view);
           return true;
@@ -176,6 +179,7 @@ export default function CellEditor(props: CellEditorProps) {
           inlineMarks,
           markdown({ base: markdownLanguage }),
           axisTheme,
+          props.wraps ? EditorView.lineWrapping : [],
           keymap.of([
             // An Enter the menu was too new to take: nothing, rather than a new line.
             { key: "Enter", run: () => true },

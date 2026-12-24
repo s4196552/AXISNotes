@@ -88,8 +88,8 @@ pub fn parse_canvas(text: &str) -> ParsedNote {
     note
 }
 
-/// A `.axboard` file (T-345): the body is its cell text, button labels, image descriptions
-/// and table cells, one per line. Links in it are not indexed (their byte offsets would be
+/// A `.axboard` file (T-345): the body is its cell text, item labels, image descriptions,
+/// sticky notes, picked options and table cells, one per line. Links in it are not indexed (their byte offsets would be
 /// inside JSON strings, which renames must not rewrite).
 pub fn parse_board(text: &str) -> ParsedNote {
     let mut note = ParsedNote::default();
@@ -113,6 +113,7 @@ pub fn parse_board(text: &str) -> ParsedNote {
     {
         push(item.get("label"));
         push(item.get("alt"));
+        push(item.get("text"));
         for row in item
             .get("cells")
             .and_then(Value::as_array)

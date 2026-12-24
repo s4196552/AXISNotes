@@ -10,7 +10,6 @@ import {
   useState,
 } from "react";
 import {
-  ArrowLeftRight,
   AppWindow,
   ArrowDownAZ,
   Ban,
@@ -52,7 +51,7 @@ import {
   Wand2,
 } from "lucide-react";
 import { AiIcon } from "../ai/AiIcon";
-import { CONVERT_KINDS, convertFiles, convertKind } from "../convert/convertFile";
+import { ConvertMenu } from "../convert/ConvertMenu";
 import { ContextMenu, MenuGroup, MenuItem, SubMenu } from "./ContextMenu";
 import { StyleMenu } from "./StyleMenu";
 import { type AiRule, backend, isBackendError, type VaultEntry } from "../../ipc";
@@ -1374,25 +1373,6 @@ function AiMenu({ entry }: { entry: VaultEntry }) {
         </>
       )}
       <AiAccessMenu path={path} />
-    </SubMenu>
-  );
-}
-
-/** "Convert to ▸": a new file of another kind, with the originals kept (T-351). */
-function ConvertMenu({ paths }: { paths: string[] }) {
-  const kinds = paths.map(convertKind);
-  const targets = CONVERT_KINDS.filter((k) => kinds.some((from) => from && from !== k.kind));
-  if (!targets.length) return null;
-  return (
-    <SubMenu label="Convert to" icon={ArrowLeftRight}>
-      {targets.map(({ kind, label }) => (
-        <MenuItem
-          key={kind}
-          label={label}
-          icon={FILE_ICONS[kind]}
-          onClick={() => void convertFiles(paths, kind)}
-        />
-      ))}
     </SubMenu>
   );
 }

@@ -22,6 +22,8 @@ import {
   ListChecks,
   Maximize,
   PaintBucket,
+  Shapes,
+  StickyNote,
   Redo2,
   RectangleHorizontal,
   Table2,
@@ -60,6 +62,7 @@ import {
   insertTableRow,
   isInside,
   itemsIn,
+  itemText,
   key,
   moveRect,
   newId,
@@ -76,34 +79,40 @@ import {
   rectToTsv,
   removeItem,
   reorderItem,
-  rowsToTsv,
   serializeBoard,
   setBackground,
   setCell,
+  setPattern,
   setTableCell,
   setTableColWidth,
+  type SectionItem,
   type TableItem,
   tableColAt,
   tableColLeft,
   textOver,
   updateItem,
 } from "../../lib/board";
+import { type ControlItem, rectOfItem } from "../../lib/boardControls";
 import { PATH_MIME } from "../../lib/fileKinds";
 import { droppedPaths } from "../filetree/treeDrop";
 import { allCommands, shortcutLabel } from "../commands/registry";
 import { followLink } from "../commands/actions";
+import { ConvertButton } from "../convert/ConvertMenu";
 import { DocBanner } from "../files/DocBanner";
 import { STATUS_TEXT, useFileDocument } from "../files/useFileDocument";
 import { currentVault } from "../files/unsavedWork";
 import { COMMAND_MENU_EVENT, getCellEditor } from "../editor/activeEditor";
 import { openCommandMenu } from "../editor/quickCommands";
-import { Scheme, schemeOf, useBackgroundStyle } from "./background";
+import { PopupMenu } from "../filetree/PopupMenu";
+import { backdrop, Scheme, schemeOf, useBackgroundStyle } from "./background";
 import { BackgroundPicker } from "./BackgroundPicker";
 import { BoardMenu } from "./BoardMenu";
 import CellEditor from "./CellEditor";
 import { blockSize, linesOf, isBlock } from "./richText";
 import { ItemPanel } from "./ItemPanel";
 import { box } from "./drawing";
+import { ElementItems } from "./ElementItems";
+import { type ElementId, elementLabel, elementSize, newElement } from "./elements";
 import { FarText } from "./FarText";
 import {
   CellsLayer,
@@ -115,6 +124,7 @@ import {
   type Moving,
 } from "./layers";
 import { checkTask, cycleHeading, headingLevel, toggleMark, toggleTasks } from "./textFormat";
+import { keepTimers, timerKey, toggleTimer } from "./timers";
 import "../ai/ai.css";
 import "./board.css";
 
@@ -173,7 +183,7 @@ type Gesture =
   | { kind: "pan"; sx: number; sy: number; vx: number; vy: number }
   | (Press & { kind: "select" })
   /** Moving text, or everything in the selected area; `item` is the one pressed, if any. */
-  | (Press & { kind: "area"; rect: Rect; at: Pos; item?: string; run?: boolean })
+  | (Press & { kind: "area"; rect: Rect; at: Pos; item?: string; run?: boolean; keep?: boolean })
   | (Press & { kind: "item"; id: string; run: boolean })
   | (Press & { kind: "size"; item: BoardItem; corner: Corner })
   | (Press & { kind: "column"; table: TableItem; col: number });
@@ -295,6 +305,8 @@ export function Board({ path }: { path: string }) {
   /** The item whose settings panel is open. */
   const [panelFor, setPanelFor] = useState<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
+  const [elementMenu, setElementMenu] = useState<{ x: number; y: number } | null>(null);
+  const elementButton = useRef<HTMLSpanElement>(null);
   const [pickingBackground, setPickingBackground] = useState(false);
   const backgroundStyle = useBackgroundStyle(board.background);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -319,6 +331,14 @@ export function Board({ path }: { path: string }) {
   }, []);
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
+
+  // A timer that is deleted, or set to another length, stops.
+  const loaded = file.text !== null && !readOnly;
+  useEffect(() => {
+    if (!loaded) return;
+    const timers = board.items.filter((i) => i.kind === "control" && i.control === "timer");
+    keepTimers(timerKey(path, ""), new Map(timers.map((i) => [i.id, (i as ControlItem).value])));
+  }, [loaded, path, board.items]);
 
   useEffect(() => {
     if (!space) return;
@@ -466,15 +486,20 @@ export function Board({ path }: { path: string }) {
 
   // ---- Editing text ----
 
-  const rawOf = (e: Pick<Edit, "cell" | "table">) => {
+  const rawOf = (e: Pick<Edit, "cell" | "table" | "sticky">) => {
     if (e.cell) return board.cells[key(e.cell.c, e.cell.r)] ?? "";
+    if (e.sticky) {
+      const i = itemById(e.sticky);
+      return i?.kind === "sticky" ? i.text : "";
+    }
     const t = e.table && itemById(e.table.id);
     return t?.kind === "table" ? (t.cells[e.table!.row]?.[e.table!.col] ?? "") : "";
   };
 
-  /** The cell (or table cell) the keyboard is on, as an edit target. */
-  const target = (): Pick<Edit, "cell" | "table"> | null => {
+  /** The cell (or table cell, or sticky note) the keyboard is on, as an edit target. */
+  const target = (): Pick<Edit, "cell" | "table" | "sticky"> | null => {
     if (sel.kind === "cells") return { cell: sel.focus };
+    if (selItem?.kind === "sticky") return { sticky: selItem.id };
     if (selItem?.kind === "table" && sel.row !== undefined && sel.col !== undefined)
       return { table: { id: selItem.id, row: sel.row, col: sel.col } };
     return null;
@@ -501,10 +526,23 @@ export function Board({ path }: { path: string }) {
   const keepText = (e: Edit, value: string) => {
     if (value === rawOf(e)) return;
     if (e.cell) apply((b) => setCell(b, e.cell!, value));
+    else if (e.sticky) writeSticky(e.sticky, () => value);
     else if (e.table) {
       const { id, row, col } = e.table;
       applyTable(id, (t) => setTableCell(t, row, col, value));
     }
+  };
+
+  /** Change a sticky note's text; it gets taller when the text being typed is. */
+  const writeSticky = (id: string, fn: (text: string) => string) => {
+    const typed = bodyRef.current?.querySelector(".board-edit.in-sticky .cm-content");
+    const rows = typed ? Math.ceil((typed.scrollHeight + STICKY_PADDING) / CELL) : 0;
+    apply((b) => {
+      const i = b.items.find((x) => x.id === id);
+      return i?.kind === "sticky"
+        ? updateItem(b, id, { text: fn(i.text), h: Math.max(i.h, Math.min(rows, 500)) })
+        : b;
+    });
   };
 
   const commitEdit = (e = edit) => {
@@ -529,7 +567,7 @@ export function Board({ path }: { path: string }) {
   /** The filled cells in the selection, as their text. */
   const selectedText = (): string[] => {
     const t = target();
-    if (t?.table) return [rawOf(t)].filter(Boolean);
+    if (t?.table || t?.sticky) return [rawOf(t)].filter(Boolean);
     if (!range) return [];
     if (!area) return [rawOf(t!)].filter(Boolean);
     return Object.entries(board.cells)
@@ -547,6 +585,7 @@ export function Board({ path }: { path: string }) {
       if (empty) beginEdit(empty, "cell", false);
       return;
     }
+    if (t?.sticky) return writeSticky(t.sticky, fn);
     if (t?.table) {
       const { id, row, col } = t.table;
       applyTable(id, (x) => setTableCell(x, row, col, fn(x.cells[row]?.[col] ?? "")));
@@ -601,6 +640,12 @@ export function Board({ path }: { path: string }) {
     if (sel.kind === "cells") return moveCells(dc, dr, extend);
     if (selItem?.kind === "table" && sel.row !== undefined && sel.col !== undefined)
       return moveInTable(selItem, sel.row, sel.col, dc, dr);
+    if (selItem?.kind === "section" && !readOnly && !extend) {
+      const x = rectOfItem(selItem);
+      apply((b) => (clearDrop(b, x, dc, dr) === dr ? moveRect(b, x, dc, dr) : b));
+      reveal(selItem.c + dc, selItem.r + dr);
+      return;
+    }
     if (selItem && !readOnly && !extend) {
       apply((b) => updateItem(b, selItem.id, { c: selItem.c + dc, r: selItem.r + dr }));
       reveal(selItem.c + dc, selItem.r + dr, selItem.c + dc + selItem.w - 1, selItem.r + dr);
@@ -670,6 +715,27 @@ export function Board({ path }: { path: string }) {
   const insertButton = () => insert(newButton("Button", place(buttonWidth("Button"), 1)), true);
   const insertTable = () => insert(newTable(place(12, 3)));
 
+  const insertElement = (id: ElementId) => {
+    if (readOnly) return;
+    const { w, h } = elementSize(id);
+    const item = newElement(id, place(w, h));
+    insert(item, id !== "sticky" && id !== "line");
+    if (item.kind !== "sticky") return;
+    typing.current = true;
+    setEdit({ sticky: item.id, value: "", quick: false, from: "cell" });
+  };
+
+  /** A section around the selected area, its title in the row above. */
+  const sectionAround = (x: Rect) =>
+    insert(
+      {
+        ...(newElement("section", { c: x.c0, r: x.r0 - 1 }) as SectionItem),
+        w: x.c1 - x.c0 + 1,
+        h: x.r1 - x.r0 + 2,
+      },
+      true,
+    );
+
   /** An image item for vault file `src`, sized from the picture (at most 10 cells wide). */
   const insertImage = async (src: string, at?: Pos) => {
     const dims = await imageSize(isWebUrl(src) ? src : backend.fileUrl(src));
@@ -732,13 +798,32 @@ export function Board({ path }: { path: string }) {
         ?.run();
   };
 
+  const changeControl = (id: string, patch: Partial<ControlItem>) =>
+    apply((b) => updateItem(b, id, patch), `${id} ${Object.keys(patch).join()}`);
+
+  /** Enter on a selected item: use it, type in it, or open its settings. */
+  const activate = (item: BoardItem) => {
+    if (item.kind === "button") runButton(item);
+    else if (item.kind === "sticky") beginEdit();
+    else if (item.kind === "control" && item.control === "switch")
+      changeControl(item.id, { value: 1 - item.value });
+    else if (item.kind === "control" && item.control === "timer")
+      toggleTimer(timerKey(path, item.id), item.value, item.label);
+    else setPanelFor(item.id);
+  };
+
   /** A table picked by its bar or a resize, not by one of its cells. */
   const wholeItem = selItem && sel.kind === "item" && sel.row === undefined ? selItem : null;
 
-  const deleteSelected = () => {
+  /** `cut`: a section goes with what is in it, as it was copied. Deleted, it leaves that. */
+  const deleteSelected = (cut = false) => {
     if (readOnly) return;
     if (range) apply((b) => deleteRect(b, range));
-    else if (selItem?.kind === "table" && sel.kind === "item" && sel.row !== undefined) {
+    else if (cut && selItem?.kind === "section") {
+      apply((b) => deleteRect(b, rectOfItem(selItem)));
+      setSel(cellSel(focusCell));
+      setPanelFor(null);
+    } else if (selItem?.kind === "table" && sel.kind === "item" && sel.row !== undefined) {
       const { row, col = 0 } = sel;
       applyTable(selItem.id, (t) => setTableCell(t, row, col, ""));
     } else if (selItem) {
@@ -837,11 +922,17 @@ export function Board({ path }: { path: string }) {
     if (!item) return;
     e.stopPropagation();
     if (edit) commitEdit();
-    if ((e.target as Element).closest(".board-rich")) return;
+    const hit = e.target as Element;
+    if (hit.closest(".board-rich")) return;
     focusBody();
     hideHover();
     if (e.button !== 0) return;
-    const hit = e.target as Element;
+    if (hit.closest(".board-live")) {
+      // The control takes the press itself.
+      if (panelFor !== id) setPanelFor(null);
+      setSel({ kind: "item", id });
+      return;
+    }
     if (panelFor !== id) setPanelFor(null);
     const runs = item.kind === "button" && !e.ctrlKey && !e.metaKey && !e.altKey;
     if (area && isInside(item, area) && !readOnly) {
@@ -860,6 +951,16 @@ export function Board({ path }: { path: string }) {
     setSel({ kind: "item", id });
     if (readOnly) {
       if (item.kind === "button") runButton(item);
+      return;
+    }
+    if (item.kind === "sticky") {
+      const n = checkboxAt(hit.closest(".board-sticky-face"), e.clientX, e.clientY);
+      if (n >= 0) return writeSticky(id, (text) => checkTask(text, n));
+    }
+    if (item.kind === "section") {
+      const at = { c: item.c, r: item.r };
+      const rect = rectOfItem(item);
+      gesture.current = { kind: "area", rect, at, item: id, keep: true, ...press(e) };
       return;
     }
     gesture.current = { kind: "item", id, run: runs, ...press(e) };
@@ -888,6 +989,13 @@ export function Board({ path }: { path: string }) {
       setPanelFor(id);
     },
     settings: setPanelFor,
+    write(id) {
+      const item = itemById(id);
+      if (item?.kind !== "sticky" || readOnly) return;
+      typing.current = true;
+      setEdit({ sticky: id, value: item.text, quick: false, from: "cell" });
+    },
+    control: (id, patch) => changeControl(id, patch),
     resize(e, id, corner) {
       const item = itemById(id);
       e.stopPropagation();
@@ -925,14 +1033,19 @@ export function Board({ path }: { path: string }) {
       if (!edit) return;
       commitEdit({ ...edit, value: text });
       // Once the cell's text is in, so the new item goes beside it.
-      setTimeout(() => on.insertItem(id === "table" ? "table" : "image"));
+      const kind = id === "media" || id === "image-row" ? "image" : (id as "table" | ElementId);
+      setTimeout(() => on.insertItem(kind));
     },
     editFiles(files) {
       if (!edit) return;
       commitEdit();
       setTimeout(() => on.insertImages(files));
     },
-    insertItem: (kind) => (kind === "table" ? insertTable() : void pickImages()),
+    insertItem(kind) {
+      if (kind === "table") insertTable();
+      else if (kind === "image") void pickImages();
+      else insertElement(kind);
+    },
     insertImages: (files) => void pasteImages(files),
   });
 
@@ -1070,6 +1183,7 @@ export function Board({ path }: { path: string }) {
       const down = clearDrop(board, x, dc, dr, copy);
       if (down === null) return; // no room near there: it stays where it was
       apply((b) => moveRect(b, x, dc, down, copy));
+      if (g.keep && !copy) return; // a section stays selected
       setSel(cellSel({ c: x.c0 + dc, r: x.r0 + down }, { c: x.c1 + dc, r: x.r1 + down }));
     } else if (g.kind === "item") {
       const item = itemById(g.id);
@@ -1093,8 +1207,13 @@ export function Board({ path }: { path: string }) {
   // ---- Keyboard ----
 
   const onKeyDown = (e: ReactKeyboardEvent) => {
-    if (edit || (e.target as Element).closest(".board-rich")) return;
+    if (edit || (e.target as Element).closest(".board-rich, .board-panel")) return;
     const mod = e.ctrlKey || e.metaKey;
+    // A slider, dropdown or date being used keeps its own keys.
+    if ((e.target as Element).closest(".board-live") && !mod) {
+      if (e.key === "Escape") focusBody();
+      else if (e.key !== "Delete" || !(e.target as Element).matches("[type=range]")) return;
+    }
     const letter = e.key.toLowerCase();
     const shortcuts: Record<string, () => void> = {
       z: e.shiftKey ? redo : undo,
@@ -1125,14 +1244,14 @@ export function Board({ path }: { path: string }) {
     switch (e.key) {
       case "Enter":
         e.preventDefault();
-        if (wholeItem?.kind === "button" && !e.altKey) runButton(wholeItem);
+        if (wholeItem && !e.altKey) activate(wholeItem);
         else if (wholeItem) setPanelFor(wholeItem.id);
         else if (e.shiftKey) step(0, -1);
         else beginEdit();
         return;
       case "F2":
         e.preventDefault();
-        if (wholeItem) setPanelFor(wholeItem.id);
+        if (wholeItem && wholeItem.kind !== "sticky") setPanelFor(wholeItem.id);
         else beginEdit();
         return;
       case "Tab":
@@ -1161,13 +1280,17 @@ export function Board({ path }: { path: string }) {
         if (!e.repeat) setSpace(true);
         return;
     }
-    if (!mod && !e.altKey && e.key.length === 1 && target()) {
+    const t = !mod && !e.altKey && e.key.length === 1 && target();
+    if (t) {
       e.preventDefault();
-      beginEdit(e.key);
+      // Typing goes on at the end of a sticky note, and replaces a cell's text.
+      if (t.sticky) beginEdit(rawOf(t) + e.key, "cell", false);
+      else beginEdit(e.key);
     }
   };
 
   const closeBackground = useCallback(() => setPickingBackground(false), []);
+  const closeElements = useCallback(() => setElementMenu(null), []);
 
   const openCommands = () => beginEdit(undefined, "cell", false, true);
 
@@ -1182,9 +1305,7 @@ export function Board({ path }: { path: string }) {
   const copied = (): { text: string; clip: Clip | null } | null => {
     if (range) return { text: rectToTsv(board, range), clip: copyClip(board, range) };
     if (!wholeItem) return selItem ? { text: rawOf(target()!), clip: null } : null;
-    const i = wholeItem;
-    const text = i.kind === "table" ? rowsToTsv(i.cells) : i.kind === "button" ? i.label : i.src;
-    return { text, clip: copyClip(board, i) };
+    return { text: itemText(wholeItem, board), clip: copyClip(board, wholeItem) };
   };
 
   const pasteText = (text: string) => {
@@ -1195,6 +1316,7 @@ export function Board({ path }: { path: string }) {
       applyTable(id, (x) => setTableCell(x, row, col, value));
       return;
     }
+    if (t?.sticky) return writeSticky(t.sticky, (s) => (s ? `${s}\n${text}` : text));
     const at = range ? { c: range.c0, r: range.r0 } : focusCell;
     const rows = parseTsv(text);
     apply((b) => pasteRows(b, at, rows));
@@ -1230,7 +1352,7 @@ export function Board({ path }: { path: string }) {
         data.setData(CLIP_MIME, JSON.stringify({ type: "axboard", version: 1, ...content, w, h }));
         lastCopy = { text: c.text, clip: c.clip };
       }
-      if (e.type === "cut") deleteSelected();
+      if (e.type === "cut") deleteSelected(true);
       return;
     }
     if (readOnly) return;
@@ -1315,13 +1437,10 @@ export function Board({ path }: { path: string }) {
   };
   // The cells' lines help while something is being placed.
   const lines = (showLines || drag !== null) && view.zoom >= 0.3;
-  const bodyStyle: CSSProperties | undefined = lines
-    ? {
-        ...backgroundStyle,
-        backgroundSize: `${CELL * view.zoom}px ${CELL * view.zoom}px`,
-        backgroundPosition: `${-view.x * view.zoom}px ${-view.y * view.zoom}px`,
-      }
-    : backgroundStyle;
+  const bodyStyle: CSSProperties = {
+    ...backgroundStyle,
+    ...backdrop(board.pattern, lines, view),
+  };
 
   const far = view.zoom < FAR;
   /** Zoomed out, a few diagrams and cards are still drawn; many would be slow. */
@@ -1357,7 +1476,7 @@ export function Board({ path }: { path: string }) {
       : selItem?.kind === "table" && sel.row !== undefined
         ? `Table ${sel.row + 1}:${(sel.col ?? 0) + 1}`
         : selItem
-          ? selItem.kind[0]!.toUpperCase() + selItem.kind.slice(1)
+          ? itemName(selItem)
           : "";
   const styled = edit ? edit.value : barValue;
 
@@ -1368,6 +1487,7 @@ export function Board({ path }: { path: string }) {
         <span className={`editor-status status-${file.status}`} role="status" aria-live="polite">
           {STATUS_TEXT[file.status]}
         </span>
+        <ConvertButton path={path} />
       </header>
       <DocBanner doc={file} noun="freeform" />
       {parseError && (
@@ -1402,6 +1522,28 @@ export function Board({ path }: { path: string }) {
         <Tool label="Add a table" onClick={insertTable} disabled={readOnly} text="Table">
           <Table2 size={16} />
         </Tool>
+        <Tool
+          label="Add a sticky note"
+          onClick={() => insertElement("sticky")}
+          disabled={readOnly}
+          text="Sticky note"
+        >
+          <StickyNote size={16} />
+        </Tool>
+        <span ref={elementButton}>
+          <Tool
+            label="Add a section, slider, switch, progress bar, dropdown, timer and more"
+            onClick={() => {
+              const r = elementButton.current!.getBoundingClientRect();
+              setElementMenu(elementMenu ? null : { x: r.left, y: r.bottom + 4 });
+            }}
+            disabled={readOnly}
+            pressed={elementMenu !== null}
+            text="Elements"
+          >
+            <Shapes size={16} />
+          </Tool>
+        </span>
         <span className="board-sep" />
         <Tool
           label="Heading (click again for a smaller one)"
@@ -1547,7 +1689,7 @@ export function Board({ path }: { path: string }) {
               )}
 
               <ItemsLayer
-                items={board.items}
+                board={board}
                 visible={visible}
                 path={path}
                 readOnly={readOnly}
@@ -1555,7 +1697,7 @@ export function Board({ path }: { path: string }) {
                 far={far}
                 area={area}
                 moving={moving}
-                edit={edit?.table ? edit : null}
+                edit={edit?.table || edit?.sticky ? edit : null}
                 on={on}
               />
 
@@ -1607,8 +1749,8 @@ export function Board({ path }: { path: string }) {
             <div className="board-empty">
               <strong>Click anywhere and type</strong>
               <span>
-                Drag text to move it, or drag notes and pictures in from the file list. Buttons,
-                images and tables are in the bar above.
+                Drag text to move it, or drag notes and pictures in from the file list. Sticky
+                notes, tables, sliders and more are in the bar above.
               </span>
             </div>
           )}
@@ -1652,9 +1794,12 @@ export function Board({ path }: { path: string }) {
         {pickingBackground && !readOnly && (
           <BackgroundPicker
             value={board.background}
+            pattern={board.pattern}
             onChange={(color, live) =>
               apply((b) => setBackground(b, color), live ? "background" : undefined)
             }
+            onPattern={(pattern) => apply((b) => setPattern(b, pattern))}
+            onPage={(color, pattern) => apply((b) => setPattern(setBackground(b, color), pattern))}
             onClose={closeBackground}
           />
         )}
@@ -1678,11 +1823,12 @@ export function Board({ path }: { path: string }) {
             <Grid3x3 size={16} />
           </Tool>
           <Tool
-            label="Background color"
+            label="Background: colors, chalkboard, lined paper and more"
             onClick={() => setPickingBackground(!pickingBackground)}
             pressed={pickingBackground}
             disabled={readOnly}
             opensBackground
+            text="Background"
           >
             <PaintBucket size={16} />
           </Tool>
@@ -1716,6 +1862,7 @@ export function Board({ path }: { path: string }) {
           key={`${menu.x},${menu.y}`}
           x={menu.x}
           y={menu.y}
+          path={path}
           readOnly={readOnly}
           filled={selectedText().length > 0 || (!!area && itemsIn(board, area).length > 0)}
           hasText={selectedText().length > 0}
@@ -1728,7 +1875,7 @@ export function Board({ path }: { path: string }) {
             edit: area ? null : () => beginEdit(),
             commands: area || !barTarget ? null : openCommands,
             duplicate: () => duplicate(),
-            remove: deleteSelected,
+            remove: () => deleteSelected(),
             heading,
             bold,
             italic,
@@ -1736,9 +1883,16 @@ export function Board({ path }: { path: string }) {
             button: insertButton,
             image: () => void pickImages(),
             table: insertTable,
+            element: insertElement,
+            section: area ? () => sectionAround(area) : null,
             background: () => setPickingBackground(true),
           }}
         />
+      )}
+      {elementMenu && (
+        <PopupMenu {...elementMenu} label="Elements" opener={elementButton} close={closeElements}>
+          <ElementItems onPick={insertElement} />
+        </PopupMenu>
       )}
     </div>
   );
@@ -1752,6 +1906,11 @@ export function Board({ path }: { path: string }) {
       focusBody();
       return true;
     };
+    if (edit.sticky) {
+      // Enter is a new line here; Escape, Tab and Ctrl+Enter are done, and keep the text.
+      const end = e.key === "Escape" || e.key === "Tab" || (e.key === "Enter" && e.ctrlKey);
+      return end && done(() => {});
+    }
     if (e.ctrlKey || e.metaKey) return false;
     // A diagram or card reaches over the cells below it, so the selection stays on it.
     if (e.key === "Enter") return done(() => (edit.cell && isBlock(text) ? undefined : step(0, 1)));
@@ -1770,6 +1929,14 @@ function commandsLabel() {
   const keys = shortcutLabel("command-menu");
   return keys ? `Commands (${keys})` : "Commands";
 }
+
+const itemName = (i: BoardItem) =>
+  i.kind === "control" || i.kind === "sticky" || i.kind === "section" || i.kind === "line"
+    ? elementLabel(i.kind === "control" ? i.control : i.kind)
+    : i.kind[0]!.toUpperCase() + i.kind.slice(1);
+
+/** Around a sticky note's text, top and bottom together (board.css). */
+const STICKY_PADDING = 20;
 
 /** Zoomed far out, this many diagrams and cards are still drawn. */
 const MAX_FAR_BLOCKS = 40;

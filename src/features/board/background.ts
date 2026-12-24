@@ -2,11 +2,73 @@ import { createContext, type CSSProperties, useEffect, useMemo, useState } from 
 import { autoText, isLight, mix, surface } from "../../app/appColors";
 import { onThemeChange } from "../../app/appearance";
 import { ensureContrast, MIN_LARGE_CONTRAST } from "../../app/palette";
+import { CELL, type Pattern } from "../../lib/board";
 import { colorToHex, cssColor } from "../../lib/cssColor";
 
-// A freeform's own background colour (T-356). Text, links, lines and tables on it take
-// their colours from it instead of the theme, so they can be read on any colour in light
-// and dark alike.
+// A freeform's own background colour (T-356) and pattern (T-359). Text, links, lines and
+// tables on it take their colours from it instead of the theme, so they can be read on any
+// colour in light and dark alike.
+
+/** Ready-made backgrounds: a colour, or the theme's, with or without a pattern. */
+export const PAGES: readonly { label: string; color?: string; pattern?: Pattern }[] = [
+  { label: "Theme" },
+  { label: "White", color: "#ffffff" },
+  { label: "Black", color: "#000000" },
+  { label: "Green chalkboard", color: "#2a5a43", pattern: "chalk" },
+  { label: "Blackboard", color: "#25292c", pattern: "chalk" },
+  { label: "Lined paper", color: "#fdfaf0", pattern: "lines" },
+  { label: "Graph paper", color: "#ffffff", pattern: "grid" },
+  { label: "Dotted", color: "#ffffff", pattern: "dots" },
+  { label: "Blueprint", color: "#1d4f8c", pattern: "grid" },
+];
+
+export const PATTERN_NAMES: Record<Pattern, string> = {
+  lines: "Lines",
+  grid: "Squares",
+  dots: "Dots",
+  chalk: "Chalk",
+};
+
+const ink = (percent: number) => `color-mix(in srgb, var(--fg) ${percent}%, transparent)`;
+const across = (color: string) => `linear-gradient(to bottom, ${color} 1px, transparent 1px)`;
+const down = (color: string) => `linear-gradient(to right, ${color} 1px, transparent 1px)`;
+const smudge = (w: number, h: number, x: number, y: number, percent: number) =>
+  `radial-gradient(${w}% ${h}% at ${x}% ${y}%, ${ink(percent)}, transparent)`;
+/** Rubbed-out chalk: soft pale patches that fade before the tile's edge, so it repeats. */
+const CHALK = [
+  smudge(30, 9, 32, 20, 9),
+  smudge(22, 14, 72, 38, 7),
+  smudge(34, 8, 50, 66, 8),
+  smudge(18, 12, 20, 84, 6),
+  smudge(24, 7, 74, 88, 7),
+];
+const CHALK_TILE = [900, 640] as const;
+
+/** The pattern and the cells' lines, moving and scaling with what is written on them. */
+export function backdrop(
+  pattern: Pattern | undefined,
+  cellLines: boolean,
+  view: { x: number; y: number; zoom: number },
+): CSSProperties | undefined {
+  const layers: { image: string; w: number; h: number }[] = [];
+  const add = (w: number, h: number, ...images: string[]) =>
+    layers.push(...images.map((image) => ({ image, w, h })));
+  if (cellLines) add(CELL, CELL, across(ink(9)), down(ink(9)));
+  // Zoomed out, every fourth line: all of them would run together.
+  const step = view.zoom < 0.4 ? CELL * 4 : CELL;
+  if (pattern === "lines") add(step, step, across(ink(16)));
+  else if (pattern === "grid") add(step, step, across(ink(13)), down(ink(13)));
+  else if (pattern === "dots")
+    add(step, step, `radial-gradient(circle at 1.5px 1.5px, ${ink(32)} 1.2px, transparent 1.8px)`);
+  else if (pattern === "chalk") add(...CHALK_TILE, ...CHALK);
+  if (!layers.length) return undefined;
+  const px = (n: number) => `${n * view.zoom}px`;
+  return {
+    backgroundImage: layers.map((l) => l.image).join(", "),
+    backgroundSize: layers.map((l) => `${px(l.w)} ${px(l.h)}`).join(", "),
+    backgroundPosition: `${px(-view.x)} ${px(-view.y)}`,
+  };
+}
 
 /** The colours offered, light ones first; any other can be picked too. */
 export const BACKGROUNDS: readonly { color: string; label: string }[] = [

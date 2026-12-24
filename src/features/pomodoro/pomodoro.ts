@@ -61,7 +61,7 @@ export function finishSession() {
   if (cfg.notify) notifySessionEnd(endMessage(before.phase, lengths()));
 }
 
-function notifySessionEnd(message: string) {
+export function notifySessionEnd(message: string) {
   useAppStore.getState().notify(message);
   void playChime();
   void flashTaskbar();
