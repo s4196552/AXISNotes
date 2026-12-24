@@ -85,3 +85,4 @@ Found by `scripts/agents/prune-worktrees.ps1` on 2026-11-25. Each is unmerged; a
 | T-358 | 6 | Desktop tests wait for what they check, and get a second try on GitHub that is reported | claude | merged | agent/claude/T-358 | `e2e/**`, `docs/DECISIONS.md` |
 | T-359 | 6 | Freeform elements (sticky notes, sections, sliders, timers…), page backgrounds, Convert button, line spacing of converted notes | claude | merged | agent/claude/T-359 | `src/features/board/**`, `src/features/convert/**`, `src/lib/board*.ts` |
 | T-360 | 6 | Freeform: drag a table by any cell; Backspace deletes the selected element (human request) | claude | merged | agent/claude/T-360 | `src/features/board/**`, `e2e/specs/freeform.e2e.ts` |
+| T-362 | 6 | Updates are noticed while the app is open, not only when it starts | claude | merged | agent/claude/T-362 | `src/features/updates/**`, `src/App.tsx`, `e2e/specs/updates.e2e.ts` |

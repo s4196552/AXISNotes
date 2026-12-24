@@ -24,7 +24,7 @@ import { setStatusSlot } from "./features/editor/statusSlot";
 import { useClipNotices } from "./features/clipper/useClipNotices";
 import { UpdateBanner } from "./features/updates/UpdateBanner";
 import { ConfigProblemBanner } from "./features/settings/ConfigProblemBanner";
-import { checkOnLaunch } from "./features/updates/updates";
+import { checkOnLaunch, watchForUpdates } from "./features/updates/updates";
 import { guardWindowClose } from "./features/files/closeGuard";
 import { recentVaults, rememberVault, reopenLast, takeGettingStarted } from "./app/recentVaults";
 import { useUi } from "./features/commands/ui";
@@ -203,7 +203,11 @@ export default function App() {
   useEffect(() => (vault ? installFileDrops() : undefined), [vault]);
 
   // A newer version in the updates folder is offered by a banner (never installed unasked).
-  useEffect(() => void (noteWindow === null && checkOnLaunch()), []);
+  useEffect(() => {
+    if (noteWindow !== null) return;
+    void checkOnLaunch();
+    return watchForUpdates();
+  }, []);
 
   // Closing the window saves every open document first, and stays open if one can't be.
   useEffect(() => guardWindowClose(), []);

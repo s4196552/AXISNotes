@@ -93,3 +93,36 @@ export async function checkOnLaunch() {
   else if (found.verified && settings.autoInstall && settings.canInstall)
     await useUpdates.getState().install();
 }
+
+const LOOK_EVERY_MS = 15 * 60_000;
+const LOOK_AGAIN_MS = 60_000;
+
+/** While the app is open, look every so often and when the user comes back to the window, so
+ *  a version published meanwhile is offered without a restart (T-362). It only shows the
+ *  banner: installing closes the app, so mid-work that is always the user's click. "Later"
+ *  holds for that version. Follows the same setting as the launch check. */
+export function watchForUpdates(): () => void {
+  let last = Date.now();
+  const look = async () => {
+    if (Date.now() - last < LOOK_AGAIN_MS) return;
+    last = Date.now();
+    try {
+      if (!(await backend.updatesSettings()).checkOnLaunch) return;
+      const found = await backend.updatesCheck();
+      const { available, checking, installing } = useUpdates.getState();
+      if (!found || checking || installing) return;
+      // The same version may have changed: its signature is written just after it.
+      if (found.version === available?.version) useUpdates.setState({ available: found });
+      else useUpdates.setState({ available: found, dismissed: false, error: null });
+    } catch {
+      // Such as a network folder that is away: Settings → Updates shows it when asked.
+    }
+  };
+  const onFocus = () => void look();
+  const timer = setInterval(onFocus, LOOK_EVERY_MS);
+  window.addEventListener("focus", onFocus);
+  return () => {
+    clearInterval(timer);
+    window.removeEventListener("focus", onFocus);
+  };
+}

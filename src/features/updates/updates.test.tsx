@@ -1,10 +1,10 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createMemoryBackend, type MemoryBackend } from "../../ipc/memoryBackend";
 import type { AvailableUpdate } from "../../ipc";
 import { UpdateBanner } from "./UpdateBanner";
 import { UpdatesSettings } from "./UpdatesSettings";
-import { checkOnLaunch, useUpdates } from "./updates";
+import { checkOnLaunch, useUpdates, watchForUpdates } from "./updates";
 
 const h = vi.hoisted(() => ({ b: null as unknown as MemoryBackend }));
 vi.mock("../../ipc", async (orig) => {
@@ -50,6 +50,91 @@ describe("updates", () => {
     fireEvent.click(screen.getByRole("button", { name: "Install and restart" }));
     await waitFor(() => expect(install).toHaveBeenCalledWith("0.2.0", false));
     expect(screen.getByText(/Installing/)).toBeInTheDocument();
+  });
+
+  describe("while the app is open (T-362)", () => {
+    let stop = () => {};
+    beforeEach(() => void vi.useFakeTimers());
+    afterEach(() => {
+      stop();
+      vi.useRealTimers();
+    });
+    const pass = (minutes: number) => act(() => vi.advanceTimersByTimeAsync(minutes * 60_000));
+    const back = async () => {
+      fireEvent.focus(window);
+      await pass(0);
+    };
+    const banner = () => screen.queryByRole("region", { name: "Update available" });
+
+    it("offers a version published since, and never installs it on its own", async () => {
+      const settings = h.b.updatesSettings;
+      h.b.updatesSettings = async () => ({ ...(await settings()), canInstall: true });
+      const install = vi.fn(async () => {});
+      h.b.updatesInstall = install;
+      h.b.updatesCheck = async () => null;
+      render(<UpdateBanner />);
+      stop = watchForUpdates();
+      await pass(20);
+      expect(banner()).toBeNull();
+      h.b.updatesCheck = async () => UPDATE;
+      await pass(15);
+      expect(banner()).toHaveTextContent("AXISNotes 0.2.0 is available.");
+      expect(install).not.toHaveBeenCalled();
+    });
+
+    it("looks when the user comes back to the window, at most once a minute", async () => {
+      const check = vi.fn(async () => UPDATE);
+      h.b.updatesCheck = check;
+      render(<UpdateBanner />);
+      stop = watchForUpdates();
+      await back();
+      expect(check).not.toHaveBeenCalled(); // the launch check has only just run
+      await pass(2);
+      await back();
+      await back();
+      expect(check).toHaveBeenCalledTimes(1);
+      expect(banner()).toBeInTheDocument();
+      stop();
+      await pass(60);
+      expect(check).toHaveBeenCalledTimes(1);
+    });
+
+    it("corrects an update seen before its signature was written", async () => {
+      h.b.updatesCheck = async () => ({ ...UPDATE, verified: false, unverifiedReason: "No." });
+      render(<UpdateBanner />);
+      stop = watchForUpdates();
+      await pass(15);
+      expect(banner()).toHaveTextContent("Not verified");
+      h.b.updatesCheck = async () => UPDATE;
+      await pass(15);
+      expect(banner()).not.toHaveTextContent("Not verified");
+    });
+
+    it("leaves an update alone after Later, until there is a newer one", async () => {
+      h.b.updatesCheck = async () => UPDATE;
+      render(<UpdateBanner />);
+      stop = watchForUpdates();
+      await pass(15);
+      fireEvent.click(screen.getByRole("button", { name: "Later" }));
+      await pass(30);
+      expect(banner()).toBeNull();
+      h.b.updatesCheck = async () => ({ ...UPDATE, version: "0.3.0" });
+      await pass(15);
+      expect(banner()).toHaveTextContent("AXISNotes 0.3.0 is available.");
+    });
+
+    it("stays quiet about problems, and does nothing when checking is off", async () => {
+      h.b.updatesCheck = async () => Promise.reject(new Error("folder is offline"));
+      render(<UpdateBanner />);
+      stop = watchForUpdates();
+      await pass(15);
+      expect(useUpdates.getState().error).toBeNull();
+      const check = vi.fn(async () => UPDATE);
+      h.b.updatesCheck = check;
+      await h.b.updatesSaveSettings(false, true, "");
+      await pass(60);
+      expect(check).not.toHaveBeenCalled();
+    });
   });
 
   it("doesn't check on launch when that is turned off", async () => {
@@ -104,7 +189,9 @@ describe("updates", () => {
     expect((await h.b.updatesSettings()).autoInstall).toBe(false);
 
     fireEvent.click(
-      screen.getByRole("checkbox", { name: "Check for updates when AXISNotes starts" }),
+      screen.getByRole("checkbox", {
+        name: "Check for updates when AXISNotes starts and while it is open",
+      }),
     );
     await waitFor(() =>
       expect(
