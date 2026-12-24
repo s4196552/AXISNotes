@@ -129,13 +129,6 @@
 .board-body.in-drag * {
   cursor: grabbing !important;
 }
-/* Cell lines are invisible; they show while something is dragged, or always if switched on. */
-.board-body.show-grid {
-  background-image:
-    linear-gradient(to right, color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1px),
-    linear-gradient(to bottom, color-mix(in srgb, var(--fg) 9%, transparent) 1px, transparent 1px);
-}
-
 .board-plane {
   position: absolute;
   left: 0;
@@ -217,6 +210,22 @@
 }
 .board-cell .answer-text pre {
   padding: 0 6px;
+}
+/* Several lines in one cell are as close as a note's (`LINE_HEIGHT` in richText.ts). */
+.board-cell.lines {
+  padding-block: 5px;
+}
+.board-cell.lines .answer-text :is(p, ul, ol, blockquote, pre),
+.board-cell.lines {
+  line-height: 21px;
+}
+.board-edit:not(.in-table, .in-sticky):has(.cm-line ~ .cm-line) .cm-editor {
+  .cm-scroller {
+    line-height: 21px;
+  }
+  .cm-content {
+    padding-block: 5px;
+  }
 }
 /* A checkbox is ticked by pressing it (the board finds it by its place). */
 .board-cell .answer-text input,
@@ -515,6 +524,303 @@
 .color-purple {
   --btn: #8250c4;
 }
+.color-yellow {
+  --btn: #e8b923;
+  --btn-fg: #2b2410;
+}
+
+/* A sticky note is paper: a light tint of its colour with dark text, on any background. */
+.board-sticky-face {
+  --fg: #23262d;
+  --fg-muted: #5a5f69;
+  --bg: color-mix(in srgb, var(--btn) 34%, #fff);
+  --border: color-mix(in srgb, var(--btn) 55%, #23262d);
+  --link: #1f4fbf;
+  --accent: #1f4fbf;
+  --heading: #23262d;
+  color-scheme: light;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: inherit;
+  padding: 10px 12px;
+  overflow: hidden;
+  border-radius: 3px 3px 12px 3px;
+  background: var(--bg);
+  box-shadow:
+    0 1px 2px rgb(0 0 0 / 18%),
+    0 6px 14px rgb(0 0 0 / 12%);
+  color: var(--fg);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.board-sticky .board-sticky-face.color-gray {
+  --btn: #9aa0ab;
+}
+.board-sticky-face .answer-text {
+  line-height: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.board-sticky-face .answer-text :is(p, ul, ol, .answer-h) {
+  margin: 0;
+}
+.board-sticky-face .answer-text :is(ul, ol) {
+  white-space: normal;
+}
+/* Every line typed is a line: also in a list item, and for blank lines between paragraphs
+   (the line break that ends a paragraph isn't one, so a line is taken off). */
+.board-sticky-face .answer-text li:not(:has(ul, ol)) {
+  white-space: pre-line;
+}
+.board-sticky-face .answer-text > :not(:last-child) {
+  margin-bottom: -20.3px;
+}
+.board-sticky-face .answer-text ul:has(> li > .answer-task) {
+  padding-left: 0;
+  list-style: none;
+}
+.board-sticky-face .answer-text input {
+  pointer-events: none;
+}
+.board-sticky-face .answer-task {
+  margin: 0;
+}
+.board-edit.in-sticky {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  background: transparent;
+  box-shadow: none;
+}
+.board-edit.in-sticky .cm-editor .cm-scroller {
+  line-height: 1.45;
+}
+.board-edit.in-sticky .cm-editor .cm-content {
+  padding: 0;
+}
+
+/* A section is behind everything, and lets presses through to the cells in it: it is held
+   by its title. */
+.board-item.board-section {
+  z-index: -1;
+  pointer-events: none;
+}
+.board-section .board-resize {
+  pointer-events: auto;
+}
+.board-section-face {
+  box-sizing: border-box;
+  height: 100%;
+  border: 1.5px solid color-mix(in srgb, var(--btn) 70%, var(--fg));
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--btn) 9%, transparent);
+}
+.board-section-face.color-gray {
+  --btn: color-mix(in srgb, var(--fg) 45%, var(--bg));
+}
+.board-section-title {
+  width: fit-content;
+  max-width: calc(100% - 16px);
+  height: 24px;
+  margin: 3px 0 0 4px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--btn) 24%, transparent);
+  color: var(--fg);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 24px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: move;
+  pointer-events: auto;
+}
+
+.board-line-face {
+  position: absolute;
+  inset: calc(50% - 1px) 0 auto;
+  border-top: 2px solid var(--btn);
+}
+.board-line-face.down {
+  inset: 0 auto 0 calc(50% - 1px);
+  border-top: none;
+  border-left: 2px solid var(--btn);
+}
+.board-line-face.dashed {
+  border-top-style: dashed;
+}
+.board-line-face.down.dashed {
+  border-top-style: none;
+  border-left-style: dashed;
+}
+.board-line-face.color-gray {
+  --btn: color-mix(in srgb, var(--fg) 40%, var(--bg));
+}
+
+/* Controls: the label (to drag by) at the left, what is used at the right. */
+.board-control-face {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-sizing: border-box;
+  height: calc(100% - 4px);
+  margin: 2px 0;
+  padding: 0 8px;
+  border: 1px solid color-mix(in srgb, var(--fg) 14%, transparent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--fg) 4%, var(--bg));
+  color: var(--fg);
+  font-size: 13.5px;
+  cursor: move;
+}
+.board-control-face.color-gray {
+  --btn: color-mix(in srgb, var(--fg) 50%, var(--bg));
+}
+.board-control-label {
+  flex: 0 1 auto;
+  min-width: 24px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.board-control-value {
+  flex: none;
+  min-width: 26px;
+  color: var(--fg-muted);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.board-live {
+  flex: none;
+  margin-left: auto;
+  cursor: pointer;
+}
+.board-body.panning .board-live {
+  pointer-events: none;
+}
+.board-press {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+.board-press:not(:disabled):hover {
+  background: color-mix(in srgb, var(--fg) 12%, transparent);
+}
+.board-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--fg) 28%, var(--bg));
+  transition: background 0.12s;
+}
+.board-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 35%);
+  transition: transform 0.12s;
+}
+.board-switch[aria-checked="true"] {
+  background: var(--btn);
+}
+.board-switch[aria-checked="true"]::after {
+  transform: translateX(14px);
+}
+.board-live.board-slider {
+  flex: 1 1 60px;
+  min-width: 40px;
+  margin: 0;
+  accent-color: var(--btn);
+}
+.board-progress {
+  flex: 1 1 60px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--fg) 16%, var(--bg));
+}
+.board-progress div {
+  height: 100%;
+  border-radius: 4px;
+  background: var(--btn);
+  transition: width 0.2s;
+}
+.board-live.board-choice {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: 70%;
+  height: 22px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--btn) 26%, var(--bg));
+  color: var(--fg);
+  font: inherit;
+  font-size: 13px;
+}
+.board-stars {
+  display: inline-flex;
+}
+.board-stars .board-press {
+  width: 21px;
+  color: color-mix(in srgb, var(--fg) 40%, var(--bg));
+}
+.board-stars .board-press.on {
+  color: var(--btn);
+}
+.board-stars .board-press.on svg {
+  fill: currentcolor;
+}
+.board-counter,
+.board-timer {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+}
+.board-counter output,
+.board-timer output {
+  min-width: 26px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  text-align: center;
+}
+.board-timer.running output {
+  color: var(--accent);
+}
+.board-live.board-date {
+  min-width: 0;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .board-switch,
+  .board-switch::after,
+  .board-progress div {
+    transition: none;
+  }
+}
 
 .board-image img {
   display: block;
@@ -636,7 +942,74 @@
 .board-background {
   left: 12px;
   bottom: 58px;
-  width: 272px;
+  width: 304px;
+  max-height: calc(100% - 70px);
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+.board-panel-label {
+  margin: 10px 0 5px;
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+.board-pages {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px 6px;
+}
+.board-pages button {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 3px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 11.5px;
+  text-align: center;
+  cursor: pointer;
+}
+.board-page-preview {
+  display: grid;
+  place-items: center;
+  height: 46px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background-color: var(--bg);
+  color: var(--fg);
+  font-size: 14px;
+}
+.board-pages button:hover .board-page-preview {
+  border-color: var(--accent);
+}
+.board-pages button[aria-checked="true"] {
+  color: var(--fg);
+}
+.board-pages button[aria-checked="true"] .board-page-preview {
+  border-color: transparent;
+  box-shadow: 0 0 0 2px var(--accent);
+}
+.board-patterns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.board-patterns button {
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: none;
+  color: var(--fg-muted);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+.board-patterns button[aria-checked="true"] {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--fg);
 }
 .board-background .icon-swatch {
   width: 22px;
@@ -680,6 +1053,20 @@
 }
 .board-panel-icons {
   gap: 2px;
+}
+.board-panel-row textarea {
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  flex: 1;
+  min-width: 0;
+  resize: vertical;
+  font: inherit;
+}
+.board-panel-row .board-number {
+  flex: 0 1 62px;
 }
 .board-panel-check {
   display: flex;

@@ -8,6 +8,7 @@ import { Plus } from "lucide-react";
 import { backend } from "../../ipc";
 import { isWebUrl } from "../../lib/attachments";
 import {
+  type Board,
   type BoardItem,
   type ButtonItem,
   CELL,
@@ -21,9 +22,12 @@ import {
   type TableItem,
   tableColLeft,
 } from "../../lib/board";
+import { type ControlItem, progressOf, taskProgress } from "../../lib/boardControls";
 import { AnswerText } from "../ai/AnswerText";
 import { allCommands } from "../commands/registry";
 import CellEditor from "./CellEditor";
+import { ControlView } from "./ControlView";
+import type { ElementId } from "./elements";
 import { box, isPlain } from "./drawing";
 import { RichCell } from "./RichCell";
 import { BLOCK_WIDTH, isBlock } from "./richText";
@@ -33,9 +37,11 @@ import { BLOCK_WIDTH, isBlock } from "./richText";
 // that changed instead of the whole board. Only what is on screen (and a little around it)
 // is in the page at all, including the rows and columns of a big table.
 
-/** Text being typed into a board cell or a table cell. */
+/** Text being typed into a board cell, a table cell or a sticky note. */
 export interface Edit {
   cell?: Pos;
+  /** The sticky note's id. */
+  sticky?: string;
   table?: { id: string; row: number; col: number };
   value: string;
   /** Started by typing over the cell: arrow keys commit and move, like a spreadsheet. */
@@ -55,6 +61,9 @@ export interface ItemEvents {
   down(e: ReactPointerEvent, id: string): void;
   menu(e: ReactMouseEvent, id: string): void;
   settings(id: string): void;
+  /** Type in a sticky note. */
+  write(id: string): void;
+  control(id: string, patch: Partial<ControlItem>): void;
   resize(e: ReactPointerEvent, id: string, corner: Corner): void;
   resizeColumn(e: ReactPointerEvent, id: string, col: number): void;
   addRow(id: string): void;
@@ -64,7 +73,7 @@ export interface ItemEvents {
   editLeave(text: string, forGood: boolean): void;
   editCommand(id: string, text: string): void;
   editFiles(files: File[]): void;
-  insertItem(kind: "table" | "image"): void;
+  insertItem(kind: "table" | "image" | ElementId): void;
   insertImages(files: File[]): void;
 }
 
@@ -102,7 +111,7 @@ const CellView = memo(function CellView(props: {
   const block = isBlock(props.text);
   return (
     <div
-      className={`board-cell${block ? " block" : ""}${props.focused ? " focused" : ""}`}
+      className={`board-cell${block ? " block" : props.text.includes("\n") ? " lines" : ""}${props.focused ? " focused" : ""}`}
       data-cell={`${c},${r}`}
       style={{
         left: c * CELL,
@@ -159,8 +168,17 @@ export interface Moving {
   as?: BoardItem;
 }
 
+/** What a progress bar shows: how full it is, and in words. */
+function progress(board: Board, item: BoardItem): { progress?: number; progressLabel?: string } {
+  if (item.kind !== "control" || item.control !== "progress") return {};
+  const percent = progressOf(board, item);
+  if (!item.auto) return { progress: percent, progressLabel: `${percent}%` };
+  const { done, total } = taskProgress(board, item);
+  return { progress: percent, progressLabel: `${done}/${total}` };
+}
+
 export const ItemsLayer = memo(function ItemsLayer(props: {
-  items: BoardItem[];
+  board: Board;
   visible: Rect;
   path: string;
   readOnly: boolean;
@@ -176,7 +194,7 @@ export const ItemsLayer = memo(function ItemsLayer(props: {
   const { visible: v, selected, area, moving, edit } = props;
   return (
     <>
-      {props.items.map((stored) => {
+      {props.board.items.map((stored) => {
         const moves =
           moving !== null &&
           (moving.id === stored.id || (!!moving.rect && isInside(stored, moving.rect)));
@@ -198,9 +216,10 @@ export const ItemsLayer = memo(function ItemsLayer(props: {
             moves={moves}
             dx={moves ? moving.dx : 0}
             dy={moves ? moving.dy : 0}
-            edit={edit?.table?.id === item.id ? edit : null}
+            edit={(edit?.table?.id ?? edit?.sticky) === item.id ? edit : null}
             on={props.on}
             far={props.far && item.kind === "table"}
+            {...progress(props.board, item)}
             {...(item.kind === "table" && !props.far ? tableWindow(item, v) : WHOLE)}
           />
         );
@@ -241,25 +260,32 @@ const ItemView = memo(function ItemView(props: {
   dy: number;
   edit: Edit | null;
   far: boolean;
+  progress?: number;
+  progressLabel?: string;
   r0: number;
   r1: number;
   c0: number;
   c1: number;
   on: ItemEvents;
 }) {
-  const { item, on, selected } = props;
+  const { item, on, selected, edit } = props;
   const cls = `board-item board-${item.kind}${selected ? " selected" : ""}${props.picked ? " picked" : ""}${props.moves ? " dragging" : ""}`;
+  const at = box(item.c, item.r, item.w, item.h);
+  // While it is typed in, a sticky note grows with its text.
+  const size = item.kind === "sticky" && edit ? { height: "auto", minHeight: at.height } : null;
   return (
     <div
       className={cls}
-      style={{ ...box(item.c, item.r, item.w, item.h), transform: shift(props.dx, props.dy) }}
+      style={{ ...at, ...size, transform: shift(props.dx, props.dy) }}
       data-item={item.id}
       onPointerDown={(e) => on.down(e, item.id)}
       onContextMenu={(e) => on.menu(e, item.id)}
       onDoubleClick={(e) => {
         if (item.kind === "table") return;
         e.stopPropagation();
-        on.settings(item.id);
+        if ((e.target as Element).closest(".board-live, .board-edit")) return;
+        if (item.kind === "sticky") on.write(item.id);
+        else on.settings(item.id);
       }}
     >
       {item.kind === "button" && (
@@ -273,6 +299,52 @@ const ItemView = memo(function ItemView(props: {
         </button>
       )}
       {item.kind === "image" && <BoardImage item={item} />}
+      {item.kind === "sticky" && (
+        <div className={`board-sticky-face color-${item.color}`}>
+          {edit ? (
+            <CellEditor
+              className="board-edit in-sticky"
+              label="Edit sticky note"
+              path={props.path}
+              cellId={item.id}
+              value={edit.value}
+              rev={edit.rev ?? 0}
+              autoFocus={edit.from === "cell"}
+              menu={edit.menu}
+              wraps
+              onChange={on.editText}
+              onKey={on.editKey}
+              onLeave={(text, forGood) => edit.from === "cell" && on.editLeave(text, forGood)}
+              onCommand={on.editCommand}
+              onPasteFiles={on.editFiles}
+            />
+          ) : (
+            item.text && <CellText text={item.text} from={props.path} />
+          )}
+        </div>
+      )}
+      {item.kind === "section" && (
+        <div className={`board-section-face color-${item.color}`}>
+          <div className="board-section-title" title="Drag to move the section and what is in it">
+            {item.label || "Section"}
+          </div>
+        </div>
+      )}
+      {item.kind === "line" && (
+        <div
+          className={`board-line-face color-${item.color}${item.dashed ? " dashed" : ""}${item.h > item.w ? " down" : ""}`}
+        />
+      )}
+      {item.kind === "control" && (
+        <ControlView
+          item={item}
+          path={props.path}
+          readOnly={props.readOnly}
+          progress={props.progress}
+          progressLabel={props.progressLabel}
+          onChange={(patch) => on.control(item.id, patch)}
+        />
+      )}
       {props.far && <div className="board-far-table" />}
       {item.kind === "table" && !props.far && (
         <TableView

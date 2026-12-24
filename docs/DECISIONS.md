@@ -1603,3 +1603,14 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **Values read from the page after a click or key go through `eventually()`** (`e2e/helpers/eventually.ts`), as the page may show the change a moment later (T-358).
 - **The updates test needs a development build** (`pnpm e2e:build`), never a published one, which really tries to start the test's placeholder installer.
 - **On Linux a note can't play audio or video from the vault:** WebKitGTK plays no media from `asset://`. The note says it couldn't load the file. Not fixed.
+
+## 2026-12-24 — Freeform elements, page backgrounds and line spacing (T-359)
+
+- **New elements:** sticky note, section, divider, and eight controls (switch, slider, progress bar, dropdown, rating, counter, date, timer). The controls are one item kind, `control`, with one parser, one view and one settings panel (`lib/boardControls.ts`, `board/ControlView.tsx`), not eight. The set comes from what Coda, Obsidian's Meta Bind, FigJam and Miro offer.
+- **The file format is version 2 only when it has to be.** A freeform without the new elements or a pattern is still written as version 1, which older versions of the app open. They refuse a version 2 file instead of dropping what they don't know.
+- **A section holds what is wholly inside its frame;** nothing is stored about membership. Moving, copying and cutting it take its contents, deleting it doesn't. Text can be typed anywhere in it.
+- **A progress bar counts** the checkboxes and switches of the smallest section around it, or of the page, unless it is set by hand.
+- **A timer's countdown isn't saved,** only its length: it belongs to the running app and goes on when another file is open.
+- **A background is a colour and an optional pattern** (`lines`, `grid`, `dots`, `chalk`), drawn with CSS in the page's own text colour. Presets are ready-made pairs of both, so any colour can have any pattern.
+- **A note converted to a freeform keeps its spacing:** a blank line in the note is a blank row, a paragraph's lines are in one cell as close as in a note, and code, callouts and diagrams get the rows they take when drawn (`drawnRows`; a diagram is drawn once to measure it). Several lines in one cell are therefore 21px apart everywhere on a freeform, no longer 32px.
+- **Convert is a button in the header** of notes, grids, canvases and freeforms, and in a freeform's right-click menu, besides the file's own menu. A note's right-click menu keeps the layout the human gave it.

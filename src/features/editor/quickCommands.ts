@@ -57,6 +57,7 @@ import {
   SeparatorHorizontal,
   SquareCode,
   SquarePlus,
+  Shapes,
   Strikethrough,
   Table,
   TextQuote,
@@ -107,6 +108,8 @@ export interface QuickCommandConfig {
   replace?: Readonly<Record<string, () => void>>;
   /** Leave out the skills, which read the note they are run in. */
   noSkills?: boolean;
+  /** More commands, for where the menu is open (a freeform's own elements). */
+  extra?: readonly (Pick<SlashCommand, "label" | "icon" | "description"> & { run(): void })[];
 }
 
 export const DEFAULT_QUICK_CONFIG: QuickCommandConfig = {
@@ -707,6 +710,7 @@ export const COMMAND_GROUPS: { name: string; ids: string[] }[] = [
   { name: "Layout", ids: ["style-plain", "style-grid", "style-cornell", "style-wiki"] },
 ];
 const CUSTOM_GROUP = "Custom";
+const EXTRA_GROUP = "Freeform";
 const SKILLS_GROUP = "Skills";
 
 /** The icon beside each section's heading in the command menu. */
@@ -720,6 +724,7 @@ export const SECTION_ICONS: Record<string, LucideIcon> = {
   Study: BookOpenCheck,
   Layout: LayoutDashboard,
   [CUSTOM_GROUP]: Zap,
+  [EXTRA_GROUP]: Shapes,
   [SKILLS_GROUP]: SkillsIcon,
   [skillSection("Notes & summaries")]: NotebookPen,
   [skillSection("Learn & understand")]: GraduationCap,
@@ -894,6 +899,12 @@ export function slashCompletions(context: CompletionContext): CompletionResult |
       );
       return [main, turn];
     }),
+    ...((levelIds ? null : cfg.extra) ?? []).map((c, i) =>
+      option(c, place(section(EXTRA_GROUP, COMMAND_GROUPS.length - 0.5), i), (view, to) => {
+        view.dispatch({ changes: { from: start, to } });
+        c.run();
+      }),
+    ),
     ...(levelIds ? [] : cfg.custom).map((c, i) =>
       option(
         { label: c.label, icon: Zap, description: c.insert.replace("{{cursor}}", "").trim() },

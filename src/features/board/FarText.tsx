@@ -9,7 +9,7 @@ import {
   shownCells,
   tableColLeft,
 } from "../../lib/board";
-import { isBlock } from "./richText";
+import { isBlock, LINE_HEIGHT, LINE_PADDING } from "./richText";
 import { headingLevel, plainLabel } from "./textFormat";
 
 // Zoomed far out, a freeform shows thousands of cells whose text is only a few pixels high.
@@ -58,9 +58,11 @@ export function FarText(props: {
       const font = `${level ? "600 " : ""}${px}px ${style.fontFamily}`;
       if (font !== last) ctx.font = last = font;
       const room = Math.floor((span * CELL) / ((CHAR * px) / 14));
-      plainLabel(text)
-        .split("\n")
-        .forEach((line, i) => ctx.fillText(line.slice(0, room), c * CELL + 6, (r + i) * CELL + 21));
+      const lines = plainLabel(text).split("\n");
+      const [top, pitch] = lines.length > 1 ? [LINE_PADDING + 15, LINE_HEIGHT] : [21, 0];
+      lines.forEach((line, i) =>
+        ctx.fillText(line.slice(0, room), c * CELL + 6, r * CELL + top + i * pitch),
+      );
     };
     let last = "";
     for (const cell of cells) {

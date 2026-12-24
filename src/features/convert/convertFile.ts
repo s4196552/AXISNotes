@@ -118,6 +118,12 @@ function vaultHost(from: string, vault: string | null, saved: string[]): Convert
       return path;
     },
     embed: (path) => embedFor(path, tree()),
+    async diagram(code) {
+      const { renderMermaid } = await import("../diagrams/mermaid");
+      const svg = await renderMermaid(code).catch(() => "");
+      const m = /viewBox="[-\d.]+ [-\d.]+ ([\d.]+) ([\d.]+)"/.exec(svg);
+      return m ? { w: Number(m[1]), h: Number(m[2]) } : null;
+    },
   };
 }
 

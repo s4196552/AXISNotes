@@ -13,12 +13,17 @@ import {
   PencilLine,
   RectangleHorizontal,
   Scissors,
+  Frame,
+  Shapes,
   SquareSlash,
   Table2,
   Trash2,
 } from "lucide-react";
 import { useFitToViewport } from "../../app/menuPosition";
-import { ContextMenu, MenuGroup, MenuItem } from "../filetree/ContextMenu";
+import { ConvertMenu } from "../convert/ConvertMenu";
+import { ContextMenu, MenuGroup, MenuItem, SubMenu } from "../filetree/ContextMenu";
+import { ElementItems } from "./ElementItems";
+import type { ElementId } from "./elements";
 import { shortcutLabel } from "../commands/registry";
 import "../filetree/filetree.css";
 
@@ -38,6 +43,9 @@ export interface BoardMenuActions {
   button(): void;
   image(): void;
   table(): void;
+  element(id: ElementId): void;
+  /** Put a section around the selected area; null when only one cell is selected. */
+  section: (() => void) | null;
   background(): void;
   /** Open the command menu in the cell; null when more than one is selected. */
   commands: (() => void) | null;
@@ -46,6 +54,7 @@ export interface BoardMenuActions {
 export function BoardMenu(props: {
   x: number;
   y: number;
+  path: string;
   readOnly: boolean;
   /** Something is selected, not only an empty cell. */
   filled: boolean;
@@ -89,8 +98,12 @@ export function BoardMenu(props: {
                 <MenuItem label="Button here" icon={RectangleHorizontal} onClick={a.button} />
                 <MenuItem label="Image here" icon={ImagePlus} onClick={a.image} />
                 <MenuItem label="Table here" icon={Table2} onClick={a.table} />
+                <SubMenu label="More elements" icon={Shapes}>
+                  <ElementItems onPick={a.element} />
+                </SubMenu>
               </>
             )}
+            {a.section && <MenuItem label="Section around this" icon={Frame} onClick={a.section} />}
           </MenuGroup>
         )}
         <MenuGroup>
@@ -115,7 +128,8 @@ export function BoardMenu(props: {
         )}
         {!filled && !readOnly && (
           <MenuGroup>
-            <MenuItem label="Background color…" icon={PaintBucket} onClick={a.background} />
+            <MenuItem label="Background…" icon={PaintBucket} onClick={a.background} />
+            <ConvertMenu paths={[props.path]} />
           </MenuGroup>
         )}
         {filled && !readOnly && (

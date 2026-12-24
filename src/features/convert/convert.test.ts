@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { parseBoard, serializeBoard } from "../../lib/board";
+import { emptyBoard, parseBoard, serializeBoard } from "../../lib/board";
+import { newControl } from "../../lib/boardControls";
 import { type CanvasElement, emptyCanvas, parseCanvas, serializeCanvas } from "../../lib/canvas";
 import { emptySheet, parseSheet, parseWorkbook, serializeSheet } from "../../lib/formula/sheet";
 import { applyOps } from "../canvas/canvasOps";
@@ -397,4 +398,83 @@ it("wraps at spaces, keeping links and indents whole", () => {
     "  [[A long note|name]]",
     "  three",
   ]);
+});
+
+describe("line spacing on a freeform (T-359)", () => {
+  const cellsOf = async (note: string, over?: Partial<ConvertHost>) => {
+    const b = parseBoard((await convert("markdown", "board", note, over)).text);
+    return Object.fromEntries(
+      Object.entries(b.cells).map(([k, v]) => [Number(k.split(",")[1]), v.split("\n")[0]]),
+    );
+  };
+
+  it("leaves as many rows free as the note has blank lines", async () => {
+    expect(await cellsOf("# Title\nRight below.\n\n## Next\n\n\n- one\n- two\nafter")).toEqual({
+      1: "# Title",
+      2: "Right below.",
+      4: "## Next",
+      7: "- one",
+      8: "- two",
+      9: "after",
+    });
+  });
+
+  it("keeps a paragraph's lines together in one cell, wrapped ones too", async () => {
+    const long = "word ".repeat(40).trim();
+    const b = parseBoard((await convert("markdown", "board", `${long}\nmore\n\nnext`)).text);
+    const [first] = Object.values(b.cells);
+    expect(first!.split("\n")).toHaveLength(4);
+    expect(first!.replace(/\n/g, " ")).toBe(`${long} more`);
+    // Four lines as close as a note's reach down three rows, then one is free.
+    expect(b.cells["1,5"]).toBe("next");
+    const back = (await convert("board", "markdown", serializeBoard(b))).text;
+    expect(back).toBe(`${first}\n\nnext\n`);
+  });
+
+  it("leaves the room a diagram, code or callout takes when it is drawn", async () => {
+    const code = `\`\`\`js\n${"x\n".repeat(10)}\`\`\``;
+    expect(await cellsOf(`${code}\n\nend`)).toMatchObject({ 1: "```js", 10: "end" });
+    const diagram = "```mermaid\nflowchart TD\n A-->B\n```\n\nend";
+    const over = { diagram: () => Promise.resolve({ w: 100, h: 602 }) };
+    expect(await cellsOf(diagram, over)).toMatchObject({ 22: "end" });
+    expect(await cellsOf("> [!tip] Title\n> one\n\nend")).toMatchObject({ 6: "end" });
+  });
+
+  it("makes a divider of a line across the note, and gives it back", async () => {
+    const { text } = await convert("markdown", "board", "a\n\n---\n\nb");
+    const b = parseBoard(text);
+    expect(b.items).toMatchObject([{ kind: "line", r: 3 }]);
+    expect((await convert("board", "markdown", text)).text).toBe("a\n\n---\n\nb\n");
+  });
+});
+
+describe("a freeform's elements (T-359)", () => {
+  const at = { c: 1, r: 1, w: 8, h: 1 };
+  const board = serializeBoard({
+    ...emptyBoard(),
+    cells: { "1,3": "- [ ] read", "20,2": "beside" },
+    items: [
+      { id: "s", kind: "section", c: 0, r: 0, w: 12, h: 8, label: "Plan", color: "blue" },
+      { ...newControl("switch", { id: "w", ...at, r: 2 }), label: "Ready", value: 1 },
+      { ...newControl("rating", { id: "r", ...at, r: 5 }), label: "Fun", value: 2 },
+      { id: "n", kind: "sticky", ...at, c: 20, r: 4, h: 4, text: "- a\nb", color: "red" },
+    ],
+  });
+
+  it("become text in a note, a section as a heading with what is in it", async () => {
+    const { text, skipped } = await convert("board", "markdown", board);
+    expect(skipped).toEqual([]);
+    expect(text).toBe(
+      "## Plan\n\n- [x] Ready\n- [ ] read\n\nFun: ★★☆☆☆\n\nbeside\n\n> [!note]\n> - a\n>\n> b\n",
+    );
+  });
+
+  it("are drawn on a canvas and written in a grid", async () => {
+    const canvas = await convert("board", "canvas", board);
+    expect(canvas.skipped).toEqual([]);
+    expect(textsOf(canvas.text)).toEqual(expect.arrayContaining(["Plan", "Fun: ★★☆☆☆"]));
+    const grid = await convert("board", "grid", board);
+    const cells = Object.values(parseSheet(grid.text).cells);
+    expect(cells).toEqual(expect.arrayContaining(["Plan", "☑ Ready", "Fun: ★★☆☆☆"]));
+  });
 });

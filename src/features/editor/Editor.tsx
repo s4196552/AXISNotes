@@ -3,6 +3,7 @@ import { NoteContextMenu } from "./NoteContextMenu";
 import { commandMenuTabs } from "./commandMenuTabs";
 import { createPortal } from "react-dom";
 import { ListTree, WandSparkles } from "lucide-react";
+import { ConvertButton } from "../convert/ConvertMenu";
 import { AiIcon } from "../ai/AiIcon";
 import { autocompletion } from "@codemirror/autocomplete";
 import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
@@ -770,6 +771,7 @@ export function Editor({ path }: EditorProps) {
             <WandSparkles size={16} />
           </button>
           <TimerButton path={path} />
+          <ConvertButton path={path} />
         </div>
         {!statusSlot && docStatus}
       </header>

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Network, PenLine, StickyNote } from "lucide-react";
+import { ConvertButton } from "../convert/ConvertMenu";
 import { useAppStore } from "../../app/store";
 import { useConfig } from "../../app/config";
 import { effectiveMode } from "../../app/appearance";
@@ -593,6 +594,7 @@ export function Canvas({ path }: { path: string }) {
         >
           <Network size={16} /> Diagram
         </button>
+        <ConvertButton path={path} />
         <span className={`editor-status status-${file.status}`} role="status" aria-live="polite">
           {STATUS_TEXT[file.status]}
         </span>

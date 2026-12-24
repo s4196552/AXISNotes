@@ -5,17 +5,23 @@ import {
   type BoardItem,
   buttonWidth,
   type ButtonAction,
+  type ButtonColor,
   CELL,
   emptyBoard,
+  inRect,
+  isInside,
+  itemText,
   key,
   newId as newItemId,
   parseBoard,
   parseKey,
+  type SectionItem,
   serializeBoard,
   tableColLeft,
   type TableItem,
   tableSize,
 } from "../../lib/board";
+import { controlText, rectOfItem } from "../../lib/boardControls";
 import { cardLink, cardPath, emptyCanvas, parseCanvas, serializeCanvas } from "../../lib/canvas";
 import { type DiagramGraph, graphToMermaid } from "../../lib/diagram";
 import { loadFunctions } from "../../lib/formula/functions";
@@ -35,6 +41,7 @@ import { mediaCells } from "../../lib/imageRow";
 import { plainInline, tokenizeInline } from "../../lib/inlineMarkdown";
 import { noteName, splitFrontmatter } from "../../lib/markdown";
 import { formatTable, parseTable, tableCellSource } from "../../lib/markdownTables";
+import { drawnRows, isBlock } from "../board/richText";
 import { applyOps, type DrawOp, type El, newId } from "../canvas/canvasOps";
 
 // Converting a file between the four kinds the user writes in (T-351): note, grid, canvas
@@ -60,6 +67,8 @@ export interface ConvertHost {
   saveImage(dataUrl: string): Promise<string | null>;
   /** The embed that shows the picture at a vault path. */
   embed(path: string): string;
+  /** The size in pixels of a Mermaid diagram, or null when it can't be drawn. */
+  diagram?(code: string): Promise<{ w: number; h: number } | null>;
 }
 
 export interface Converted {
@@ -68,7 +77,9 @@ export interface Converted {
   skipped: string[];
 }
 
-type Block =
+type Block = { gap?: number } & BlockContent;
+/** `gap` (above) is how many blank lines the note has before it. */
+type BlockContent =
   | { type: "heading"; level: number; text: string }
   /** Lines of Markdown. `whole`: one unit that can't be split by line (code, a callout). */
   | { type: "text"; lines: string[]; whole?: boolean }
@@ -226,14 +237,23 @@ async function readNote(source: string, host: ConvertHost): Promise<Block[]> {
 
   const lines = source.slice(fm.length).replace(/\r\n?/g, "\n").split("\n");
   let para: string[] = [];
+  let gap = 0;
+  const properties = out.length;
+  const put = (...blocks: BlockContent[]) => {
+    // A row between the properties, a table by now, and the text.
+    if (properties && out.length === properties) gap = 1;
+    out.push(...blocks.map((b, i) => ({ ...b, gap: i ? 0 : gap })));
+    gap = 0;
+  };
   const end = () => {
-    if (para.length) out.push({ type: "text", lines: para });
+    if (para.length) put({ type: "text", lines: para });
     para = [];
   };
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]!;
     if (!line.trim()) {
       end();
+      gap++;
       continue;
     }
     const open = /^\s*(`{3,}|~{3,}|\$\$)/.exec(line);
@@ -243,7 +263,7 @@ async function readNote(source: string, host: ConvertHost): Promise<Block[]> {
       let j = i + 1;
       while (j < lines.length && !lines[j]!.trimEnd().endsWith(mark)) j++;
       end();
-      out.push({ type: "text", lines: lines.slice(i, j + 1), whole: true });
+      put({ type: "text", lines: lines.slice(i, j + 1), whole: true });
       i = j;
       continue;
     }
@@ -251,14 +271,14 @@ async function readNote(source: string, host: ConvertHost): Promise<Block[]> {
       let j = i;
       while (j < lines.length && /^\s*>/.test(lines[j]!)) j++;
       end();
-      out.push({ type: "text", lines: lines.slice(i, j), whole: true });
+      put({ type: "text", lines: lines.slice(i, j), whole: true });
       i = j - 1;
       continue;
     }
     const h = HEADING.exec(line);
     if (h) {
       end();
-      out.push({ type: "heading", level: h[1]!.length, text: h[2]! });
+      put({ type: "heading", level: h[1]!.length, text: h[2]! });
       continue;
     }
     if (line.includes("|") && i + 1 < lines.length) {
@@ -267,7 +287,7 @@ async function readNote(source: string, host: ConvertHost): Promise<Block[]> {
       const table = parseTable(lines.slice(i, j));
       if (table) {
         end();
-        out.push({
+        put({
           type: "table",
           rows: table.rows.map((r) => r.map((t) => t.replace(/<br\s*\/?>/gi, "\n"))),
           header: true,
@@ -279,7 +299,7 @@ async function readNote(source: string, host: ConvertHost): Promise<Block[]> {
     const embeds = await embedBlocks(line, host);
     if (embeds) {
       end();
-      out.push(...embeds);
+      put(...embeds);
       continue;
     }
     para.push(line);
@@ -372,6 +392,8 @@ interface Cell {
   c: number;
   text: string;
   bold?: boolean;
+  /** How many rows the text reaches down, on a freeform. */
+  rows?: number;
 }
 
 /**
@@ -386,6 +408,8 @@ function cellsToBlocks(cells: Cell[]): { r: number; block: Block }[] {
     else byRow.set(c.r, [c]);
   }
   const rows = [...byRow.keys()].sort((a, b) => a - b);
+  /** Down to where a row's text goes. */
+  const reach = (r: number) => Math.max(...byRow.get(r)!.map((c) => c.rows ?? 1));
   const out: { r: number; block: Block }[] = [];
   const text = (run: number[]) => {
     let lines: string[] = [];
@@ -408,19 +432,21 @@ function cellsToBlocks(cells: Cell[]): { r: number; block: Block }[] {
         });
         continue;
       }
-      if (cell.text.includes("\n")) {
+      if (cell.text.includes("\n") && !(LIST.test(cell.text.split("\n", 1)[0]!) && cell.rows)) {
         end();
         out.push({ r, block: { type: "text", lines: cell.text.split("\n"), whole: true } });
         continue;
       }
       if (!lines.length) from = r;
-      lines.push((LIST.test(cell.text) ? "  ".repeat(cell.c - left) : "") + cell.text);
+      const [line, ...more] = cell.text.split("\n");
+      const indent = LIST.test(line!) ? "  ".repeat(cell.c - left) : "";
+      lines.push(indent + line, ...more.map((l) => `${indent}  ${l.trimStart()}`));
     }
     end();
   };
   for (let i = 0; i < rows.length;) {
     let j = i + 1;
-    while (j < rows.length && rows[j] === rows[j - 1]! + 1) j++;
+    while (j < rows.length && rows[j]! <= rows[j - 1]! + reach(rows[j - 1]!)) j++;
     const run = rows.slice(i, j);
     i = j;
     const first = run.findIndex((r) => byRow.get(r)!.length > 1);
@@ -652,8 +678,10 @@ function boardToSheet(board: Board, skipped: Skipped): SheetData {
       );
     else {
       const text =
-        it.kind === "button" ? buttonLink(it.label, it.action, skipped) : it.alt || it.src;
-      if (text) cells.push({ r: it.r, c: it.c, text });
+        it.kind === "button"
+          ? buttonLink(it.label, it.action, skipped)
+          : (it.kind === "image" && it.alt) || itemText(it, board);
+      if (text) cells.push({ r: it.r, c: it.c, text, bold: it.kind === "section" });
     }
   }
   // A board's cells are small squares: only the columns that hold something become columns,
@@ -676,62 +704,164 @@ function boardToSheet(board: Board, skipped: Skipped): SheetData {
 // ---- Boards ----
 
 const boardCells = (board: Board): Cell[] =>
-  Object.entries(board.cells).map(([k, text]) => ({ ...parseKey(k)!, text }));
+  Object.entries(board.cells).map(([k, text]) => ({
+    ...parseKey(k)!,
+    text,
+    rows: isBlock(text) ? 1 : drawnRows(text),
+  }));
 
-/** A board from top to bottom, then left to right. */
-function boardToBlocks(board: Board, extra: { r: number; block: Block }[] = []): Block[] {
-  const at: { r: number; c: number; block: Block }[] = [];
-  for (const b of cellsToBlocks(boardCells(board))) at.push({ ...b, c: -Infinity });
-  for (const b of extra) at.push({ ...b, c: -Infinity });
-  for (const it of board.items) {
-    const block: Block =
-      it.kind === "table"
-        ? { type: "table", rows: it.cells, header: it.header }
-        : it.kind === "button"
-          ? { type: "button", label: it.label, action: it.action }
-          : { type: "image", src: it.src, alt: it.alt, width: it.w * CELL, beside: false };
-    if (block.type === "image" && !block.src) continue;
-    at.push({ r: it.r, c: it.c, block });
+/** One item as a block of a note; null when it holds nothing. `whole` is the board that a
+ *  progress bar counts the checkboxes of. */
+function itemToBlock(it: Exclude<BoardItem, SectionItem>, whole: Board): Block | null {
+  switch (it.kind) {
+    case "table":
+      return { type: "table", rows: it.cells, header: it.header };
+    case "button":
+      return { type: "button", label: it.label, action: it.action };
+    case "image":
+      return it.src
+        ? { type: "image", src: it.src, alt: it.alt, width: it.w * CELL, beside: false }
+        : null;
+    case "sticky": {
+      if (!it.text.trim()) return null;
+      const text = it.text.split("\n").flatMap((l, i, all) => {
+        // A line right below a list item would be part of it.
+        const apart = i > 0 && LIST.test(all[i - 1]!) && /^\S/.test(l) && !LIST.test(l);
+        return apart ? ["", l] : [l];
+      });
+      const lines = ["> [!note]", ...text.map((l) => `> ${l}`.trimEnd())];
+      return { type: "text", lines, whole: true };
+    }
+    case "line":
+      return { type: "text", lines: ["---"], whole: true };
+    case "control":
+      return { type: "text", lines: [controlText(it, whole)] };
+  }
+}
+
+/** A board from top to bottom, then left to right. A section is a heading with what is in it
+ *  below, so sections side by side don't get mixed up. */
+function boardToBlocks(
+  board: Board,
+  extra: { r: number; block: Block }[] = [],
+  whole = board,
+  level = 2,
+): Block[] {
+  const at: { r: number; c: number; blocks: Block[] }[] = [];
+  let { cells, items } = board;
+  const sections = items.filter((i) => i.kind === "section");
+  const outermost = sections.filter(
+    (s, n) =>
+      !sections.some(
+        // Of two the same size, the first holds the other.
+        (o, m) => o !== s && isInside(s, rectOfItem(o)) && (m < n || !isInside(o, rectOfItem(s))),
+      ),
+  );
+  for (const s of outermost) {
+    const x = rectOfItem(s);
+    const inside = Object.entries(cells).filter(([k]) => inRect(parseKey(k)!, x));
+    const inner = {
+      cells: Object.fromEntries(inside),
+      items: items.filter((i) => i !== s && isInside(i, x)),
+    };
+    cells = Object.fromEntries(Object.entries(cells).filter(([k]) => !(k in inner.cells)));
+    items = items.filter((i) => i !== s && !inner.items.includes(i));
+    const heading: Block = { type: "heading", level, text: s.label.trim() || "Section" };
+    const blocks = [heading, ...boardToBlocks(inner, [], whole, Math.min(6, level + 1))];
+    at.push({ r: s.r, c: s.c, blocks });
+  }
+  for (const b of [...cellsToBlocks(boardCells({ cells, items })), ...extra])
+    at.push({ r: b.r, c: -Infinity, blocks: [b.block] });
+  for (const it of items) {
+    // A section that only overlaps another is still here: its title is all there is to add.
+    const block: Block | null =
+      it.kind === "section"
+        ? { type: "heading", level, text: it.label.trim() || "Section" }
+        : itemToBlock(it, whole);
+    if (block) at.push({ r: it.r, c: it.c, blocks: [block] });
   }
   at.sort((a, b) => a.r - b.r || (a.c < b.c ? -1 : a.c > b.c ? 1 : 0));
-  return at.map(({ r, block }, i) => {
+  // Lines right below each other stay together, such as switches among checkboxes.
+  for (let i = at.length - 1; i > 0; i--) {
+    const [above] = at[i - 1]!.blocks;
+    const [below] = at[i]!.blocks;
+    if (above?.type !== "text" || above.whole || below?.type !== "text" || below.whole) continue;
+    if (at[i]!.r !== at[i - 1]!.r + above.lines.length) continue;
+    if (LIST.test(above.lines.at(-1)!) !== LIST.test(below.lines[0]!)) continue;
+    at[i - 1]!.blocks = [{ type: "text", lines: [...above.lines, ...below.lines] }];
+    at.splice(i, 1);
+  }
+  return at.flatMap(({ r, blocks }, i) => {
     const prev = at[i - 1];
-    return block.type === "image" && prev?.block.type === "image" && prev.r === r
-      ? { ...block, beside: true }
-      : block;
+    const [block] = blocks;
+    return block?.type === "image" && prev?.blocks[0]?.type === "image" && prev.r === r
+      ? [{ ...block, beside: true }]
+      : blocks;
   });
 }
 
 /** Characters on one line of a note's text on a board or canvas. */
 const LINE_CHARS = 84;
 
+/** A line across the page: `---`, `***` or `___`. */
+const RULE = /^\s*([-*_])(?:\s*\1){2,}\s*$/;
+
+/** Lines of text as cells: each list item its own, a paragraph's lines together, so they
+ *  are as close as they are in the note. */
+function paragraphs(lines: string[]): { c: number; text: string }[] {
+  const out: { c: number; text: string }[] = [];
+  let open = false;
+  for (const line of lines) {
+    const { c, text } = nested(line);
+    const wrapped = wrapLine(text, LINE_CHARS).join("\n");
+    const last = out[out.length - 1];
+    const item = LIST.test(line);
+    // An indented line goes on with the list item above it.
+    if (last && !item && (open || /^\s/.test(line))) last.text += `\n${wrapped}`;
+    else out.push({ c, text: wrapped });
+    open = !item;
+  }
+  return out;
+}
+
+/** A note's lines on a board, spaced as they are in the note: a blank line is a blank row,
+ *  and what has none between it stays together. */
 async function blocksToBoard(blocks: Block[], host: ConvertHost): Promise<Board> {
   const board = emptyBoard();
+  /** The first free row. */
   let r = 1;
   // Where the next picture beside the last one goes, and where its row ends.
   let side = { r: 1, c: 1 };
-  for (const b of blocks) {
+  for (const [i, b] of blocks.entries()) {
+    // Blank lines at the very top aren't between anything.
+    if (i && !(b.type === "image" && b.beside)) r += b.gap ?? 1;
     switch (b.type) {
       case "heading":
-        board.cells[key(1, r)] = `${"#".repeat(b.level)} ${b.text}`;
-        r += 2;
+        board.cells[key(1, r++)] = `${"#".repeat(b.level)} ${b.text}`;
         break;
       case "text":
         if (b.whole) {
-          board.cells[key(1, r)] = b.lines.join("\n");
-          r += b.lines.length + 1;
+          const text = b.lines.join("\n");
+          const mermaid = /^\s*(?:```+|~~~+)\s*mermaid\b/.test(b.lines[0]!);
+          const size = mermaid && (await host.diagram?.(b.lines.slice(1, -1).join("\n")));
+          board.cells[key(1, r)] = text;
+          r += drawnRows(text, size || null);
           break;
         }
-        for (const line of b.lines) {
-          const { c, text } = nested(line);
-          for (const part of wrapLine(text, LINE_CHARS)) board.cells[key(1 + c, r++)] = part;
+        if (b.lines.length === 1 && RULE.test(b.lines[0]!)) {
+          const line = { kind: "line", color: "gray", dashed: false } as const;
+          board.items.push({ id: newItemId(), ...line, c: 1, r: r++, w: 16, h: 1 });
+          break;
         }
-        r++;
+        for (const { c, text } of paragraphs(b.lines)) {
+          board.cells[key(1 + c, r)] = text;
+          r += drawnRows(text);
+        }
         break;
       case "table": {
         const items = tableItems(b.rows, columnCells(b.rows), 1, r, b.header);
         board.items.push(...items);
-        r = Math.max(...items.map((t) => t.r + t.h)) + 1;
+        r = Math.max(...items.map((t) => t.r + t.h));
         break;
       }
       case "image": {
@@ -743,7 +873,7 @@ async function blocksToBoard(blocks: Block[], host: ConvertHost): Promise<Board>
         const base = { id: newItemId(), c: at.c, r: at.r, w, h };
         board.items.push({ ...base, kind: "image", src: b.src, alt: b.alt });
         side = { r: at.r, c: at.c + w + 1 };
-        r = Math.max(r, at.r + h + 1);
+        r = Math.max(r, at.r + h);
         break;
       }
       case "card":
@@ -751,8 +881,7 @@ async function blocksToBoard(blocks: Block[], host: ConvertHost): Promise<Board>
         const label = b.type === "card" ? noteName(b.path) : b.label;
         const action: ButtonAction =
           b.type === "card" ? { type: "open", target: b.path } : b.action;
-        board.items.push(button(1, r, label, action));
-        r += 2;
+        board.items.push(button(1, r++, label, action));
         break;
       }
     }
@@ -789,6 +918,25 @@ const IMAGE_KEY = "axisImage";
 const MAX_BOXES = 400;
 const HEADING_SIZES = [36, 28, 24, 20, 20, 20];
 
+interface Box {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/** A freeform's colours as Excalidraw's own light fills. */
+const FILLS: Record<ButtonColor, string> = {
+  accent: "#d0bfff",
+  gray: "#e9ecef",
+  red: "#ffc9c9",
+  orange: "#ffd8a8",
+  green: "#b2f2bb",
+  blue: "#a5d8ff",
+  purple: "#eebefa",
+  yellow: "#ffec99",
+};
+
 /** Draws on a canvas being made, through the same operations as the AI and connector. */
 class CanvasWriter {
   private els: El[] = [];
@@ -817,6 +965,30 @@ class CanvasWriter {
   text(x: number, y: number, text: string, fontSize = 20, patch: Record<string, unknown> = {}) {
     if (!text.trim()) return 0;
     return Number(this.add({ type: "text", x, y, text, fontSize }, patch).height);
+  }
+
+  /** A box, filled with `color` or empty; `behind` everything drawn so far. */
+  box(at: Box, color: string | null, text = "", behind = false) {
+    const from = this.els.length;
+    this.add({
+      type: "rectangle",
+      ...at,
+      ...(text && { text }),
+      ...(color && { backgroundColor: color }),
+    });
+    if (behind) this.els.unshift(...this.els.splice(from));
+  }
+
+  line(x: number, y: number, w: number, h: number) {
+    const ends = { startArrowhead: null, endArrowhead: null, startBinding: null, endBinding: null };
+    const points = [
+      [0, 0],
+      [w, h],
+    ];
+    this.add(
+      { type: "rectangle", x, y, width: Math.max(1, w), height: Math.max(1, h) },
+      { type: "line", width: w, height: h, points, roundness: null, ...ends },
+    );
   }
 
   card(x: number, y: number, note: string) {
@@ -1031,6 +1203,18 @@ async function boardToCanvas(board: Board, host: ConvertHost, skipped: Skipped):
     if (it.kind === "button")
       await out.button(x, y, it.w * CELL, Math.max(40, it.h * CELL), it.label, it.action);
     else if (it.kind === "image" && it.src) await out.image(x, y, it.src, it.w * CELL);
+    else if (it.kind === "sticky") {
+      const at = { x, y, width: it.w * CELL, height: it.h * CELL };
+      out.box(at, FILLS[it.color], canvasText(it.text.split("\n"), skipped));
+    } else if (it.kind === "section") {
+      const at = { x, y, width: it.w * CELL, height: top(it.r + it.h) - y };
+      out.box(at, null, "", true);
+      out.text(x + 10, y + 4, it.label);
+    } else if (it.kind === "line") {
+      if (it.h > it.w) out.line(x + (it.w * CELL) / 2, y, 0, it.h * CELL);
+      else out.line(x, y + (it.h * CELL) / 2, it.w * CELL, 0);
+    } else if (it.kind === "control")
+      out.text(x, y + 4, canvasText([controlText(it, board)], skipped));
   }
   // Lines of text under each other are one piece of text.
   const inRow = new Map<number, number>();

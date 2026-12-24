@@ -128,6 +128,8 @@ export function MenuItem(props: {
   checked?: boolean;
   /** The keys that do the same, shown at the right. */
   shortcut?: string;
+  /** Says more when pointed at. */
+  title?: string;
   onClick(): void;
 }) {
   const level = useContext(LevelContext);
@@ -138,6 +140,7 @@ export function MenuItem(props: {
       aria-checked={radio ? props.checked : undefined}
       tabIndex={-1}
       className={props.danger ? "danger" : undefined}
+      title={props.title}
       // Pointing at another item closes a submenu open at this level.
       onMouseEnter={() => level.setOpen(null)}
       onClick={() => {

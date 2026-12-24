@@ -6,6 +6,7 @@
 }
 
 .editor-header {
+  container: page-header / inline-size;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -44,6 +45,15 @@
   border: none;
   background: transparent;
   color: var(--fg-muted);
+}
+.editor-tool-text {
+  margin-left: 5px;
+  font-size: 12.5px;
+}
+@container page-header (max-width: 560px) {
+  .editor-tool-text {
+    display: none;
+  }
 }
 .editor-tool:hover {
   background: var(--bg-hover);

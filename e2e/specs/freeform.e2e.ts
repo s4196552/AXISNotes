@@ -10,8 +10,9 @@ import { ctrlWheelAt } from "../helpers/linux-driver";
 const vault = process.env.AXIS_E2E_VAULT!;
 interface Saved {
   background?: string;
+  pattern?: string;
   cells: Record<string, string>;
-  items: { id: string; kind: string; c: number; r: number }[];
+  items: { id: string; kind: string; c: number; r: number; text?: string; value?: number }[];
 }
 const saved = () => JSON.parse(fs.readFileSync(path.join(vault, "Plan.axboard"), "utf8")) as Saved;
 const row = (rel: string) => $(`[data-path="${rel}"]`);
@@ -74,6 +75,15 @@ describe("Freeforms", () => {
   it("picks what is pressed and types there", async () => {
     await row("Plan.axboard").click();
     await $('[data-cell="1,4"]').waitForDisplayed();
+    // On a first start the page may still be settling: press once it stands still.
+    let last = "";
+    await browser.waitUntil(
+      async () => {
+        const before = last;
+        return (last = JSON.stringify(await cellPoint(6, 4))) === before;
+      },
+      { timeout: 10_000, interval: 300, timeoutMsg: "the page kept moving" },
+    );
     await press(6, 4); // the long line, five cells past where it starts
     expect(await address()).toBe("B5");
     await press(3, 7);
@@ -138,7 +148,7 @@ describe("Freeforms", () => {
   });
 
   it("gives the freeform a background color of its own (T-356)", async () => {
-    await $('button[aria-label="Background color"]').click();
+    await $('button[aria-label^="Background:"]').click();
     await $('[role="radio"][aria-label="Navy"]').click();
     await onDisk((b) => b.background === "#0f1c33", "the background was not saved");
     const look = await browser.execute(() => {
@@ -148,6 +158,39 @@ describe("Freeforms", () => {
     expect(look).toEqual(["rgb(15, 28, 51)", "rgb(242, 242, 242)"]);
     await $('[role="radio"][aria-label="Theme color"]').click();
     await onDisk((b) => b.background === undefined, "the background was not taken away");
+    await browser.keys(Key.Escape);
+  });
+
+  it("types in a sticky note, uses a switch, and has a chalkboard (T-359)", async () => {
+    await press(7, 7);
+    await $('button[aria-label="Add a sticky note"]').click();
+    await browser.keys(["m", "i", "l", "k", Key.Enter, "e", "g", "g", "s"]);
+    await browser.keys(Key.Escape);
+    const has = (kind: string, ok: (i: Saved["items"][number]) => boolean) => (b: Saved) =>
+      b.items.some((i) => i.kind === kind && ok(i));
+    await onDisk(
+      has("sticky", (i) => i.text === "milk\neggs"),
+      "the sticky note was not saved",
+    );
+    await browser.keys(Key.Delete);
+    await onDisk((b) => !has("sticky", () => true)(b), "the sticky note was not deleted");
+
+    await $('button[aria-label^="Add a section, slider"]').click();
+    await $('//button[@role="menuitem"][normalize-space()="Switch"]').click();
+    await browser.keys(Key.Escape); // its settings, which open with it
+    await $('[role="switch"].board-switch').click();
+    await onDisk(
+      has("control", (i) => i.value === 1),
+      "the switch was not turned on",
+    );
+    await browser.keys(Key.Delete);
+    await onDisk((b) => !has("control", () => true)(b), "the switch was not deleted");
+
+    await $('button[aria-label^="Background:"]').click();
+    await $('//button[@role="radio"][contains(., "Green chalkboard")]').click();
+    await onDisk((b) => b.pattern === "chalk", "the chalkboard was not saved");
+    await $('//button[@role="radio"][contains(., "Theme")]').click();
+    await onDisk((b) => !b.pattern && !b.background, "the chalkboard was not taken away");
     await browser.keys(Key.Escape);
   });
 
