@@ -1621,3 +1621,10 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **An element's settings open without taking the keyboard,** so Backspace right after adding or pressing an element deletes it. Typing goes to its label, as before. Enter or F2 opens the settings with the label selected.
 - **In a table, Backspace empties the cell.** With nothing in the cell it selects the whole table, and the next press deletes that; an empty table goes at once. Holding the key down never goes on to the next thing.
 - **A date field keeps Backspace,** which clears the part of the date being typed. Everywhere else on an element it deletes the element.
+
+## 2026-12-24 — Updates are noticed while the app is open (T-362)
+
+- **The app looks for updates every 15 minutes and when its window gets the focus** (at most once a minute), not only when it starts. A window left open never saw a new version before.
+- **It only shows the banner.** Installing closes the app, so mid-work that stays the user's click; automatic install still happens only at launch.
+- **"Later" holds for that version** until the next start. A newer one is offered again.
+- **One setting covers both checks,** "Check for updates when AXISNotes starts and while it is open". Problems such as a network folder that is away stay quiet.

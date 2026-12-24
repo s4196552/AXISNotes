@@ -45,6 +45,19 @@ describe("Updates from a folder", () => {
     await expect($("input[aria-label='Updates folder']")).toHaveValue(updates);
   });
 
+  it("notices a version published while the app is open (T-362)", async () => {
+    publish("0.98.0");
+    await browser.execute(() => {
+      // It looks at most once a minute: let two pass, then come back to the window.
+      const now = Date.now;
+      Date.now = () => now() + 120_000;
+      window.dispatchEvent(new Event("focus"));
+      Date.now = now;
+    });
+    const banner = $('[role="region"][aria-label="Update available"]');
+    await expect(banner).toHaveText(expect.stringContaining("AXISNotes 0.98.0 is available."));
+  });
+
   it("offers a published version, on demand and at launch", async () => {
     publish("0.99.0");
     await $("button=Check for updates").click();
@@ -116,7 +129,9 @@ describe("Updates from a folder", () => {
   it("stays quiet at launch when checking is turned off", async () => {
     await command("Open settings");
     await $("nav[aria-label='Settings sections']").$("button=Updates").click();
-    const box = $("input[aria-label='Check for updates when AXISNotes starts']");
+    const box = $(
+      "input[aria-label='Check for updates when AXISNotes starts and while it is open']",
+    );
     await box.click();
     await expect(box).not.toBeSelected();
     await browser.refresh();
