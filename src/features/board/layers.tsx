@@ -269,7 +269,8 @@ const ItemView = memo(function ItemView(props: {
   on: ItemEvents;
 }) {
   const { item, on, selected, edit } = props;
-  const cls = `board-item board-${item.kind}${selected ? " selected" : ""}${props.picked ? " picked" : ""}${props.moves ? " dragging" : ""}`;
+  const whole = selected && item.kind === "table" && props.row === undefined;
+  const cls = `board-item board-${item.kind}${selected ? " selected" : ""}${whole ? " whole" : ""}${props.picked ? " picked" : ""}${props.moves ? " dragging" : ""}`;
   const at = box(item.c, item.r, item.w, item.h);
   // While it is typed in, a sticky note grows with its text.
   const size = item.kind === "sticky" && edit ? { height: "auto", minHeight: at.height } : null;
@@ -425,7 +426,10 @@ function TableView(props: {
     );
   return (
     <>
-      <div className="board-table-grip" title="Drag to move the table; right-click for options" />
+      <div
+        className="board-table-grip"
+        title="Drag to move the table (from any cell too); right-click for options"
+      />
       <table
         className={`${t.lines ? "lines" : ""}${t.header ? " header" : ""}`}
         aria-rowcount={t.cells.length}

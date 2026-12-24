@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import {
   Bold,
   Grid3x3,
@@ -183,8 +184,17 @@ type Gesture =
   | { kind: "pan"; sx: number; sy: number; vx: number; vy: number }
   | (Press & { kind: "select" })
   /** Moving text, or everything in the selected area; `item` is the one pressed, if any. */
-  | (Press & { kind: "area"; rect: Rect; at: Pos; item?: string; run?: boolean; keep?: boolean })
-  | (Press & { kind: "item"; id: string; run: boolean })
+  | (Press & {
+      kind: "area";
+      rect: Rect;
+      at: Pos;
+      item?: string;
+      run?: boolean;
+      /** The item itself is dragged, and stays selected: a section. */
+      keep?: boolean;
+    })
+  /** `cell`: a table held by one of its cells, which a press without a drag picks. */
+  | (Press & { kind: "item"; id: string; run: boolean; cell?: boolean })
   | (Press & { kind: "size"; item: BoardItem; corner: Corner })
   | (Press & { kind: "column"; table: TableItem; col: number });
 
@@ -304,6 +314,12 @@ export function Board({ path }: { path: string }) {
   };
   /** The item whose settings panel is open. */
   const [panelFor, setPanelFor] = useState<string | null>(null);
+  /** Counts up each time the keyboard goes to the panel's first field; 0 when it stays. */
+  const [panelFocus, setPanelFocus] = useState(0);
+  const openPanel = (id: string, keys: boolean) => {
+    setPanelFor(id);
+    setPanelFocus((n) => (keys ? n + 1 : 0));
+  };
   const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [elementMenu, setElementMenu] = useState<{ x: number; y: number } | null>(null);
   const elementButton = useRef<HTMLSpanElement>(null);
@@ -688,7 +704,8 @@ export function Board({ path }: { path: string }) {
     return freeSpot(board, from, w, h);
   };
 
-  const insert = (item: BoardItem, openPanel = false) => {
+  /** `panel`: open its settings. The keyboard stays on the item, so Backspace deletes it. */
+  const insert = (item: BoardItem, panel = false) => {
     if (readOnly) return;
     apply((b) => addItem(b, item));
     setSel(
@@ -697,7 +714,7 @@ export function Board({ path }: { path: string }) {
         : { kind: "item", id: item.id },
     );
     reveal(item.c, item.r, item.c + item.w - 1, item.r + item.h - 1);
-    if (openPanel) setPanelFor(item.id);
+    if (panel) openPanel(item.id, false);
     focusBody();
   };
 
@@ -809,7 +826,7 @@ export function Board({ path }: { path: string }) {
       changeControl(item.id, { value: 1 - item.value });
     else if (item.kind === "control" && item.control === "timer")
       toggleTimer(timerKey(path, item.id), item.value, item.label);
-    else setPanelFor(item.id);
+    else openPanel(item.id, true);
   };
 
   /** A table picked by its bar or a resize, not by one of its cells. */
@@ -831,6 +848,21 @@ export function Board({ path }: { path: string }) {
       setSel(cellSel(focusCell));
       setPanelFor(null);
     }
+  };
+
+  /** Backspace or Delete. In a table it empties the cell; when there is nothing in it, the
+   *  whole table is selected, to be deleted by the next press (an empty table at once). */
+  const eraseSelected = (held: boolean) => {
+    const t = target();
+    const table = t?.table && selItem?.kind === "table" ? selItem : null;
+    // Held down, it doesn't go on to what is selected next.
+    if (held) return;
+    if (readOnly || !table || rawOf(t!)) return deleteSelected();
+    if (table.cells.some((row) => row.some((text) => text.trim())))
+      return setSel({ kind: "item", id: table.id });
+    apply((b) => removeItem(b, table.id));
+    setSel(cellSel({ c: table.c, r: table.r }));
+    setPanelFor(null);
   };
 
   /** Add a clip's contents with its corner at `at`, and select them. */
@@ -946,6 +978,8 @@ export function Board({ path }: { path: string }) {
       const n = readOnly ? -1 : checkboxAt(hit.closest("td"), e.clientX, e.clientY);
       if (n >= 0)
         applyTable(id, (t) => setTableCell(t, row, col, checkTask(t.cells[row]?.[col] ?? "", n)));
+      else if (!readOnly)
+        gesture.current = { kind: "item", id, run: false, cell: true, ...press(e) };
       return;
     }
     setSel({ kind: "item", id });
@@ -986,9 +1020,9 @@ export function Board({ path }: { path: string }) {
           ? { kind: "item", id, ...tableCellAt(item, e.clientX, e.clientY) }
           : { kind: "item", id },
       );
-      setPanelFor(id);
+      openPanel(id, false);
     },
-    settings: setPanelFor,
+    settings: (id) => openPanel(id, true),
     write(id) {
       const item = itemById(id);
       if (item?.kind !== "sticky" || readOnly) return;
@@ -1139,6 +1173,7 @@ export function Board({ path }: { path: string }) {
     if (g.kind !== "pan" && !g.moved) {
       if (Math.hypot(e.clientX - g.sx, e.clientY - g.sy) < DRAG_SLOP) return;
       g.moved = true;
+      if (g.kind === "item" && g.cell) setSel({ kind: "item", id: g.id });
       // Not before it is a drag: a captured pointer's click would miss the link under it.
       bodyRef.current?.setPointerCapture?.(e.pointerId);
       scrollAtEdges();
@@ -1160,7 +1195,7 @@ export function Board({ path }: { path: string }) {
       if (g.kind !== "area" && g.kind !== "item") return;
       const id = g.kind === "item" ? g.id : g.item;
       const item = id ? itemById(id) : undefined;
-      if (item?.kind === "table" && g.kind === "area")
+      if (item?.kind === "table" && (g.kind === "area" || g.cell))
         setSel({ kind: "item", id: item.id, ...tableCellAt(item, e.clientX, e.clientY) });
       else if (item) {
         setSel({ kind: "item", id: item.id });
@@ -1209,10 +1244,12 @@ export function Board({ path }: { path: string }) {
   const onKeyDown = (e: ReactKeyboardEvent) => {
     if (edit || (e.target as Element).closest(".board-rich, .board-panel")) return;
     const mod = e.ctrlKey || e.metaKey;
+    const erases = e.key === "Delete" || e.key === "Backspace";
     // A slider, dropdown or date being used keeps its own keys.
     if ((e.target as Element).closest(".board-live") && !mod) {
       if (e.key === "Escape") focusBody();
-      else if (e.key !== "Delete" || !(e.target as Element).matches("[type=range]")) return;
+      else if (erases && !(e.target as Element).matches("[type=date]")) focusBody();
+      else return;
     }
     const letter = e.key.toLowerCase();
     const shortcuts: Record<string, () => void> = {
@@ -1245,13 +1282,13 @@ export function Board({ path }: { path: string }) {
       case "Enter":
         e.preventDefault();
         if (wholeItem && !e.altKey) activate(wholeItem);
-        else if (wholeItem) setPanelFor(wholeItem.id);
+        else if (wholeItem) openPanel(wholeItem.id, true);
         else if (e.shiftKey) step(0, -1);
         else beginEdit();
         return;
       case "F2":
         e.preventDefault();
-        if (wholeItem && wholeItem.kind !== "sticky") setPanelFor(wholeItem.id);
+        if (wholeItem && wholeItem.kind !== "sticky") openPanel(wholeItem.id, true);
         else beginEdit();
         return;
       case "Tab":
@@ -1265,7 +1302,7 @@ export function Board({ path }: { path: string }) {
       case "Delete":
       case "Backspace":
         e.preventDefault();
-        deleteSelected();
+        eraseSelected(e.repeat);
         return;
       case "Escape":
         if (gesture.current) endGesture();
@@ -1280,7 +1317,11 @@ export function Board({ path }: { path: string }) {
         if (!e.repeat) setSpace(true);
         return;
     }
-    const t = !mod && !e.altKey && e.key.length === 1 && target();
+    const types = !mod && !e.altKey && e.key.length === 1;
+    const t = types && target();
+    // Typing on something with a label names it: the key goes to the panel's label field.
+    if (types && !t && !readOnly && wholeItem && "label" in wholeItem)
+      flushSync(() => openPanel(wholeItem.id, true));
     if (t) {
       e.preventDefault();
       // Typing goes on at the end of a sticky note, and replaces a cell's text.
@@ -1613,6 +1654,8 @@ export function Board({ path }: { path: string }) {
           role="application"
           aria-label={`Freeform ${titleOf(path)}`}
           onPointerDown={onBodyPointerDown}
+          // The browser's own drag of a link or picture would end ours.
+          onDragStart={(e) => (e.target as Element).closest?.("a, img") && e.preventDefault()}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
           onPointerCancel={endGesture}
@@ -1759,6 +1802,7 @@ export function Board({ path }: { path: string }) {
             <ItemPanel
               item={panelItem}
               path={path}
+              focus={panelFocus}
               tableCell={sel.kind === "item" && sel.id === panelItem.id ? sel : undefined}
               style={panelPosition(panelItem, view, size)}
               onChange={(patch) =>

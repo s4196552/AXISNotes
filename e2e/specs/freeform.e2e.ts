@@ -194,6 +194,24 @@ describe("Freeforms", () => {
     await browser.keys(Key.Escape);
   });
 
+  it("drags a table by a cell, and deletes with Backspace (T-360)", async () => {
+    await press(2, 6);
+    await $('button[aria-label="Add a table"]').click();
+    const table = () => saved().items.find((i) => i.kind === "table");
+    await onDisk(() => !!table(), "the table was not saved");
+    const { c, r } = table()!;
+    await drag([c + 5, r + 1], [c + 7, r + 2]);
+    await onDisk(() => table()?.c === c + 2 && table()?.r === r + 1, "the table did not move");
+    await browser.keys(Key.Backspace);
+    await onDisk(() => !table(), "the table was not deleted");
+
+    const count = saved().items.length;
+    await $('button[aria-label="Add a button"]').click();
+    await onDisk((b) => b.items.length === count + 1, "the button was not saved");
+    await browser.keys(Key.Backspace);
+    await onDisk((b) => b.items.length === count, "the button was not deleted");
+  });
+
   it("zooms the content with Ctrl + wheel, and presses still land", async () => {
     const rows = [await height(".board-header"), await height(".board-toolbar")];
     await ctrlWheel(".board-body", -300);

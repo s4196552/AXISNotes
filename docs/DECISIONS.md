@@ -1614,3 +1614,10 @@ The human asked for a format like Grid and Canvas where users add editable butto
 - **A background is a colour and an optional pattern** (`lines`, `grid`, `dots`, `chalk`), drawn with CSS in the page's own text colour. Presets are ready-made pairs of both, so any colour can have any pattern.
 - **A note converted to a freeform keeps its spacing:** a blank line in the note is a blank row, a paragraph's lines are in one cell as close as in a note, and code, callouts and diagrams get the rows they take when drawn (`drawnRows`; a diagram is drawn once to measure it). Several lines in one cell are therefore 21px apart everywhere on a freeform, no longer 32px.
 - **Convert is a button in the header** of notes, grids, canvases and freeforms, and in a freeform's right-click menu, besides the file's own menu. A note's right-click menu keeps the layout the human gave it.
+
+## 2026-12-24 — Dragging tables, and Backspace on a freeform (T-360)
+
+- **A table is dragged by any of its cells,** not only by the bar above it. A press without a drag still picks the cell. Text under the table stays where it is.
+- **An element's settings open without taking the keyboard,** so Backspace right after adding or pressing an element deletes it. Typing goes to its label, as before. Enter or F2 opens the settings with the label selected.
+- **In a table, Backspace empties the cell.** With nothing in the cell it selects the whole table, and the next press deletes that; an empty table goes at once. Holding the key down never goes on to the next thing.
+- **A date field keeps Backspace,** which clears the part of the date being typed. Everywhere else on an element it deletes the element.
